@@ -136,7 +136,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 /* ── TERRAIN ── */
 #appTerrain {
-  display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;
+  display:none;flex:1;flex-direction:column;min-height:0;overflow-y:auto;
 }
 .terrain-head {
   background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);
@@ -447,7 +447,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .sync-bar-sig{background:var(--navy2);color:rgba(255,255,255,0.5);font-size:10px;letter-spacing:1px;text-align:center;padding:5px;flex-shrink:0;}
 
 /* ── IPALLE ── */
-#appIpalle{display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;}
+#appIpalle{display:none;flex:1;flex-direction:column;min-height:0;overflow-y:auto;}
 .zone-btn{padding:8px 14px;border-radius:20px;border:2px solid;background:#fff;cursor:pointer;font-size:12px;font-weight:700;transition:all .2s;}
 .zone-active{background:var(--cream2)!important;}
 .collecte-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);}
@@ -842,7 +842,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 </div>
 
 <!-- ── MODE PLANNING ── -->
-<div id="appPlanning" style="display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;">
+<div id="appPlanning" style="display:none;flex:1;flex-direction:column;min-height:0;overflow-y:auto;">
   <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
   <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;">
     <div class="hero-card" style="background:linear-gradient(135deg,#0A3828,#136B4A);">
@@ -860,7 +860,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 </div>
 
 <!-- ── MODE HORAIRES ── -->
-<div id="appHoraire" style="display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;">
+<div id="appHoraire" style="display:none;flex:1;flex-direction:column;min-height:0;overflow-y:auto;">
   <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
   <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;">
     <div class="hero-card" style="background:linear-gradient(135deg,#2D1A6B,#5B3DB8);">
