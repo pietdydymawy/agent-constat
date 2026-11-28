@@ -499,7 +499,7 @@ async function loadRecap() {
 
     // Tableau
     document.getElementById('recapBody').innerHTML = rows.map(([key, v]) => {
-      const total = v.sacsC + v.docsC + v.sacsNC + v.docsNC;
+      const total = v.sacsC + v.sacsNC;
       const label = recapMode === 'an'
         ? key
         : recapMode === 'mois'
