@@ -34,6 +34,8 @@
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{height:100%;}
+*{scrollbar-width:none;}
+*::-webkit-scrollbar{display:none;}
 body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);max-width:520px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;}
 
 /* ── HEADER ── */
@@ -136,8 +138,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 /* ── TERRAIN ── */
 #appTerrain {
-  display:none;flex:1;flex-direction:column;min-height:0;overflow-y:auto;
+  display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;height:100%;
+  scrollbar-width:none;
 }
+#appTerrain::-webkit-scrollbar{display:none;}
 .terrain-head {
   background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);
   padding:12px 20px 16px;
@@ -199,9 +203,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 /* TAB CONTENT */
 .tab-content {
-  flex:1;overflow-y:auto;
+  overflow-y:auto;
   display:flex;flex-direction:column;
+  height:calc(100vh - 400px);
+  min-height:200px;
+  scrollbar-width:none;
 }
+.tab-content::-webkit-scrollbar{display:none;}
 .tab-content.hidden{display:none;}
 
 /* ── SACS ── */
