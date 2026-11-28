@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AppSac · Chef d'équipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --navy:#192438; --navy2:#1E3460;
+  --gold:#FFD580; --gold-dark:#E8B84B;
+  --cream:#F5F3EF; --cream2:#EAE6DF;
+  --green:#15803D; --red:#DC2626;
+  --orange:#D97706; --purple:#6B4FA0;
+  --muted:#9B8E7A; --border:#E0D9CE;
+  --text:#192438; --shadow:0 2px 16px rgba(25,36,56,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+*{scrollbar-width:none;}*::-webkit-scrollbar{display:none;}
+html,body{height:100%;}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);max-width:520px;margin:0 auto;display:flex;flex-direction:column;}
+
+/* HEADER */
+.chef-header{
+  background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);
+  padding:14px 18px 12px;flex-shrink:0;
+  position:sticky;top:0;z-index:300;
+}
+.chef-header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.chef-brand{display:flex;align-items:center;gap:10px;}
+.chef-logo{width:34px;height:34px;border-radius:50%;object-fit:cover;}
+.chef-title-block{}
+.chef-brand-name{font-size:15px;font-weight:800;color:#fff;letter-spacing:-0.3px;}
+.chef-brand-sub{font-size:9px;color:var(--gold);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;}
+.chef-right{display:flex;align-items:center;gap:10px;}
+.chef-clock{font-size:17px;font-weight:800;color:var(--gold);letter-spacing:-0.5px;}
+.btn-back{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.7);border-radius:8px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;}
+
+/* TABS */
+.chef-tabs{
+  display:flex;background:#fff;border-bottom:2px solid var(--border);
+  overflow-x:auto;flex-shrink:0;
+  position:sticky;top:72px;z-index:200;
+}
+.chef-tab{
+  flex-shrink:0;padding:12px 14px 10px;border:none;background:transparent;
+  font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:var(--muted);
+  cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;
+  text-transform:uppercase;letter-spacing:0.5px;transition:all .15s;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+}
+.chef-tab-icon{font-size:16px;}
+.chef-tab.active{color:var(--navy);border-bottom-color:var(--gold);}
+
+/* PANES */
+.chef-pane{display:none;padding:16px 16px 40px;flex-direction:column;gap:14px;}
+.chef-pane.active{display:flex;}
+
+/* CARDS */
+.card{background:#fff;border-radius:16px;box-shadow:var(--shadow);overflow:hidden;}
+.card-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+.card-body{padding:14px 16px;}
+
+/* POINTS NOIRS */
+.pn-item{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px;}
+.pn-item:last-child{border-bottom:none;}
+.pn-addr{font-size:14px;font-weight:700;color:var(--navy);}
+.pn-count{font-size:22px;font-weight:800;color:var(--red);line-height:1;}
+.pn-bar-wrap{height:6px;background:var(--cream2);border-radius:4px;overflow:hidden;}
+.pn-bar{height:100%;background:linear-gradient(90deg,var(--red),#ff6b6b);border-radius:4px;transition:width .4s;}
+.pn-dates{font-size:10px;color:var(--muted);}
+.pn-row{display:flex;align-items:center;gap:10px;}
+.empty-state{text-align:center;padding:32px 16px;color:var(--muted);font-size:13px;}
+
+/* RECAP */
+.toggle-row{display:flex;background:#fff;border-radius:12px;padding:4px;box-shadow:var(--shadow);}
+.toggle-btn{flex:1;padding:10px;border:none;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;color:var(--muted);background:transparent;cursor:pointer;transition:all .2s;}
+.toggle-btn.active{background:var(--gold);color:var(--navy);}
+.recap-table{width:100%;border-collapse:collapse;}
+.recap-table th{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);padding:8px 6px;text-align:left;border-bottom:2px solid var(--border);}
+.recap-table td{padding:9px 6px;font-size:13px;border-bottom:1px solid var(--border);}
+.recap-table tr:last-child td{border-bottom:none;}
+.td-c{color:var(--green);font-weight:700;}
+.td-nc{color:var(--red);font-weight:700;}
+.td-tot{font-weight:800;color:var(--navy);}
+.chart-wrap{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);}
+.chart-title{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+.bars-container{display:flex;align-items:flex-end;gap:3px;height:80px;overflow-x:auto;}
+.bar-group{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:18px;}
+.bar-c{background:#15803D;border-radius:3px 3px 0 0;width:8px;}
+.bar-nc{background:#DC2626;border-radius:3px 3px 0 0;width:8px;}
+.bar-lbl{font-size:7px;color:var(--muted);white-space:nowrap;}
+
+/* SIGNAUX */
+.section-label{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--purple);display:flex;align-items:center;gap:6px;}
+.badge-count{background:var(--purple);color:#fff;border-radius:10px;font-size:10px;font-weight:700;padding:1px 7px;}
+.form-input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;background:#fff;margin-bottom:8px;}
+.form-input:focus{border-color:var(--navy2);}
+.btn-send{width:100%;padding:14px;border:none;border-radius:14px;background:linear-gradient(135deg,var(--purple),#9B6FD0);color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;}
+.btn-vider{padding:9px 16px;border:none;border-radius:10px;background:#fff;border:1.5px solid var(--red);color:var(--red);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+.btn-export{padding:9px 16px;border:none;border-radius:10px;background:var(--purple);color:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+.signal-item{background:#fff;border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);border-left:3px solid var(--purple);}
+.signal-addr{font-size:13px;font-weight:700;color:var(--navy);}
+.signal-meta{font-size:11px;color:var(--muted);margin-top:3px;}
+.signal-urgent{border-left-color:var(--red);}
+
+/* MISSIONS */
+.sub-tabs{display:flex;background:var(--cream2);border-radius:12px;padding:3px;}
+.sub-tab{flex:1;padding:9px;border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;color:var(--muted);background:transparent;cursor:pointer;transition:all .2s;}
+.sub-tab.active{background:#fff;color:var(--navy);box-shadow:var(--shadow);}
+.mission-form{background:#fff;border-radius:16px;padding:16px;box-shadow:var(--shadow);}
+.mission-form-title{font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+.type-row{display:flex;gap:8px;margin-bottom:12px;}
+.type-btn{flex:1;padding:9px 6px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:var(--muted);background:#fff;cursor:pointer;text-align:center;transition:all .2s;}
+.type-btn.active-unique{border-color:var(--red);color:var(--red);background:#FEF2F2;}
+.type-btn.active-perm{border-color:var(--orange);color:var(--orange);background:#FFFBEB;}
+.type-btn.active-plan{border-color:var(--green);color:var(--green);background:#F0FDF4;}
+.agents-label{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.agents-grid{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px;}
+.agent-check{display:flex;align-items:center;gap:5px;padding:7px 12px;border:1.5px solid var(--border);border-radius:9px;cursor:pointer;font-size:12px;font-weight:600;color:var(--navy);background:#fff;transition:all .2s;user-select:none;}
+.agent-check.selected{border-color:var(--navy2);background:var(--navy2);color:#fff;}
+.btn-create-mission{width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--gold-dark),var(--gold));color:var(--navy);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:800;cursor:pointer;margin-top:4px;}
+.mission-item{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);}
+.mission-titre{font-size:14px;font-weight:700;color:var(--navy);margin-bottom:4px;}
+.mission-meta{font-size:11px;color:var(--muted);margin-bottom:6px;}
+.mission-footer{display:flex;align-items:center;justify-content:space-between;}
+.mission-badge{font-size:10px;font-weight:700;padding:3px 9px;border-radius:8px;}
+.badge-unique{background:#FEF2F2;color:var(--red);}
+.badge-perm{background:#FFFBEB;color:var(--orange);}
+.badge-plan{background:#F0FDF4;color:var(--green);}
+.btn-retirer{padding:5px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:var(--muted);background:#fff;cursor:pointer;}
+.btn-retirer:active{border-color:var(--red);color:var(--red);}
+
+/* PLANNING / HORAIRES */
+.pdf-zone{background:#fff;border-radius:16px;padding:16px;box-shadow:var(--shadow);}
+.pdf-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.pdf-title{font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+.btn-upload{padding:9px 16px;border:none;border-radius:10px;background:var(--orange);color:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+.pdf-frame{width:100%;height:400px;border:none;border-radius:12px;background:var(--cream2);}
+.pdf-empty{text-align:center;padding:40px 16px;color:var(--muted);font-size:13px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:10px 20px;border-radius:12px;font-size:13px;font-weight:600;opacity:0;transition:all .3s;z-index:999;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* BTN RESET */
+.btn-reset{padding:8px 14px;border:none;border-radius:10px;background:#fff;border:1.5px solid var(--red);color:var(--red);font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="chef-header">
+  <div class="chef-header-top">
+    <div class="chef-brand">
+      <img src="appsac-logo.png" class="chef-logo" alt="AppSac">
+      <div class="chef-title-block">
+        <div class="chef-brand-name">Chef d'équipe</div>
+        <div class="chef-brand-sub">Tableau de bord</div>
+      </div>
+    </div>
+    <div class="chef-right">
+      <div class="chef-clock" id="chefClock">--:--:--</div>
+      <button class="btn-back" onclick="window.location.href='auth.html'">← Retour</button>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="chef-tabs">
+  <button class="chef-tab active" onclick="showChefTab('points')">
+    <span class="chef-tab-icon">📍</span>Points noirs
+  </button>
+  <button class="chef-tab" onclick="showChefTab('recap')">
+    <span class="chef-tab-icon">📊</span>Récap
+  </button>
+  <button class="chef-tab" onclick="showChefTab('signaux')">
+    <span class="chef-tab-icon">📣</span>Signaux
+  </button>
+  <button class="chef-tab" onclick="showChefTab('missions')">
+    <span class="chef-tab-icon">🎯</span>Missions
+  </button>
+  <button class="chef-tab" onclick="showChefTab('planning')">
+    <span class="chef-tab-icon">📅</span>Planning
+  </button>
+  <button class="chef-tab" onclick="showChefTab('horaires')">
+    <span class="chef-tab-icon">🕐</span>Horaires
+  </button>
+</div>
+
+<!-- ═══ POINTS NOIRS ═══ -->
+<div class="chef-pane active" id="pane-points">
+  <div style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="section-label">📍 Points noirs récurrents</div>
+    <button class="btn-reset" onclick="reinitDepots()">🗑 Réinitialiser</button>
+  </div>
+  <div class="card">
+    <div id="pointsNoirsList">
+      <div class="empty-state">⏳ Chargement…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ RÉCAP ═══ -->
+<div class="chef-pane" id="pane-recap">
+  <div class="toggle-row">
+    <button class="toggle-btn active" id="toggleJour" onclick="setRecapMode('jour')">Par jour</button>
+    <button class="toggle-btn" id="toggleMois" onclick="setRecapMode('mois')">Par mois</button>
+  </div>
+  <div class="chart-wrap">
+    <div class="chart-title">📊 Tendance par semaine</div>
+    <div class="bars-container" id="recapChart"></div>
+  </div>
+  <div class="card">
+    <div style="overflow-x:auto;">
+      <table class="recap-table" id="recapTable">
+        <thead>
+          <tr>
+            <th>DATE</th>
+            <th>SAC C</th>
+            <th>DOC C</th>
+            <th>SAC NC</th>
+            <th>DOC NC</th>
+            <th>TOTAL</th>
+          </tr>
+        </thead>
+        <tbody id="recapBody">
+          <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">⏳ Chargement…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SIGNAUX ═══ -->
+<div class="chef-pane" id="pane-signaux">
+  <div style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="section-label">📣 Signalements <span class="badge-count" id="signalCount">0</span></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-export" onclick="exportSignaux()">📥 Export</button>
+      <button class="btn-vider" onclick="viderSignaux()">🗑 Vider</button>
+    </div>
+  </div>
+
+  <!-- Formulaire envoi urgent -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">⚡ Envoyer signalement urgent</div>
+    </div>
+    <div class="card-body" style="display:flex;flex-direction:column;gap:0;">
+      <input class="form-input" type="text" id="signalAddr" placeholder="Adresse…">
+      <input class="form-input" type="text" id="signalDesc" placeholder="Description (optionnel)…">
+      <label style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;cursor:pointer;margin-bottom:8px;font-size:13px;color:var(--muted);">
+        <span>📸 Ajouter une photo (optionnel)</span>
+        <input type="file" accept="image/*" id="signalPhoto" style="display:none;" onchange="previewSignalPhoto(this)">
+      </label>
+      <div id="signalPhotoPreview" style="display:none;margin-bottom:8px;">
+        <img id="signalPhotoImg" style="width:100%;border-radius:10px;max-height:150px;object-fit:cover;">
+        <button onclick="clearSignalPhoto()" style="font-size:11px;color:var(--red);background:none;border:none;cursor:pointer;margin-top:4px;">✕ Supprimer</button>
+      </div>
+      <button class="btn-send" onclick="envoyerSignalUrgent()">⚡ Envoyer aux agents</button>
+    </div>
+  </div>
+
+  <!-- Liste signalements -->
+  <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);">📋 EN ATTENTE</div>
+  <div id="signauxList" style="display:flex;flex-direction:column;gap:8px;">
+    <div class="empty-state">Aucun signalement pour aujourd'hui</div>
+  </div>
+</div>
+
+<!-- ═══ MISSIONS ═══ -->
+<div class="chef-pane" id="pane-missions">
+  <div class="sub-tabs">
+    <button class="sub-tab active" id="subActives" onclick="showMissionSub('actives')">🎯 Actives</button>
+    <button class="sub-tab" id="subHisto" onclick="showMissionSub('histo')">📋 Historique</button>
+  </div>
+
+  <!-- Sous-pane Actives -->
+  <div id="subpane-actives">
+    <div class="mission-form">
+      <div class="mission-form-title">🎯 Créer une mission</div>
+      <input class="form-input" type="text" id="missionTitre" placeholder="Titre de la mission…">
+      <textarea class="form-input" id="missionDesc" placeholder="Description (optionnel)…" rows="2" style="resize:none;"></textarea>
+      <div class="type-row">
+        <button class="type-btn active-unique" id="typeUnique" onclick="setMissionType('unique')">🔁 UNIQUE</button>
+        <button class="type-btn" id="typePerm" onclick="setMissionType('perm')">♻️ PERMANENTE</button>
+        <button class="type-btn" id="typePlan" onclick="setMissionType('plan')">📅 PLANIFIÉE</button>
+      </div>
+      <div class="agents-label">ASSIGNÉE À</div>
+      <div class="agents-grid" id="agentsGrid">
+        <div class="agent-check selected" data-agent="tous" onclick="toggleAgent(this)">👥 Tous</div>
+      </div>
+      <div class="agents-label" style="margin-top:4px;">DATE DE FIN</div>
+      <input class="form-input" type="date" id="missionDateFin" style="margin-bottom:12px;">
+      <button class="btn-create-mission" onclick="creerMission()">🎯 Créer la mission</button>
+    </div>
+
+    <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-top:4px;">MISSIONS ACTIVES</div>
+    <div id="missionsActivesList" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="empty-state">⏳ Chargement…</div>
+    </div>
+  </div>
+
+  <!-- Sous-pane Historique -->
+  <div id="subpane-histo" style="display:none;flex-direction:column;gap:8px;">
+    <div class="empty-state" id="misHistoEmpty">⏳ Chargement…</div>
+    <div id="missionsHistoList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<!-- ═══ PLANNING ═══ -->
+<div class="chef-pane" id="pane-planning">
+  <div class="pdf-zone">
+    <div class="pdf-header">
+      <div class="pdf-title">📅 Planning hebdomadaire</div>
+      <button class="btn-upload" onclick="document.getElementById('planningFile').click()">📤 Uploader PDF</button>
+      <input type="file" id="planningFile" accept=".pdf" style="display:none;" onchange="uploadPDF('planning', this)">
+    </div>
+    <div id="planningContent">
+      <div class="pdf-empty">📄 Aucun planning<br><span style="font-size:11px;">Uploadez un PDF pour le diffuser aux agents</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HORAIRES ═══ -->
+<div class="chef-pane" id="pane-horaires">
+  <div class="pdf-zone">
+    <div class="pdf-header">
+      <div class="pdf-title">🕐 Horaires du mois</div>
+      <button class="btn-upload" onclick="document.getElementById('horairesFile').click()">📤 Uploader PDF</button>
+      <input type="file" id="horairesFile" accept=".pdf" style="display:none;" onchange="uploadPDF('horaires', this)">
+    </div>
+    <div id="horairesContent">
+      <div class="pdf-empty">📄 Aucun horaire<br><span style="font-size:11px;">Uploadez un PDF pour le diffuser aux agents</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+let currentUser = null;
+let currentUserName = '';
+let recapMode = 'jour';
+let missionType = 'unique';
+let selectedAgents = new Set(['tous']);
+let _signalPhotoB64 = null;
+let allSignaux = [];
+let agentsList = [];
+
+// ── HELPERS ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+function todayKey() {
+  const d = new Date();
+  return `signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+}
+function nowHM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+// ── CLOCK ──
+function tickClock() {
+  const d = new Date();
+  document.getElementById('chefClock').textContent =
+    String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+}
+setInterval(tickClock, 1000); tickClock();
+
+// ── TABS ──
+function showChefTab(name) {
+  document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-'+name).classList.add('active');
+  const idx = {points:0,recap:1,signaux:2,missions:3,planning:4,horaires:5}[name];
+  document.querySelectorAll('.chef-tab')[idx].classList.add('active');
+
+  if (name==='points') loadPointsNoirs();
+  if (name==='recap') loadRecap();
+  if (name==='signaux') loadSignaux();
+  if (name==='missions') { loadMissionsActives(); loadAgents(); }
+  if (name==='planning') loadPDF('planning');
+  if (name==='horaires') loadPDF('horaires');
+}
+
+// ══════════════════════════════════════════
+// POINTS NOIRS
+// ══════════════════════════════════════════
+async function loadPointsNoirs() {
+  const el = document.getElementById('pointsNoirsList');
+  el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
+  try {
+    const { data, error } = await sb.from('depots').select('addr, created_at, agent_name');
+    if (error) throw error;
+    if (!data || !data.length) {
+      el.innerHTML = '<div class="empty-state">👍 Aucun dépôt enregistré</div>';
+      return;
+    }
+    // Agréger par adresse
+    const map = {};
+    data.forEach(d => {
+      const key = (d.addr || '').trim().toLowerCase();
+      if (!map[key]) map[key] = { addr: d.addr, count: 0, dates: [] };
+      map[key].count++;
+      if (d.created_at) map[key].dates.push(d.created_at.split('T')[0]);
+    });
+    const sorted = Object.values(map).sort((a,b) => b.count - a.count);
+    const max = sorted[0].count;
+
+    el.innerHTML = sorted.map(item => {
+      const pct = Math.round((item.count / max) * 100);
+      const lastDates = [...new Set(item.dates)].sort().reverse().slice(0,3)
+        .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
+      return `<div class="pn-item">
+        <div class="pn-addr">📍 ${item.addr}</div>
+        <div class="pn-row">
+          <div class="pn-count">${item.count}×</div>
+          <div style="flex:1;">
+            <div class="pn-bar-wrap"><div class="pn-bar" style="width:${pct}%"></div></div>
+          </div>
+        </div>
+        ${lastDates ? `<div class="pn-dates">${lastDates}</div>` : ''}
+      </div>`;
+    }).join('');
+  } catch(e) {
+    el.innerHTML = '<div class="empty-state">⚠️ Erreur de chargement</div>';
+    console.error(e);
+  }
+}
+
+async function reinitDepots() {
+  if (!confirm('Supprimer TOUS les dépôts ? Cette action est irréversible.')) return;
+  try {
+    const { error } = await sb.from('depots').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    if (error) throw error;
+    showToast('🗑 Tous les dépôts supprimés');
+    loadPointsNoirs();
+  } catch(e) {
+    console.error(e);
+    showToast('⚠️ Erreur lors de la suppression');
+  }
+}
+
+// ══════════════════════════════════════════
+// RÉCAP
+// ══════════════════════════════════════════
+async function loadRecap() {
+  try {
+    // Charger toutes les sessions de constats depuis Supabase
+    // On agrège depuis la table 'sessions' ou 'constats' selon la structure
+    // Structure supposée : table 'sessions' avec colonnes date, sacsC, docsC, sacsNC, docsNC, agent_id
+    const { data, error } = await sb.from('sessions').select('date, sacsC, docsC, sacsNC, docsNC').order('date', {ascending:false});
+    if (error) throw error;
+
+    if (!data || !data.length) {
+      document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Aucune donnée</td></tr>';
+      document.getElementById('recapChart').innerHTML = '';
+      return;
+    }
+
+    // Agrégation
+    const aggMap = {};
+    data.forEach(r => {
+      const key = recapMode === 'mois'
+        ? r.date.substring(0,7)  // YYYY-MM
+        : r.date.substring(0,10); // YYYY-MM-DD
+      if (!aggMap[key]) aggMap[key] = {sacsC:0,docsC:0,sacsNC:0,docsNC:0};
+      aggMap[key].sacsC  += (r.sacsC  || 0);
+      aggMap[key].docsC  += (r.docsC  || 0);
+      aggMap[key].sacsNC += (r.sacsNC || 0);
+      aggMap[key].docsNC += (r.docsNC || 0);
+    });
+
+    const rows = Object.entries(aggMap).sort((a,b) => b[0].localeCompare(a[0]));
+
+    // Tableau
+    document.getElementById('recapBody').innerHTML = rows.map(([key, v]) => {
+      const total = v.sacsC + v.docsC + v.sacsNC + v.docsNC;
+      const label = recapMode === 'mois'
+        ? (() => { const [y,m] = key.split('-'); return `${m}/${y}`; })()
+        : (() => { const [y,m,j] = key.split('-'); return `${j}/${m}/${y}`; })();
+      return `<tr>
+        <td>${label}</td>
+        <td class="td-c">${v.sacsC}</td>
+        <td class="td-c">${v.docsC}</td>
+        <td class="td-nc">${v.sacsNC}</td>
+        <td class="td-nc">${v.docsNC}</td>
+        <td class="td-tot">${total}</td>
+      </tr>`;
+    }).join('');
+
+    // Graphique (30 derniers groupes max)
+    const chartRows = rows.slice(0,30).reverse();
+    const maxVal = Math.max(...chartRows.map(([,v]) => Math.max(v.sacsC, v.sacsNC)), 1);
+    document.getElementById('recapChart').innerHTML = chartRows.map(([key, v]) => {
+      const hC  = Math.max(2, Math.round((v.sacsC  / maxVal) * 72));
+      const hNC = Math.max(2, Math.round((v.sacsNC / maxVal) * 72));
+      const lbl = recapMode === 'mois' ? key.substring(5) : key.substring(5).replace('-','/');
+      return `<div class="bar-group">
+        <div style="display:flex;align-items:flex-end;gap:1px;">
+          <div class="bar-c" style="height:${hC}px;" title="Sac C: ${v.sacsC}"></div>
+          <div class="bar-nc" style="height:${hNC}px;" title="Sac NC: ${v.sacsNC}"></div>
+        </div>
+        <div class="bar-lbl">${lbl}</div>
+      </div>`;
+    }).join('');
+
+  } catch(e) {
+    console.error(e);
+    document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">⚠️ Erreur</td></tr>';
+  }
+}
+
+function setRecapMode(mode) {
+  recapMode = mode;
+  document.getElementById('toggleJour').classList.toggle('active', mode==='jour');
+  document.getElementById('toggleMois').classList.toggle('active', mode==='mois');
+  loadRecap();
+}
+
+// ══════════════════════════════════════════
+// SIGNAUX
+// ══════════════════════════════════════════
+async function loadSignaux() {
+  try {
+    const key = todayKey();
+    const { data } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    allSignaux = (data && data.list) ? data.list : [];
+    renderSignaux();
+  } catch(e) { console.error(e); }
+}
+
+function renderSignaux() {
+  const el = document.getElementById('signauxList');
+  document.getElementById('signalCount').textContent = allSignaux.length;
+  if (!allSignaux.length) {
+    el.innerHTML = '<div class="empty-state">Aucun signalement pour aujourd\'hui</div>';
+    return;
+  }
+  el.innerHTML = allSignaux.map(s => {
+    const isUrgent = s.urgent || s.source === 'chef';
+    return `<div class="signal-item ${isUrgent ? 'signal-urgent' : ''}">
+      <div class="signal-addr">📍 ${s.addr}</div>
+      ${s.desc ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">💬 ${s.desc}</div>` : ''}
+      <div class="signal-meta">👤 ${s.agentNom || 'Chef'} · ${s.heure || ''} ${isUrgent ? '· ⚡ Urgent' : ''}</div>
+      ${s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover;">` : ''}
+    </div>`;
+  }).join('');
+}
+
+function previewSignalPhoto(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const MAX = 600, w = img.width, h = img.height;
+      const scale = Math.min(1, MAX/Math.max(w,h));
+      canvas.width = w*scale; canvas.height = h*scale;
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      _signalPhotoB64 = canvas.toDataURL('image/jpeg',0.6);
+      document.getElementById('signalPhotoImg').src = _signalPhotoB64;
+      document.getElementById('signalPhotoPreview').style.display = 'block';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearSignalPhoto() {
+  _signalPhotoB64 = null;
+  document.getElementById('signalPhoto').value = '';
+  document.getElementById('signalPhotoPreview').style.display = 'none';
+}
+
+async function envoyerSignalUrgent() {
+  const addr = document.getElementById('signalAddr').value.trim();
+  const desc = document.getElementById('signalDesc').value.trim();
+  if (!addr) { showToast('⚠️ Adresse requise'); return; }
+  try {
+    const key = todayKey();
+    const d = new Date();
+    const dateLabel = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
+    const newItem = {
+      id: Date.now(), addr, desc,
+      photo: _signalPhotoB64 || null,
+      agentNom: currentUserName,
+      heure: nowHM(), dateLabel,
+      statut: 'en_attente',
+      urgent: true, source: 'chef',
+      fouillePar: null, fouilleHeure: null
+    };
+    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    const list = existing?.list ? [...existing.list, newItem] : [newItem];
+    await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() });
+    document.getElementById('signalAddr').value = '';
+    document.getElementById('signalDesc').value = '';
+    clearSignalPhoto();
+    showToast('⚡ Signalement urgent envoyé !');
+    await loadSignaux();
+  } catch(e) { console.error(e); showToast('⚠️ Erreur'); }
+}
+
+async function viderSignaux() {
+  if (!confirm('Vider tous les signalements du jour ?')) return;
+  try {
+    const key = todayKey();
+    await sb.from('signalements').upsert({ jour_key: key, list: [], updated_at: new Date().toISOString() });
+    showToast('🗑 Signalements vidés');
+    await loadSignaux();
+  } catch(e) { showToast('⚠️ Erreur'); }
+}
+
+function exportSignaux() {
+  if (!allSignaux.length) { showToast('Aucun signalement à exporter'); return; }
+  const lines = ['Heure,Agent,Adresse,Description,Statut'];
+  allSignaux.forEach(s => {
+    lines.push(`"${s.heure||''}","${s.agentNom||''}","${s.addr||''}","${s.desc||''}","${s.statut||''}"`);
+  });
+  const blob = new Blob([lines.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `signaux_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+}
+
+// ══════════════════════════════════════════
+// MISSIONS
+// ══════════════════════════════════════════
+async function loadAgents() {
+  if (agentsList.length) { renderAgentsGrid(); return; }
+  try {
+    const { data } = await sb.from('profiles').select('prenom, nom').eq('actif', true).not('role','in','("admin","chef","pool","proprete")');
+    agentsList = (data || []).map(p => [p.prenom, p.nom].filter(Boolean).join(' '));
+    renderAgentsGrid();
+  } catch(e) { console.error(e); }
+}
+
+function renderAgentsGrid() {
+  const grid = document.getElementById('agentsGrid');
+  const tous = `<div class="agent-check ${selectedAgents.has('tous')?'selected':''}" data-agent="tous" onclick="toggleAgent(this)">👥 Tous</div>`;
+  const agents = agentsList.map(name =>
+    `<div class="agent-check ${selectedAgents.has(name)?'selected':''}" data-agent="${name}" onclick="toggleAgent(this)">${name}</div>`
+  ).join('');
+  grid.innerHTML = tous + agents;
+}
+
+function toggleAgent(el) {
+  const agent = el.dataset.agent;
+  if (agent === 'tous') {
+    selectedAgents.clear();
+    selectedAgents.add('tous');
+  } else {
+    selectedAgents.delete('tous');
+    if (selectedAgents.has(agent)) selectedAgents.delete(agent);
+    else selectedAgents.add(agent);
+    if (!selectedAgents.size) selectedAgents.add('tous');
+  }
+  renderAgentsGrid();
+}
+
+function setMissionType(type) {
+  missionType = type;
+  ['unique','perm','plan'].forEach(t => {
+    const btn = document.getElementById('type'+t.charAt(0).toUpperCase()+t.slice(1));
+    btn.className = 'type-btn' + (t===type ? ' active-'+t : '');
+  });
+}
+
+async function creerMission() {
+  const titre = document.getElementById('missionTitre').value.trim();
+  const desc = document.getElementById('missionDesc').value.trim();
+  const dateFin = document.getElementById('missionDateFin').value;
+  if (!titre) { showToast('⚠️ Titre requis'); return; }
+
+  const cible = selectedAgents.has('tous') ? 'tous' : [...selectedAgents].join(', ');
+  try {
+    const { data: active } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const list = active?.list ? [...active.list] : [];
+    list.push({
+      id: Date.now().toString(),
+      titre, desc, cible, dateFin,
+      type: missionType,
+      validations: {},
+      creeLe: new Date().toISOString(),
+      creePar: currentUserName,
+      source: 'chef'
+    });
+    await sb.from('missions').upsert({ id: 'active', list });
+    document.getElementById('missionTitre').value = '';
+    document.getElementById('missionDesc').value = '';
+    document.getElementById('missionDateFin').value = '';
+    selectedAgents = new Set(['tous']);
+    renderAgentsGrid();
+    showToast('✅ Mission créée !');
+    loadMissionsActives();
+  } catch(e) { console.error(e); showToast('⚠️ Erreur'); }
+}
+
+async function loadMissionsActives() {
+  const el = document.getElementById('missionsActivesList');
+  try {
+    const { data } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const list = data?.list ? [...data.list].reverse() : [];
+    if (!list.length) {
+      el.innerHTML = '<div class="empty-state">Aucune mission active</div>';
+      return;
+    }
+    el.innerHTML = list.map(m => {
+      const badgeClass = m.type==='perm' ? 'badge-perm' : m.type==='plan' ? 'badge-plan' : 'badge-unique';
+      const badgeLabel = m.type==='perm' ? '♻️ Permanente' : m.type==='plan' ? '📅 Planifiée' : '🔁 Unique';
+      const expires = m.dateFin ? ` · Jusqu'au ${(() => { const [y,mo,j]=m.dateFin.split('-'); return `${j}/${mo}/${y}`; })()}` : '';
+      return `<div class="mission-item">
+        <div class="mission-titre">🎯 ${m.titre}</div>
+        ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${m.desc}</div>` : ''}
+        <div class="mission-meta">👤 ${m.cible}${expires}</div>
+        <div class="mission-footer">
+          <span class="mission-badge ${badgeClass}">${badgeLabel}</span>
+          <button class="btn-retirer" onclick="retirerMission('${m.id}')">🗑 Retirer</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) { el.innerHTML = '<div class="empty-state">⚠️ Erreur</div>'; }
+}
+
+async function retirerMission(id) {
+  if (!confirm('Retirer cette mission ?')) return;
+  try {
+    const { data: active } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const list = (active?.list || []).filter(m => String(m.id) !== String(id));
+    await sb.from('missions').upsert({ id: 'active', list });
+    showToast('🗑 Mission retirée');
+    loadMissionsActives();
+  } catch(e) { showToast('⚠️ Erreur'); }
+}
+
+function showMissionSub(sub) {
+  document.getElementById('subpane-actives').style.display = sub==='actives' ? 'flex' : 'none';
+  document.getElementById('subpane-actives').style.flexDirection = 'column';
+  document.getElementById('subpane-actives').style.gap = '12px';
+  document.getElementById('subpane-histo').style.display = sub==='histo' ? 'flex' : 'none';
+  document.getElementById('subActives').classList.toggle('active', sub==='actives');
+  document.getElementById('subHisto').classList.toggle('active', sub==='histo');
+  if (sub==='histo') loadMissionsHisto();
+}
+
+async function loadMissionsHisto() {
+  const el = document.getElementById('missionsHistoList');
+  document.getElementById('misHistoEmpty').style.display = 'none';
+  try {
+    const { data: active } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const activeList = active?.list || [];
+    // Histo = missions expirées (date dépassée) ou retirées
+    const today = new Date().toISOString().split('T')[0];
+    const expired = activeList.filter(m => m.dateFin && m.dateFin < today);
+    if (!expired.length) {
+      el.innerHTML = '<div class="empty-state">Aucune mission expirée</div>';
+      return;
+    }
+    el.innerHTML = expired.map(m => {
+      const badgeClass = m.type==='perm'?'badge-perm':m.type==='plan'?'badge-plan':'badge-unique';
+      return `<div class="mission-item" style="opacity:0.75;">
+        <div class="mission-titre">🎯 ${m.titre}</div>
+        <div class="mission-meta">👤 ${m.cible} · <span style="color:var(--red)">Expirée</span></div>
+        <span class="mission-badge ${badgeClass}">${m.type||'unique'}</span>
+      </div>`;
+    }).join('');
+  } catch(e) { el.innerHTML = '<div class="empty-state">⚠️ Erreur</div>'; }
+}
+
+// ══════════════════════════════════════════
+// PLANNING & HORAIRES (PDF)
+// ══════════════════════════════════════════
+async function uploadPDF(type, input) {
+  const file = input.files[0]; if (!file) return;
+  showToast('⏳ Upload en cours…');
+  try {
+    const fileName = `${type}_${Date.now()}.pdf`;
+    const { error: upErr } = await sb.storage.from('documents').upload(fileName, file, { upsert: true });
+    if (upErr) throw upErr;
+    const { data: { publicUrl } } = sb.storage.from('documents').getPublicUrl(fileName);
+    // Sauvegarder l'URL dans config
+    await sb.from('config').upsert({ key: type, value: { url: publicUrl, uploadedAt: new Date().toISOString() } });
+    showToast('✅ PDF uploadé et diffusé aux agents !');
+    loadPDF(type);
+  } catch(e) {
+    console.error(e);
+    // Fallback : stocker en base64 dans config si storage non configuré
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      await sb.from('config').upsert({ key: type, value: { b64: ev.target.result, uploadedAt: new Date().toISOString() } });
+      showToast('✅ PDF sauvegardé !');
+      loadPDF(type);
+    };
+    reader.readAsDataURL(file);
+  }
+  input.value = '';
+}
+
+async function loadPDF(type) {
+  const contentEl = document.getElementById(type+'Content');
+  try {
+    const { data } = await sb.from('config').select('value').eq('key', type).maybeSingle();
+    if (!data?.value) {
+      contentEl.innerHTML = `<div class="pdf-empty">📄 Aucun ${type==='planning'?'planning':'horaire'}<br><span style="font-size:11px;">Uploadez un PDF pour le diffuser aux agents</span></div>`;
+      return;
+    }
+    const val = data.value;
+    if (val.url) {
+      contentEl.innerHTML = `<iframe src="${val.url}" class="pdf-frame"></iframe>`;
+    } else if (val.b64) {
+      contentEl.innerHTML = `<iframe src="${val.b64}" class="pdf-frame"></iframe>`;
+    } else if (val.html) {
+      // Compatibilité ancien format texte
+      contentEl.innerHTML = `<div style="padding:14px;">${val.html}</div>`;
+    }
+  } catch(e) {
+    contentEl.innerHTML = '<div class="pdf-empty">⚠️ Erreur de chargement</div>';
+  }
+}
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'auth.html'; return; }
+  currentUser = session.user;
+
+  const { data: profile } = await sb.from('profiles')
+    .select('role, actif, prenom, nom')
+    .eq('id', currentUser.id)
+    .maybeSingle();
+
+  if (!profile || !profile.actif || !['admin','chef'].includes(profile.role)) {
+    window.location.href = 'auth.html'; return;
+  }
+
+  currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];
+
+  // Charger l'onglet initial
+  loadPointsNoirs();
+})();
+</script>
+</body>
+</html>
