@@ -589,7 +589,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <!-- Tabs (4 onglets, plus de Carte) -->
   <div class="tabs-terrain">
     <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
-    <button class="tab-t" onclick="showTab('fouiller')" id="tab-fouiller"><span class="tab-t-icon">📍</span>Fouiller</button>
+    <button class="tab-t" onclick="showTab('fouiller')" id="tab-fouiller"><span class="tab-t-icon">📍</span>À fouiller</button>
     <button class="tab-t" onclick="showTab('depots')" id="tab-depots"><span class="tab-t-icon">📋</span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions</button>
   </div>
@@ -616,11 +616,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         </div>
         <div class="rue-card-body">
           <input class="rue-input" type="text" id="rueInput"
-            list="rue-datalist"
             placeholder="Saisir ou géolocaliser…"
             oninput="onRueInput()"
             onchange="onRueChange()">
-          <datalist id="rue-datalist"></datalist>
           <button class="btn-geo-rue" id="btnGeoRue" onclick="geolocRueActuelle()" title="Me géolocaliser">📡</button>
         </div>
       </div>
@@ -718,50 +716,43 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     </div>
   </div>
 
-  <!-- MODAL AJOUT DÉPÔT -->
-  <div id="depotModal" class="depot-modal-overlay" onclick="if(event.target===this)closeDepotModal()">
-    <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-        <div style="font-size:17px;font-weight:800;color:var(--navy);">📍 Ajouter un dépôt fouillé</div>
-        <button onclick="closeDepotModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:0 4px;">✕</button>
-      </div>
-      <button onclick="geolocDepot()" id="btnGeoDepot"
-        style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
-        📡 Utiliser ma position GPS
-      </button>
-      <div id="geoDepotStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px;min-height:16px;"></div>
-      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Ou tapez l'adresse</div>
-      <input id="depotAddrInput" type="text" placeholder="Ex: Rue de la Clef 12, Tournai"
-        style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:16px;">
-      <div style="display:flex;gap:10px;">
-        <button onclick="closeDepotModal()"
-          style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
-          Annuler
-        </button>
-        <button onclick="saveDepot()"
-          style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--red),#8B1A1A);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">
-          ✅ Enregistrer
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- (carte déplacée en permanente au-dessus des onglets) -->
 
   <!-- TAB: MISSIONS -->
   <div class="tab-content hidden" id="tab-missions">
     <div class="missions-section">
-      <div class="personal-section">
-        <div class="personal-title">📝 Mes rappels personnels</div>
-        <div id="personalMissionsList"><div style="font-size:11px;color:var(--muted)">Aucun rappel</div></div>
-        <div class="pm-row" style="margin-top:8px">
-          <input class="pm-input" id="pmInput" placeholder="Ajouter un rappel…" onkeydown="if(event.key==='Enter')addPM()">
-          <button class="pm-add" onclick="addPM()">+</button>
-        </div>
-      </div>
+      <div style="font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);padding:4px 0 10px;">🎯 Missions assignées</div>
       <div id="missionsList">
-        <div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">Chargement des missions…</div>
+        <div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">⏳ Chargement…</div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AJOUT DÉPÔT (hors appTerrain pour éviter overflow:hidden) -->
+<div id="depotModal" class="depot-modal-overlay" onclick="if(event.target===this)closeDepotModal()">
+  <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div style="font-size:17px;font-weight:800;color:var(--navy);">📍 Ajouter un dépôt fouillé</div>
+      <button onclick="closeDepotModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:0 4px;">✕</button>
+    </div>
+    <button onclick="geolocDepot()" id="btnGeoDepot"
+      style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
+      📡 Utiliser ma position GPS
+    </button>
+    <div id="geoDepotStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px;min-height:16px;"></div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Ou tapez l'adresse</div>
+    <input id="depotAddrInput" type="text" placeholder="Ex: Rue de la Clef 12, Tournai"
+      style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:16px;">
+    <div style="display:flex;gap:10px;">
+      <button onclick="closeDepotModal()"
+        style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
+        Annuler
+      </button>
+      <button onclick="saveDepot()"
+        style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--red),#8B1A1A);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">
+        ✅ Enregistrer
+      </button>
     </div>
   </div>
 </div>
