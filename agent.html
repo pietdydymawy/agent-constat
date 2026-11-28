@@ -5,97 +5,103 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Tournai · Agent Constatateur</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root {
-  --cream: #F7F6F3;
-  --cream2: #EFEDE8;
-  --navy: #1A2332;
-  --navy2: #243044;
-  --gold: #E8D5B0;
-  --gold-dark: #C9A96E;
-  --green: #2D7A4F;
-  --green-light: #E8F4EE;
-  --red: #C4625A;
-  --red-light: #FAEAEA;
+  --cream: #F5F3EF;
+  --cream2: #EAE6DF;
+  --navy: #192438;
+  --navy2: #1E3460;
+  --gold: #FFD580;
+  --gold-dark: #E8B84B;
+  --green: #15803D;
+  --green-light: #F0FDF4;
+  --red: #DC2626;
+  --red-light: #FEF2F2;
   --blue: #2563A0;
   --blue-light: #EAF0F8;
-  --orange: #B86B20;
-  --orange-light: #FDF0E8;
+  --orange: #D97706;
+  --orange-light: #FFFBEB;
   --purple: #6B4FA0;
   --purple-light: #F0EBF8;
-  --border: #E0DDD5;
-  --text: #1A2332;
-  --muted: #8A8070;
-  --shadow: 0 2px 16px rgba(26,35,50,0.08);
+  --border: #E0D9CE;
+  --text: #192438;
+  --muted: #9B8E7A;
+  --shadow: 0 2px 16px rgba(25,36,56,0.08);
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{height:100%;}
-body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);max-width:520px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);max-width:520px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;}
 
 /* ── HEADER ── */
 .app-header {
-  background:var(--navy);
-  padding:14px 18px 12px;
-  display:flex;justify-content:space-between;align-items:center;
+  background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);
+  padding:16px 20px 20px;
   position:sticky;top:0;z-index:300;
-  box-shadow:0 2px 20px rgba(26,35,50,0.3);
   flex-shrink:0;
 }
-.header-brand { display:flex;align-items:center;gap:10px; }
-.header-logo { font-size:22px; }
-.header-title { font-family:'Playfair Display',serif;font-size:16px;color:#fff;line-height:1.1;letter-spacing:-0.3px; }
-.header-sub { font-size:9px;color:var(--gold);letter-spacing:2.5px;text-transform:uppercase;margin-top:2px; }
-.header-right { display:flex;align-items:center;gap:8px; }
+.header-top-row {
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:14px;
+}
+.header-brand { display:flex;align-items:center;gap:0; }
+.header-logo { font-size:0; } /* hidden, logo inline */
+.header-title { font-size:12px;color:rgba(255,255,255,0.45);font-weight:700;letter-spacing:-0.2px; }
+.header-right { display:flex;align-items:center;gap:10px; }
 .gps-dot {
-  width:8px;height:8px;border-radius:50%;background:#555;
+  width:7px;height:7px;border-radius:50%;background:#555;
   transition:background .3s;flex-shrink:0;
 }
-.gps-dot.active{background:#2ECC71;animation:pulse 2s infinite;}
+.gps-dot.active{background:#34D399;animation:pulse 2s infinite;}
 @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
-.user-name{font-size:12px;color:rgba(255,255,255,0.7);font-weight:500;}
+.user-name{display:none;} /* remplacé par header-name */
 .btn-logout {
   background:rgba(255,255,255,0.1);
-  color:rgba(255,255,255,0.7);
-  border:1px solid rgba(255,255,255,0.18);
-  border-radius:8px;padding:6px 11px;font-size:11px;font-weight:600;cursor:pointer;
+  color:rgba(255,255,255,0.65);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:8px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer;
+  font-family:'DM Sans',sans-serif;
   transition:background .15s;
 }
 .btn-logout:active{background:rgba(255,255,255,0.2);}
 
+.header-name {font-size:26px;font-weight:800;color:#fff;letter-spacing:-1px;line-height:1.1;}
+.header-date {font-size:11px;color:rgba(255,255,255,0.4);margin-top:3px;}
+.header-status {
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);
+  padding:4px 10px;border-radius:20px;
+}
+.header-status-dot{width:6px;height:6px;border-radius:50%;background:#34D399;}
+.header-status-txt{font-size:11px;font-weight:700;color:#34D399;}
+
 /* ── MODE SCREEN ── */
 #modeScreen {
-  flex:1;overflow-y:auto;padding:20px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  flex:1;overflow-y:auto;padding:16px 14px 24px;
+  display:flex;flex-direction:column;gap:9px;
 }
-.mode-welcome {
-  text-align:center;margin-bottom:12px;
-}
-.mode-welcome-name {
-  font-family:'Playfair Display',serif;font-size:24px;color:var(--navy);letter-spacing:-0.5px;
-}
-.mode-welcome-sub {
-  font-size:11px;color:var(--muted);margin-top:5px;letter-spacing:1.5px;text-transform:uppercase;
-}
+.mode-welcome { display:none; } /* replaced by header */
 .mode-btn {
-  width:100%;max-width:400px;
+  width:100%;
   display:flex;align-items:center;gap:16px;
-  padding:18px 22px;border-radius:18px;
+  padding:17px 18px;border-radius:18px;
   border:none;cursor:pointer;text-align:left;
-  box-shadow:0 4px 20px rgba(26,35,50,0.18);
+  box-shadow:0 4px 24px rgba(25,36,56,0.18);
   transition:transform 0.12s, box-shadow 0.12s;
+  position:relative;overflow:hidden;
 }
-.mode-btn:active{transform:scale(0.97);box-shadow:0 2px 8px rgba(26,35,50,0.12);}
-.mode-btn-icon{font-size:30px;flex-shrink:0;width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.15);border-radius:12px;}
-.mode-btn-title{font-weight:700;font-size:16px;letter-spacing:0.3px;}
-.mode-btn-sub{font-size:11px;opacity:0.75;margin-top:3px;}
-.btn-terrain  { background:linear-gradient(135deg,#1A3A6B,#2563A0);color:#fff; }
-.btn-signal   { background:linear-gradient(135deg,#1A2332,#2D4A6B);color:#fff; }
-.btn-planning { background:linear-gradient(135deg,#8B4A14,#C47828);color:#fff; }
-.btn-ipalle   { background:linear-gradient(135deg,#1A5C38,#2D8A55);color:#fff; }
+.mode-btn:active{transform:scale(0.97);box-shadow:0 2px 8px rgba(25,36,56,0.12);}
+.mode-btn-icon{font-size:26px;flex-shrink:0;width:50px;height:50px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.18);border-radius:14px;}
+.mode-btn-title{font-weight:800;font-size:15px;letter-spacing:-0.3px;font-family:'DM Sans',sans-serif;}
+.mode-btn-sub{font-size:11px;opacity:0.6;margin-top:3px;}
+.mode-btn-num{background:rgba(255,255,255,0.15);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:8px;font-family:'DM Sans',sans-serif;position:absolute;right:18px;top:50%;transform:translateY(-50%);}
+.btn-terrain  { background:linear-gradient(135deg,#163462,#2563A0);color:#fff; }
+.btn-signal   { background:linear-gradient(135deg,#6B1A1A,#B83232);color:#fff; }
+.btn-planning { background:linear-gradient(135deg,#0A3828,#136B4A);color:#fff; }
+.btn-ipalle   { background:linear-gradient(135deg,#1A2B50,#2D4A88);color:#fff; }
 
 /* ── MODE BADGE ── */
 .mode-badge {
@@ -106,41 +112,53 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 
 /* ── BACK BTN ── */
 .back-btn {
-  background:var(--cream2);border:none;border-bottom:1px solid var(--border);
-  padding:10px 18px;font-size:12px;font-weight:600;color:var(--muted);
-  letter-spacing:1px;text-transform:uppercase;cursor:pointer;
-  display:flex;align-items:center;gap:6px;width:100%;flex-shrink:0;
+  background:var(--navy);border:none;
+  padding:12px 18px;font-size:12px;font-weight:700;color:rgba(255,255,255,0.7);
+  letter-spacing:0.5px;cursor:pointer;
+  display:flex;align-items:center;gap:8px;width:100%;flex-shrink:0;
+  font-family:'DM Sans',sans-serif;
 }
-.back-btn:active{background:var(--border);}
+.back-btn:active{background:var(--navy2);}
 
 /* ── TERRAIN ── */
 #appTerrain {
   display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;
 }
 .terrain-head {
-  background:var(--navy);padding:10px 16px;
-  display:flex;justify-content:space-between;align-items:center;flex-shrink:0;
+  background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);
+  padding:12px 20px 16px;
+  flex-shrink:0;
 }
-.terrain-info { display:flex;gap:16px; }
-.terrain-stat { text-align:center; }
-.terrain-stat-val { font-size:18px;font-weight:700;color:#fff;font-family:'Playfair Display',serif; }
-.terrain-stat-lbl { font-size:9px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:1px; }
-.terrain-dist { font-size:11px;color:var(--gold);font-weight:600; }
+.terrain-head-top {
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;
+}
+.terrain-head-title{font-size:13px;font-weight:800;color:rgba(255,255,255,0.5);}
+.terrain-head-dist{display:flex;align-items:center;gap:6px;}
+.terrain-info { display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px; }
+.terrain-stat {
+  background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.08);
+  border-radius:10px;padding:8px 10px;text-align:center;
+}
+.terrain-stat-val { font-size:22px;font-weight:800;color:#fff;letter-spacing:-1px;line-height:1; }
+.terrain-stat-lbl { font-size:9px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:1px;margin-top:2px; }
+.terrain-dist { font-size:10px;color:var(--gold);font-weight:700; }
 
-/* TABS TERRAIN */
+/* TABS TERRAIN — bottom bar style */
 .tabs-terrain {
-  display:flex;background:var(--navy2);border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;
+  display:flex;background:#fff;border-top:1px solid #EAE5DC;flex-shrink:0;
+  gap:4px;padding:4px 10px 10px;
 }
 .tab-t {
-  flex:1;padding:11px 4px;background:transparent;border:none;border-bottom:2px solid transparent;
-  color:rgba(255,255,255,0.4);font-family:'Inter',sans-serif;font-weight:600;font-size:10px;
-  letter-spacing:0.5px;cursor:pointer;text-transform:uppercase;transition:all 0.2s;position:relative;
+  flex:1;padding:8px 4px;background:transparent;border:none;
+  color:#9B8E7A;font-family:'DM Sans',sans-serif;font-weight:700;font-size:9px;
+  letter-spacing:0.5px;cursor:pointer;text-transform:uppercase;transition:all 0.15s;
+  border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  position:relative;
 }
-.tab-t.active {
-  border-bottom-color:var(--gold-dark);color:#fff;background:rgba(232,213,176,0.1);
-}
+.tab-t-icon{font-size:18px;}
+.tab-t.active {background:var(--navy);color:rgba(255,255,255,0.8);}
 .tab-notif {
-  position:absolute;top:5px;right:50%;transform:translateX(50%);
+  position:absolute;top:3px;right:50%;transform:translateX(80%);
   background:var(--red);color:#fff;border-radius:10px;
   font-size:9px;font-weight:700;padding:1px 5px;
 }
@@ -153,40 +171,38 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 .tab-content.hidden{display:none;}
 
 /* ── SACS ── */
-.sacs-section { padding:18px 20px;display:flex;flex-direction:column;gap:12px; }
+.sacs-section { padding:14px 14px;display:flex;flex-direction:column;gap:8px; }
 .counter-row {
-  background:#fff;border:1px solid var(--border);border-radius:16px;
-  padding:16px 18px;display:flex;align-items:center;gap:14px;
-  box-shadow:0 1px 8px rgba(26,35,50,0.06);
+  background:#fff;border-radius:16px;
+  display:flex;align-items:center;
+  box-shadow:0 1px 8px rgba(25,36,56,0.07);
+  overflow:hidden;
   transition:box-shadow .15s;
 }
-.counter-row:active{box-shadow:0 2px 16px rgba(26,35,50,0.12);}
-.counter-row-c { border-left:4px solid var(--green); }
-.counter-row-nc { border-left:4px solid var(--red); }
-.counter-icon-wrap{
-  width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
-}
-.counter-wrap-green{background:var(--green-light);}
-.counter-wrap-blue{background:var(--blue-light);}
-.counter-wrap-red{background:var(--red-light);}
-.counter-wrap-orange{background:var(--orange-light);}
-.counter-dot{width:14px;height:14px;border-radius:50%;display:block;}
+.counter-row:active{box-shadow:0 2px 16px rgba(25,36,56,0.12);}
+.counter-row-c .counter-accent { background:var(--green); }
+.counter-row-nc .counter-accent { background:var(--red); }
+.counter-accent{width:5px;align-self:stretch;flex-shrink:0;}
+.counter-inner{display:flex;align-items:center;gap:10px;flex:1;padding:14px 14px;}
+.counter-icon-wrap{display:none;}
+.counter-dot{display:none;}
 .counter-icon{font-size:28px;flex-shrink:0;}
 .counter-info{flex:1;}
 .counter-label{font-size:13px;font-weight:600;color:var(--text);}
-.counter-sub{font-size:10px;color:var(--muted);}
+.counter-sub{display:none;}
 .counter-controls{display:flex;align-items:center;gap:10px;}
 .counter-val{
-  font-family:'Playfair Display',serif;font-size:30px;font-weight:700;
-  color:var(--navy);min-width:38px;text-align:center;
+  font-size:28px;font-weight:800;
+  color:var(--navy);min-width:36px;text-align:center;letter-spacing:-1px;
 }
 .counter-val.bounce{animation:bounce .3s;}
 .counter-val.bounce-down{animation:bounceDown .3s;}
 @keyframes bounce{0%,100%{transform:scale(1);}50%{transform:scale(1.3);}}
 @keyframes bounceDown{0%,100%{transform:scale(1);}50%{transform:scale(0.8);}}
 .btn-counter {
-  width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;
-  font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  width:40px;height:40px;border-radius:12px;border:none;cursor:pointer;
+  font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;
+  font-family:'DM Sans',sans-serif;
   transition:all .15s;
 }
 .btn-minus{background:var(--red-light);color:var(--red);}
@@ -194,17 +210,17 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 .btn-counter:active{transform:scale(0.88);}
 .flash-green{animation:flashG .35s;}
 .flash-red{animation:flashR .35s;}
-@keyframes flashG{0%{background:#C8F7DC;}100%{background:var(--green-light);}}
-@keyframes flashR{0%{background:#FAD0C8;}100%{background:var(--red-light);}}
+@keyframes flashG{0%{background:#BBF7D0;}100%{background:var(--green-light);}}
+@keyframes flashR{0%{background:#FECACA;}100%{background:var(--red-light);}}
 
 .session-card {
-  background:linear-gradient(135deg,var(--navy),#2D4A6B);
-  border-radius:16px;padding:16px 18px;color:#fff;
+  background:linear-gradient(135deg,var(--navy),var(--navy2));
+  border-radius:14px;padding:14px 16px;color:#fff;
   display:flex;justify-content:space-between;align-items:center;
-  box-shadow:0 4px 20px rgba(26,35,50,0.18);
+  box-shadow:0 4px 20px rgba(25,36,56,0.18);margin-bottom:2px;
 }
-.session-label{font-size:10px;color:rgba(255,255,255,0.5);letter-spacing:1.5px;text-transform:uppercase;}
-.session-val{font-size:15px;font-weight:700;margin-top:3px;color:#fff;}
+.session-label{font-size:9px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;text-transform:uppercase;}
+.session-val{font-size:14px;font-weight:700;margin-top:3px;color:#fff;font-family:'DM Sans',sans-serif;}
 
 /* ── MAP ── */
 #map{flex:1;min-height:280px;}
@@ -366,58 +382,55 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 </head>
 <body>
 
-<div class="app-header">
-  <div class="header-brand">
-    <span class="header-logo">🏛</span>
-    <div>
-      <div class="header-title">Agent Constatateur</div>
-      <div class="header-sub">Département Constat</div>
+<div class="app-header" id="appHeader">
+  <div class="header-top-row">
+    <div class="header-brand">
+      <div class="header-title">Agent Constat · SAC Tournai</div>
+    </div>
+    <div class="header-right">
+      <div class="gps-dot" id="gpsDot" style="display:none"></div>
+      <div class="mode-badge" id="modeBadge"></div>
+      <button class="btn-logout" onclick="deconnexion()">Déco</button>
     </div>
   </div>
-  <div class="header-right">
-    <div class="gps-dot" id="gpsDot" style="display:none"></div>
-    <span class="user-name" id="userNameDisplay"></span>
-    <div class="mode-badge" id="modeBadge"></div>
-    <button class="btn-logout" onclick="deconnexion()">Déco</button>
-  </div>
+  <div class="header-name" id="agentNameDisplay">Bonjour</div>
+  <div class="header-date" id="headerDate"></div>
 </div>
 
 <!-- ── ÉCRAN CHOIX MODE ── -->
 <div id="modeScreen">
-  <div class="mode-welcome">
-    <div class="mode-welcome-name">Bonjour, <span id="agentNameDisplay">Agent</span> 👋</div>
-    <div class="mode-welcome-sub">Que souhaitez-vous faire ?</div>
-  </div>
+  <div class="mode-welcome"></div>
 
   <button class="mode-btn btn-terrain" onclick="startMode('terrain')">
-    <span class="mode-btn-icon">🚗</span>
+    <span class="mode-btn-icon">🗺️</span>
     <div>
-      <div class="mode-btn-title">TERRAIN</div>
-      <div class="mode-btn-sub">Compteurs, carte GPS, dépôts</div>
+      <div class="mode-btn-title">Mode Terrain</div>
+      <div class="mode-btn-sub">Compteurs · GPS · Carte</div>
     </div>
   </button>
 
   <button class="mode-btn btn-signal" onclick="startMode('signalement')">
     <span class="mode-btn-icon">📣</span>
     <div>
-      <div class="mode-btn-title">SIGNALEMENT</div>
-      <div class="mode-btn-sub">Signaler un dépôt sauvage</div>
+      <div class="mode-btn-title">Signalement</div>
+      <div class="mode-btn-sub">Dépôt sauvage · Photo</div>
     </div>
+    <span class="mode-btn-num" id="menuSignalCount" style="display:none">0</span>
   </button>
 
   <button class="mode-btn btn-planning" onclick="startMode('missions')">
     <span class="mode-btn-icon">🎯</span>
     <div>
-      <div class="mode-btn-title">MES MISSIONS</div>
-      <div class="mode-btn-sub">Tâches assignées et rappels</div>
+      <div class="mode-btn-title">Missions</div>
+      <div class="mode-btn-sub">Rappels · Tâches du jour</div>
     </div>
   </button>
 
   <button class="mode-btn btn-ipalle" onclick="startMode('ipalle')">
     <span class="mode-btn-icon">♻️</span>
     <div>
-      <div class="mode-btn-title">CALENDRIER IPALLE</div>
-      <div class="mode-btn-sub">Collectes PMC et carton par zone</div>
+      <div class="mode-btn-title">Calendrier Ipalle</div>
+      <div class="mode-btn-sub">PMC · Carton · Zones</div>
     </div>
   </button>
 </div>
@@ -450,10 +463,10 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 
   <!-- Tabs -->
   <div class="tabs-terrain">
-    <button class="tab-t active" onclick="showTab('sacs')">🧺 Sacs</button>
-    <button class="tab-t" onclick="showTab('fouiller')" id="tab-fouiller">📍 À fouiller</button>
-    <button class="tab-t" onclick="showTab('carte')">🗺 Carte</button>
-    <button class="tab-t" onclick="showTab('missions')">🎯 Missions</button>
+    <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
+    <button class="tab-t" onclick="showTab('fouiller')" id="tab-fouiller"><span class="tab-t-icon">📍</span>Fouiller</button>
+    <button class="tab-t" onclick="showTab('carte')"><span class="tab-t-icon">🗺</span>Carte</button>
+    <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions</button>
   </div>
 
   <!-- TAB: SACS -->
@@ -472,53 +485,65 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 
       <!-- Sac Conforme -->
       <div class="counter-row counter-row-c">
-        <div class="counter-icon-wrap counter-wrap-green"><span class="counter-dot" style="background:#2D7A4F"></span></div>
-        <div class="counter-info">
-          <div class="counter-label">Sac Conforme</div>
-        </div>
-        <div class="counter-controls">
-          <button class="btn-counter btn-minus" onclick="adjust('sacsC',-1,this)">−</button>
-          <div class="counter-val" id="valSacsC">0</div>
-          <button class="btn-counter btn-plus" onclick="adjust('sacsC',1,this)">+</button>
+        <div class="counter-accent"></div>
+        <div class="counter-inner">
+          <div style="font-size:22px">🟢</div>
+          <div class="counter-info">
+            <div class="counter-label">Sac Conforme</div>
+          </div>
+          <div class="counter-controls">
+            <button class="btn-counter btn-minus" onclick="adjust('sacsC',-1,this)">−</button>
+            <div class="counter-val" id="valSacsC">0</div>
+            <button class="btn-counter btn-plus" onclick="adjust('sacsC',1,this)">+</button>
+          </div>
         </div>
       </div>
 
       <!-- Doc Conforme -->
       <div class="counter-row counter-row-c">
-        <div class="counter-icon-wrap counter-wrap-blue"><span class="counter-dot" style="background:#2563A0"></span></div>
-        <div class="counter-info">
-          <div class="counter-label">Document Conforme</div>
-        </div>
-        <div class="counter-controls">
-          <button class="btn-counter btn-minus" onclick="adjust('docsC',-1,this)">−</button>
-          <div class="counter-val" id="valDocsC">0</div>
-          <button class="btn-counter btn-plus" onclick="adjust('docsC',1,this)">+</button>
+        <div class="counter-accent"></div>
+        <div class="counter-inner">
+          <div style="font-size:22px">📄</div>
+          <div class="counter-info">
+            <div class="counter-label">Document Conforme</div>
+          </div>
+          <div class="counter-controls">
+            <button class="btn-counter btn-minus" onclick="adjust('docsC',-1,this)">−</button>
+            <div class="counter-val" id="valDocsC">0</div>
+            <button class="btn-counter btn-plus" onclick="adjust('docsC',1,this)">+</button>
+          </div>
         </div>
       </div>
 
       <!-- Sac Non Conforme -->
       <div class="counter-row counter-row-nc">
-        <div class="counter-icon-wrap counter-wrap-red"><span class="counter-dot" style="background:#C4625A"></span></div>
-        <div class="counter-info">
-          <div class="counter-label">Sac Non Conforme</div>
-        </div>
-        <div class="counter-controls">
-          <button class="btn-counter btn-minus" onclick="adjust('sacsNC',-1,this)">−</button>
-          <div class="counter-val" id="valSacsNC">0</div>
-          <button class="btn-counter btn-plus" onclick="adjust('sacsNC',1,this)">+</button>
+        <div class="counter-accent"></div>
+        <div class="counter-inner">
+          <div style="font-size:22px">🔴</div>
+          <div class="counter-info">
+            <div class="counter-label">Sac Non Conforme</div>
+          </div>
+          <div class="counter-controls">
+            <button class="btn-counter btn-minus" onclick="adjust('sacsNC',-1,this)">−</button>
+            <div class="counter-val" id="valSacsNC">0</div>
+            <button class="btn-counter btn-plus" onclick="adjust('sacsNC',1,this)">+</button>
+          </div>
         </div>
       </div>
 
       <!-- Doc Non Conforme -->
       <div class="counter-row counter-row-nc">
-        <div class="counter-icon-wrap counter-wrap-orange"><span class="counter-dot" style="background:#B86B20"></span></div>
-        <div class="counter-info">
-          <div class="counter-label">Document NC</div>
-        </div>
-        <div class="counter-controls">
-          <button class="btn-counter btn-minus" onclick="adjust('docsNC',-1,this)">−</button>
-          <div class="counter-val" id="valDocsNC">0</div>
-          <button class="btn-counter btn-plus" onclick="adjust('docsNC',1,this)">+</button>
+        <div class="counter-accent"></div>
+        <div class="counter-inner">
+          <div style="font-size:22px">⚠️</div>
+          <div class="counter-info">
+            <div class="counter-label">Document NC</div>
+          </div>
+          <div class="counter-controls">
+            <button class="btn-counter btn-minus" onclick="adjust('docsNC',-1,this)">−</button>
+            <div class="counter-val" id="valDocsNC">0</div>
+            <button class="btn-counter btn-plus" onclick="adjust('docsNC',1,this)">+</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1444,7 +1469,13 @@ async function deconnexion(){
 
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
   document.getElementById('agentNameDisplay').textContent=agentName;
-  document.getElementById('userNameDisplay').textContent=agentName;
+
+  // Date en français : "Sam. 28 novembre 2026"
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+  const dateCap = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+  const headerDateEl = document.getElementById('headerDate');
+  if(headerDateEl) headerDateEl.textContent = dateCap;
 })();
 </script>
 </body>
