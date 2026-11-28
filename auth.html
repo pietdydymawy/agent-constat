@@ -296,6 +296,17 @@
           <label for="signup-pass">Mot de passe</label>
           <input type="password" id="signup-pass" placeholder="Minimum 6 caractères" minlength="6" required />
         </div>
+        <div class="field">
+          <label>Mon rôle</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <label id="role-agent-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
+              <input type="radio" name="signup-role" value="agent" id="role-agent" style="accent-color:#1A2332;" required> 🚗 Agent de terrain
+            </label>
+            <label id="role-pool-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
+              <input type="radio" name="signup-role" value="pool" id="role-pool" style="accent-color:#1A2332;"> 🏛 Pôle administratif
+            </label>
+          </div>
+        </div>
         <button type="submit" class="btn-primary" id="signup-btn">Créer mon compte</button>
       </form>
 
@@ -366,13 +377,16 @@
       if (!profile.actif) { showPending(); return; }
 
       const role = profile.role;
-      if (role === 'admin' || role === 'chef') {
-        showRoleMenu(role, profile);
+      if (role === 'admin') {
+        window.location.href = 'admin.html';
+      } else if (role === 'chef') {
+        window.location.href = 'chef.html';
       } else if (role === 'pool') {
         window.location.href = 'pool.html';
       } else if (role === 'proprete') {
         window.location.href = 'proprete.html';
       } else {
+        // agent constatateur → terrain direct
         window.location.href = 'agent.html';
       }
     } catch (err) {
@@ -491,10 +505,19 @@
     const email  = document.getElementById('signup-email').value.trim();
     const pass   = document.getElementById('signup-pass').value;
 
+    const roleInput = document.querySelector('input[name="signup-role"]:checked');
+    if (!roleInput) {
+      showMsg('signup-msg', 'error', 'Veuillez sélectionner votre rôle.');
+      btn.disabled = false;
+      btn.textContent = 'Créer mon compte';
+      return;
+    }
+    const rolePref = roleInput.value; // 'agent' ou 'pool'
+
     const { error } = await sb.auth.signUp({
       email,
       password: pass,
-      options: { data: { prenom, nom } }
+      options: { data: { prenom, nom, role_pref: rolePref } }
     });
 
     if (error) {

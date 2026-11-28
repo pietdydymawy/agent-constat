@@ -557,6 +557,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
   <!-- Stats rapides -->
   <div class="terrain-head">
+    <!-- Partenaire affiché + bouton changer -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span id="partenaireDisplay" style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.7);">👥 Équipe</span>
+      <button onclick="openChangePartenaire()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);border-radius:8px;padding:4px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;">Changer</button>
+    </div>
     <div class="terrain-info">
       <div class="terrain-stat">
         <div class="terrain-stat-val" id="headSacsC">0</div>
@@ -863,6 +868,52 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <div style="font-size:36px;margin-bottom:10px">🕐</div>
         Aucun horaire disponible.<br>L'administrateur peut en ajouter depuis l'interface admin.
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── OVERLAY PARTENAIRE ── -->
+<div id="partenaireOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(25,36,56,0.92);backdrop-filter:blur(6px);padding:24px;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:24px;padding:28px 24px;width:100%;max-width:380px;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+    <div style="text-align:center;margin-bottom:22px;">
+      <div style="font-size:36px;margin-bottom:10px;">👋</div>
+      <div style="font-size:20px;font-weight:800;color:#192438;letter-spacing:-0.5px;" id="partOverlayName">Bonjour !</div>
+      <div style="font-size:13px;color:#9B8E7A;margin-top:5px;">Avec qui travaillez-vous aujourd'hui ?</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+      <button onclick="setPartenaire('seul')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;border:2px solid #E0D9CE;border-radius:14px;background:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;transition:all .15s;" onmouseover="this.style.borderColor='#192438'" onmouseout="this.style.borderColor='#E0D9CE'">
+        <span style="font-size:22px;">🧑‍💼</span>
+        <div>
+          <div style="font-weight:700;font-size:14px;color:#192438;">Seul(e)</div>
+          <div style="font-size:11px;color:#9B8E7A;">Journée en solo</div>
+        </div>
+      </button>
+      <div id="agentsPartenaireList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <input type="text" id="partenaireCustomInput" placeholder="Autre personne..." style="flex:1;padding:11px 14px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
+      <button onclick="setPartenaireCustom()" style="padding:11px 16px;background:#192438;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── OVERLAY CHANGER PARTENAIRE (accès depuis terrain) ── -->
+<div id="changePartenaireOverlay" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(25,36,56,0.85);backdrop-filter:blur(4px);padding:24px;align-items:flex-end;justify-content:center;">
+  <div style="background:#fff;border-radius:24px 24px 0 0;padding:24px;width:100%;max-width:400px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="font-size:15px;font-weight:800;color:#192438;">Changer de partenaire</div>
+      <button onclick="document.getElementById('changePartenaireOverlay').style.display='none'" style="background:#F5F3EF;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:16px;">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      <button onclick="setPartenaire('seul')" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;">
+        <span style="font-size:18px;">🧑‍💼</span>
+        <div style="font-weight:700;font-size:13px;color:#192438;">Seul(e)</div>
+      </button>
+      <div id="agentsPartenaireList2" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <input type="text" id="partenaireCustomInput2" placeholder="Autre personne..." style="flex:1;padding:10px 12px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
+      <button onclick="setPartenaireCustom2()" style="padding:10px 14px;background:#192438;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">OK</button>
     </div>
   </div>
 </div>
@@ -1869,6 +1920,94 @@ async function envoyerSignalement(){
   }
 }
 
+// ── PARTENAIRE ──
+let currentPartenaire = '';
+let agentsList = [];
+
+function partenaireKey() {
+  const d = new Date();
+  return `partenaire_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+}
+
+async function checkPartenaireOverlay() {
+  // Vérifier si déjà choisi aujourd'hui
+  const stored = localStorage.getItem(partenaireKey());
+  if (stored !== null) {
+    currentPartenaire = stored;
+    updatePartenaireDisplay();
+    return;
+  }
+  // Charger la liste des agents de l'org pour proposer
+  try {
+    const { data } = await sb.from('profiles')
+      .select('prenom, nom')
+      .eq('actif', true)
+      .in('role', ['agent','chef'])
+      .order('prenom');
+    agentsList = (data || [])
+      .map(a => [a.prenom, a.nom].filter(Boolean).join(' '))
+      .filter(n => n && n !== agentName);
+  } catch(e) {}
+  renderAgentsLists();
+  document.getElementById('partOverlayName').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
+  document.getElementById('partenaireOverlay').style.display = 'flex';
+}
+
+function renderAgentsLists() {
+  const html = agentsList.map(n => `
+    <button onclick="setPartenaire('${n.replace(/'/g,"\\'")}',this)" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;width:100%;transition:all .15s;" onmouseover="this.style.borderColor='#192438'" onmouseout="this.style.borderColor='#E0D9CE'">
+      <span style="font-size:18px;">👤</span>
+      <div style="font-weight:600;font-size:13px;color:#192438;">${n}</div>
+    </button>`).join('');
+  const el1 = document.getElementById('agentsPartenaireList');
+  const el2 = document.getElementById('agentsPartenaireList2');
+  if (el1) el1.innerHTML = html.replace(/setPartenaire\(/g,"setPartenaire(");
+  if (el2) el2.innerHTML = html;
+}
+
+function setPartenaire(nom) {
+  currentPartenaire = nom;
+  localStorage.setItem(partenaireKey(), nom);
+  document.getElementById('partenaireOverlay').style.display = 'none';
+  document.getElementById('changePartenaireOverlay').style.display = 'none';
+  updatePartenaireDisplay();
+  updateSessionPartenaire(nom);
+  showToast(nom === 'seul' ? '🧑‍💼 Journée en solo' : `👥 Avec ${nom}`);
+}
+
+function setPartenaireCustom() {
+  const v = document.getElementById('partenaireCustomInput').value.trim();
+  if (v) setPartenaire(v);
+}
+function setPartenaireCustom2() {
+  const v = document.getElementById('partenaireCustomInput2').value.trim();
+  if (v) setPartenaire(v);
+}
+
+function updatePartenaireDisplay() {
+  const el = document.getElementById('partenaireDisplay');
+  if (!el) return;
+  el.textContent = currentPartenaire === 'seul' ? '🧑‍💼 Solo' : currentPartenaire ? `👥 ${currentPartenaire}` : '👥 Équipe';
+}
+
+async function updateSessionPartenaire(nom) {
+  try {
+    const d = new Date();
+    const dateKey = `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    await sb.from('agent_sessions').upsert({
+      agent_id: currentUser.id,
+      agent_nom: agentName,
+      date_key: dateKey,
+      partenaire: nom === 'seul' ? null : nom
+    }, { onConflict: 'agent_id,date_key', ignoreDuplicates: false });
+  } catch(e) { console.warn('partenaire upsert:', e); }
+}
+
+function openChangePartenaire() {
+  renderAgentsLists();
+  document.getElementById('changePartenaireOverlay').style.display = 'flex';
+}
+
 // ── DECONNEXION ──
 async function deconnexion(){
   if(!confirm('Se déconnecter ?'))return;
@@ -1894,6 +2033,7 @@ async function deconnexion(){
 
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
   document.getElementById('agentNameDisplay').textContent=agentName;
+  await checkPartenaireOverlay();
 
   // Date en français : "Sam. 28 novembre 2026"
   const now = new Date();
