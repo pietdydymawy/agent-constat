@@ -47,22 +47,24 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 }
 .header-brand { display:flex;align-items:center;gap:10px; }
 .header-logo { font-size:22px; }
-.header-title { font-family:'Playfair Display',serif;font-size:15px;color:#fff;line-height:1.1; }
-.header-sub { font-size:9px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-top:1px; }
+.header-title { font-family:'Playfair Display',serif;font-size:16px;color:#fff;line-height:1.1;letter-spacing:-0.3px; }
+.header-sub { font-size:9px;color:var(--gold);letter-spacing:2.5px;text-transform:uppercase;margin-top:2px; }
 .header-right { display:flex;align-items:center;gap:8px; }
 .gps-dot {
-  width:9px;height:9px;border-radius:50%;background:#888;
-  transition:background .3s;
+  width:8px;height:8px;border-radius:50%;background:#555;
+  transition:background .3s;flex-shrink:0;
 }
 .gps-dot.active{background:#2ECC71;animation:pulse 2s infinite;}
-@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.5;}}
-.user-name{font-size:11px;color:rgba(255,255,255,0.65);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+.user-name{font-size:12px;color:rgba(255,255,255,0.7);font-weight:500;}
 .btn-logout {
-  background:rgba(255,255,255,0.08);
-  color:rgba(255,255,255,0.65);
-  border:1px solid rgba(255,255,255,0.15);
-  border-radius:6px;padding:5px 9px;font-size:11px;font-weight:600;cursor:pointer;
+  background:rgba(255,255,255,0.1);
+  color:rgba(255,255,255,0.7);
+  border:1px solid rgba(255,255,255,0.18);
+  border-radius:8px;padding:6px 11px;font-size:11px;font-weight:600;cursor:pointer;
+  transition:background .15s;
 }
+.btn-logout:active{background:rgba(255,255,255,0.2);}
 
 /* ── MODE SCREEN ── */
 #modeScreen {
@@ -70,30 +72,30 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
 }
 .mode-welcome {
-  text-align:center;margin-bottom:8px;
+  text-align:center;margin-bottom:12px;
 }
 .mode-welcome-name {
-  font-family:'Playfair Display',serif;font-size:22px;color:var(--navy);
+  font-family:'Playfair Display',serif;font-size:24px;color:var(--navy);letter-spacing:-0.5px;
 }
 .mode-welcome-sub {
-  font-size:12px;color:var(--muted);margin-top:4px;letter-spacing:1px;text-transform:uppercase;
+  font-size:11px;color:var(--muted);margin-top:5px;letter-spacing:1.5px;text-transform:uppercase;
 }
 .mode-btn {
   width:100%;max-width:400px;
-  display:flex;align-items:center;gap:14px;
-  padding:16px 20px;border-radius:14px;
+  display:flex;align-items:center;gap:16px;
+  padding:18px 22px;border-radius:18px;
   border:none;cursor:pointer;text-align:left;
-  box-shadow:var(--shadow);
-  transition:transform 0.1s;
+  box-shadow:0 4px 20px rgba(26,35,50,0.18);
+  transition:transform 0.12s, box-shadow 0.12s;
 }
-.mode-btn:active{transform:scale(0.98);}
-.mode-btn-icon{font-size:28px;flex-shrink:0;}
-.mode-btn-title{font-weight:700;font-size:15px;letter-spacing:0.5px;}
-.mode-btn-sub{font-size:11px;opacity:0.8;margin-top:2px;}
+.mode-btn:active{transform:scale(0.97);box-shadow:0 2px 8px rgba(26,35,50,0.12);}
+.mode-btn-icon{font-size:30px;flex-shrink:0;width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.15);border-radius:12px;}
+.mode-btn-title{font-weight:700;font-size:16px;letter-spacing:0.3px;}
+.mode-btn-sub{font-size:11px;opacity:0.75;margin-top:3px;}
 .btn-terrain  { background:linear-gradient(135deg,#1A3A6B,#2563A0);color:#fff; }
-.btn-signal   { background:linear-gradient(135deg,var(--navy),#2D4A6B);color:#fff; }
-.btn-planning { background:linear-gradient(135deg,#B86B20,#E8A060);color:#fff; }
-.btn-ipalle   { background:linear-gradient(135deg,#2D7A4F,#3DAA6F);color:#fff; }
+.btn-signal   { background:linear-gradient(135deg,#1A2332,#2D4A6B);color:#fff; }
+.btn-planning { background:linear-gradient(135deg,#8B4A14,#C47828);color:#fff; }
+.btn-ipalle   { background:linear-gradient(135deg,#1A5C38,#2D8A55);color:#fff; }
 
 /* ── MODE BADGE ── */
 .mode-badge {
@@ -151,45 +153,58 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
 .tab-content.hidden{display:none;}
 
 /* ── SACS ── */
-.sacs-section { padding:16px 20px;display:flex;flex-direction:column;gap:14px; }
+.sacs-section { padding:18px 20px;display:flex;flex-direction:column;gap:12px; }
 .counter-row {
-  background:#fff;border:1px solid var(--border);border-radius:14px;
-  padding:14px 16px;display:flex;align-items:center;gap:12px;
-  box-shadow:var(--shadow);
+  background:#fff;border:1px solid var(--border);border-radius:16px;
+  padding:16px 18px;display:flex;align-items:center;gap:14px;
+  box-shadow:0 1px 8px rgba(26,35,50,0.06);
+  transition:box-shadow .15s;
 }
+.counter-row:active{box-shadow:0 2px 16px rgba(26,35,50,0.12);}
+.counter-row-c { border-left:4px solid var(--green); }
+.counter-row-nc { border-left:4px solid var(--red); }
+.counter-icon-wrap{
+  width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.counter-wrap-green{background:var(--green-light);}
+.counter-wrap-blue{background:var(--blue-light);}
+.counter-wrap-red{background:var(--red-light);}
+.counter-wrap-orange{background:var(--orange-light);}
+.counter-dot{width:14px;height:14px;border-radius:50%;display:block;}
 .counter-icon{font-size:28px;flex-shrink:0;}
 .counter-info{flex:1;}
-.counter-label{font-size:12px;font-weight:600;color:var(--text);margin-bottom:2px;}
+.counter-label{font-size:13px;font-weight:600;color:var(--text);}
 .counter-sub{font-size:10px;color:var(--muted);}
-.counter-controls{display:flex;align-items:center;gap:8px;}
+.counter-controls{display:flex;align-items:center;gap:10px;}
 .counter-val{
-  font-family:'Playfair Display',serif;font-size:28px;font-weight:700;
-  color:var(--navy);min-width:36px;text-align:center;
+  font-family:'Playfair Display',serif;font-size:30px;font-weight:700;
+  color:var(--navy);min-width:38px;text-align:center;
 }
 .counter-val.bounce{animation:bounce .3s;}
 .counter-val.bounce-down{animation:bounceDown .3s;}
 @keyframes bounce{0%,100%{transform:scale(1);}50%{transform:scale(1.3);}}
 @keyframes bounceDown{0%,100%{transform:scale(1);}50%{transform:scale(0.8);}}
 .btn-counter {
-  width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
+  width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;
   font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;
   transition:all .15s;
 }
 .btn-minus{background:var(--red-light);color:var(--red);}
 .btn-plus{background:var(--green-light);color:var(--green);}
-.btn-counter:active{transform:scale(0.9);}
+.btn-counter:active{transform:scale(0.88);}
 .flash-green{animation:flashG .35s;}
 .flash-red{animation:flashR .35s;}
 @keyframes flashG{0%{background:#C8F7DC;}100%{background:var(--green-light);}}
 @keyframes flashR{0%{background:#FAD0C8;}100%{background:var(--red-light);}}
 
 .session-card {
-  background:linear-gradient(135deg,var(--navy),var(--navy2));
-  border-radius:14px;padding:14px 16px;color:#fff;
+  background:linear-gradient(135deg,var(--navy),#2D4A6B);
+  border-radius:16px;padding:16px 18px;color:#fff;
   display:flex;justify-content:space-between;align-items:center;
+  box-shadow:0 4px 20px rgba(26,35,50,0.18);
 }
-.session-label{font-size:11px;color:rgba(255,255,255,0.6);letter-spacing:1px;text-transform:uppercase;}
-.session-val{font-size:14px;font-weight:600;margin-top:2px;}
+.session-label{font-size:10px;color:rgba(255,255,255,0.5);letter-spacing:1.5px;text-transform:uppercase;}
+.session-val{font-size:15px;font-weight:700;margin-top:3px;color:#fff;}
 
 /* ── MAP ── */
 #map{flex:1;min-height:280px;}
@@ -456,11 +471,10 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
       </div>
 
       <!-- Sac Conforme -->
-      <div class="counter-row">
-        <div class="counter-icon">🟢</div>
+      <div class="counter-row counter-row-c">
+        <div class="counter-icon-wrap counter-wrap-green"><span class="counter-dot" style="background:#2D7A4F"></span></div>
         <div class="counter-info">
           <div class="counter-label">Sac Conforme</div>
-          <div class="counter-sub">Sac avec vignette valide</div>
         </div>
         <div class="counter-controls">
           <button class="btn-counter btn-minus" onclick="adjust('sacsC',-1,this)">−</button>
@@ -470,11 +484,10 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
       </div>
 
       <!-- Doc Conforme -->
-      <div class="counter-row">
-        <div class="counter-icon">📄</div>
+      <div class="counter-row counter-row-c">
+        <div class="counter-icon-wrap counter-wrap-blue"><span class="counter-dot" style="background:#2563A0"></span></div>
         <div class="counter-info">
           <div class="counter-label">Document Conforme</div>
-          <div class="counter-sub">PV, avertissement C</div>
         </div>
         <div class="counter-controls">
           <button class="btn-counter btn-minus" onclick="adjust('docsC',-1,this)">−</button>
@@ -484,11 +497,10 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
       </div>
 
       <!-- Sac Non Conforme -->
-      <div class="counter-row">
-        <div class="counter-icon">🔴</div>
+      <div class="counter-row counter-row-nc">
+        <div class="counter-icon-wrap counter-wrap-red"><span class="counter-dot" style="background:#C4625A"></span></div>
         <div class="counter-info">
           <div class="counter-label">Sac Non Conforme</div>
-          <div class="counter-sub">Sans vignette ou mauvais tri</div>
         </div>
         <div class="counter-controls">
           <button class="btn-counter btn-minus" onclick="adjust('sacsNC',-1,this)">−</button>
@@ -498,11 +510,10 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
       </div>
 
       <!-- Doc Non Conforme -->
-      <div class="counter-row">
-        <div class="counter-icon">📋</div>
+      <div class="counter-row counter-row-nc">
+        <div class="counter-icon-wrap counter-wrap-orange"><span class="counter-dot" style="background:#B86B20"></span></div>
         <div class="counter-info">
           <div class="counter-label">Document NC</div>
-          <div class="counter-sub">PV, avertissement NC</div>
         </div>
         <div class="counter-controls">
           <button class="btn-counter btn-minus" onclick="adjust('docsNC',-1,this)">−</button>
@@ -565,7 +576,20 @@ body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);ma
     <!-- Recherche de rue -->
     <div class="form-card">
       <label class="form-label">🔍 Trouver ma zone par rue</label>
-      <input class="form-input" type="text" id="ipalleSearch" placeholder="Tapez un nom de rue…" oninput="searchIpalleRue(this.value)" style="margin-bottom:0">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div style="position:relative;flex:1;">
+          <input class="form-input" type="text" id="ipalleSearch" list="ipalle-rues-list"
+            placeholder="Tapez ou sélectionnez une rue…"
+            oninput="searchIpalleRue(this.value)"
+            style="margin-bottom:0;padding-right:36px;">
+          <datalist id="ipalle-rues-list"></datalist>
+          <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--muted);pointer-events:none">▾</span>
+        </div>
+        <button onclick="geolocIpalle()" id="btnGeoIpalle" title="Ma position"
+          style="width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:#fff;font-size:20px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(26,35,50,0.08);">
+          📍
+        </button>
+      </div>
       <div id="ipalleSearchResult" style="margin-top:8px;font-size:13px;color:var(--muted)"></div>
     </div>
 
@@ -726,6 +750,44 @@ function showZone(id){
     </div>`;
 }
 
+function initIpalleRuesList(){
+  const dl = document.getElementById('ipalle-rues-list');
+  if(!dl || dl.children.length>0) return; // déjà rempli
+  const allRues = new Set();
+  for(const z of Object.values(IPALLE)){
+    z.rues.forEach(r => allRues.add(r));
+  }
+  [...allRues].sort().forEach(r=>{
+    const opt = document.createElement('option');
+    opt.value = r;
+    dl.appendChild(opt);
+  });
+}
+
+async function geolocIpalle(){
+  const btn = document.getElementById('btnGeoIpalle');
+  const el  = document.getElementById('ipalleSearchResult');
+  if(!navigator.geolocation){ el.innerHTML='<div style="color:var(--red);font-size:12px">❌ Géolocalisation non disponible</div>'; return; }
+  btn.textContent='⏳';
+  btn.disabled=true;
+  try {
+    const pos = await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:8000}));
+    const lat=pos.coords.latitude, lng=pos.coords.longitude;
+    // Reverse geocode via nominatim
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=fr`);
+    const d = await r.json();
+    const road = d.address?.road || d.address?.pedestrian || d.address?.path || '';
+    if(!road){ el.innerHTML='<div style="color:var(--orange);font-size:12px">⚠️ Rue non identifiable à cette position</div>'; btn.textContent='📍';btn.disabled=false; return; }
+    // Chercher la rue dans les zones
+    document.getElementById('ipalleSearch').value = road;
+    searchIpalleRue(road);
+    btn.textContent='📍';btn.disabled=false;
+  } catch(err){
+    el.innerHTML='<div style="color:var(--red);font-size:12px">❌ Position non obtenue — vérifiez les autorisations</div>';
+    btn.textContent='📍';btn.disabled=false;
+  }
+}
+
 function searchIpalleRue(val){
   const el=document.getElementById('ipalleSearchResult');
   const nextCard=document.getElementById('ipalleNextCard');
@@ -851,6 +913,8 @@ function startMode(mode){
     document.getElementById('modeBadge').textContent='♻️ Ipalle';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('appIpalle').style.display='flex';
+    // Remplir datalist rues
+    initIpalleRuesList();
     // Init default zone
     showZone('1');
   } else if(mode==='signalement'){
