@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tournai · Service Propreté</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --cream: #F7F6F3;
+  --cream2: #EFEDE8;
+  --navy: #1A2332;
+  --navy2: #243044;
+  --gold: #E8D5B0;
+  --gold-dark: #C9A96E;
+  --green: #2D7A4F;
+  --green-light: #E8F4EE;
+  --red: #C4625A;
+  --red-light: #FAEAEA;
+  --purple: #6B4FA0;
+  --purple-light: #F0EBF8;
+  --border: #E0DDD5;
+  --text: #1A2332;
+  --muted: #8A8070;
+  --shadow: 0 2px 16px rgba(26,35,50,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);min-height:100vh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;}
+
+/* SIDEBAR / HEADER */
+.app-header {
+  background:var(--navy);
+  padding:16px 20px 14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  position:sticky;top:0;z-index:200;
+  box-shadow:0 2px 20px rgba(26,35,50,0.3);
+}
+.header-brand { display:flex;align-items:center;gap:12px; }
+.header-logo {
+  width:38px;height:38px;
+  background:var(--green-light);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;
+}
+.header-title {
+  font-family:'Playfair Display',serif;
+  font-size:16px;color:#fff;
+  line-height:1.1;
+}
+.header-sub { font-size:10px;color:#88D4A0;letter-spacing:2px;text-transform:uppercase;margin-top:1px; }
+.live-dot {
+  width:8px;height:8px;border-radius:50%;
+  background:#2ECC71;
+  animation:pulse 2s infinite;
+  box-shadow:0 0 0 0 rgba(46,204,113,0.5);
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(46,204,113,0.4);}50%{box-shadow:0 0 0 6px rgba(46,204,113,0);}}
+
+.sync-bar {
+  background:var(--navy2);
+  color:rgba(255,255,255,0.6);
+  font-size:11px;letter-spacing:1px;
+  text-align:center;padding:6px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+
+/* SECTION */
+.section-label {
+  padding:16px 20px 8px;
+  font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;
+  color:var(--green);
+}
+.count-bar {
+  margin:0 20px 12px;
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:10px 16px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:13px;
+}
+.count-bar .label { color:var(--muted); }
+.count-bar .value { color:var(--green);font-weight:700;font-size:18px;font-family:'Playfair Display',serif; }
+.date-label {
+  text-align:center;
+  font-size:11px;color:var(--muted);
+  padding:4px 20px 8px;
+  letter-spacing:1px;
+}
+
+/* DEPOT LIST */
+.depot-list { padding:0 20px 24px;display:flex;flex-direction:column;gap:10px; }
+
+.depot-card {
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:14px 16px;
+  box-shadow:var(--shadow);
+  transition:transform 0.1s;
+}
+.depot-card:active{transform:scale(0.99);}
+.depot-addr {
+  font-weight:600;font-size:14px;color:var(--text);
+  margin-bottom:6px;display:flex;align-items:flex-start;gap:6px;
+}
+.depot-addr-text { flex:1; }
+.status-pill {
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:10px;font-weight:700;padding:3px 8px;
+  border-radius:20px;white-space:nowrap;flex-shrink:0;
+  margin-top:1px;
+}
+.pill-fouille { background:var(--green-light);color:var(--green); }
+.pill-absent  { background:var(--red-light);color:var(--red); }
+.pill-attente { background:var(--purple-light);color:var(--purple); }
+
+.depot-meta {
+  font-size:12px;color:var(--muted);
+  display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;
+}
+.depot-meta span { display:flex;align-items:center;gap:3px; }
+.depot-photo {
+  width:100%;border-radius:8px;margin-top:8px;
+  max-height:140px;object-fit:cover;
+}
+.empty-state {
+  text-align:center;padding:48px 20px;
+  color:var(--muted);font-size:14px;
+}
+.empty-icon { font-size:40px;margin-bottom:12px; }
+
+/* TOAST */
+.toast {
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  background:var(--navy);color:#fff;
+  padding:10px 20px;border-radius:20px;
+  font-size:13px;z-index:9999;
+  opacity:0;transition:opacity .3s;
+  max-width:80%;text-align:center;
+  pointer-events:none;
+}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="header-brand">
+    <div class="header-logo">🌿</div>
+    <div>
+      <div class="header-title">Service Propreté</div>
+      <div class="header-sub">Dépôts sauvages</div>
+    </div>
+  </div>
+  <div class="live-dot" id="liveDot" title="Connexion temps réel"></div>
+</div>
+
+<div class="sync-bar" id="syncBar">⏳ Connexion…</div>
+
+<div class="section-label">📍 Dépôts signalés aujourd'hui</div>
+
+<div class="count-bar">
+  <span class="label">Total du jour</span>
+  <span class="value" id="totalCount">—</span>
+</div>
+<div class="date-label" id="dateLabel"></div>
+
+<div class="depot-list" id="depotList">
+  <div class="empty-state">
+    <div class="empty-icon">🌿</div>
+    Chargement…
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+function todayKey() {
+  const d = new Date();
+  return `signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+}
+function todayLabel() {
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function setStatus(ok) {
+  const dot = document.getElementById('liveDot');
+  const bar = document.getElementById('syncBar');
+  dot.style.background = ok ? '#2ECC71' : '#E74C3C';
+  bar.textContent = ok ? '🔴 En direct — données temps réel' : '❌ Erreur de connexion';
+}
+
+function renderDepots(list) {
+  const el = document.getElementById('depotList');
+  document.getElementById('totalCount').textContent = list.length;
+  document.getElementById('dateLabel').textContent = todayLabel();
+
+  if (!list.length) {
+    el.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">✅</div>
+        Aucun dépôt signalé aujourd'hui
+      </div>`;
+    return;
+  }
+
+  // Sort newest first
+  const sorted = [...list].sort((a, b) => Number(b.id) - Number(a.id));
+
+  el.innerHTML = sorted.map(s => {
+    const pillClass = s.statut === 'fouille' ? 'pill-fouille' : s.statut === 'absent' ? 'pill-absent' : 'pill-attente';
+    const pillLabel = s.statut === 'fouille' ? '✅ Fouillé' : s.statut === 'absent' ? '🚫 Absent' : '⏳ En attente';
+    const descHtml = s.desc ? `<span>💬 ${s.desc}</span>` : '';
+    const agentHtml = s.agentNom ? `<span>👤 ${s.agentNom}</span>` : '';
+    const fouilleHtml = s.fouillePar ? `<span>🔍 ${s.fouillePar}</span>` : '';
+    const photoHtml = s.photo ? `<img class="depot-photo" src="${s.photo}" alt="Photo dépôt">` : '';
+    const opacity = s.statut !== 'en_attente' ? 'opacity:0.72;' : '';
+
+    return `<div class="depot-card" style="${opacity}">
+      <div class="depot-addr">
+        <span class="depot-addr-text">📍 ${s.addr}</span>
+        <span class="status-pill ${pillClass}">${pillLabel}</span>
+      </div>
+      <div class="depot-meta">
+        <span>⏱ ${s.heure || ''}</span>
+        ${agentHtml}${descHtml}${fouilleHtml}
+      </div>
+      ${photoHtml}
+    </div>`;
+  }).join('');
+}
+
+// Realtime listener
+let _unsub = null;
+let _currentKey = '';
+
+async function startListen() {
+  const key = todayKey();
+
+  // Load initial data
+  try {
+    const { data, error } = await sb
+      .from('signalements')
+      .select('*')
+      .eq('jour_key', key)
+      .maybeSingle();
+
+    if (!error) {
+      const list = (data && data.list) ? data.list : [];
+      renderDepots(list);
+      setStatus(true);
+    }
+  } catch(e) {
+    console.error(e);
+  }
+
+  // Realtime subscription
+  if (_unsub) { _unsub(); _unsub = null; }
+  _currentKey = key;
+
+  const channel = sb.channel(`signalements-proprete-${key}`)
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'signalements',
+      filter: `jour_key=eq.${key}`
+    }, payload => {
+      const list = (payload.new && payload.new.list) ? payload.new.list : [];
+      renderDepots(list);
+      setStatus(true);
+    })
+    .subscribe(status => {
+      if (status === 'SUBSCRIBED') setStatus(true);
+      else if (status === 'CHANNEL_ERROR') setStatus(false);
+    });
+
+  _unsub = () => sb.removeChannel(channel);
+}
+
+// Check auth then start
+const { data: { session } } = await sb.auth.getSession();
+if (!session) {
+  window.location.href = 'auth.html';
+} else {
+  // Verify role
+  const { data: profile } = await sb
+    .from('profiles')
+    .select('role, actif')
+    .eq('id', session.user.id)
+    .maybeSingle();
+
+  if (!profile || !profile.actif || profile.role !== 'proprete') {
+    window.location.href = 'auth.html';
+  } else {
+    startListen();
+    // Refresh at midnight
+    setInterval(() => {
+      const newKey = todayKey();
+      if (newKey !== _currentKey) startListen();
+    }, 60000);
+  }
+}
+</script>
+</body>
+</html>

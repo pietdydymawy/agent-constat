@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tournai · Pool Administratif</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --cream: #F7F6F3;
+  --cream2: #EFEDE8;
+  --navy: #1A2332;
+  --navy2: #243044;
+  --gold: #E8D5B0;
+  --gold-dark: #C9A96E;
+  --green: #2D7A4F;
+  --green-light: #E8F4EE;
+  --red: #C4625A;
+  --red-light: #FAEAEA;
+  --purple: #6B4FA0;
+  --purple-light: #F0EBF8;
+  --orange: #B86B20;
+  --orange-light: #FDF0E8;
+  --border: #E0DDD5;
+  --text: #1A2332;
+  --muted: #8A8070;
+  --shadow: 0 2px 16px rgba(26,35,50,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);min-height:100vh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;}
+
+/* HEADER */
+.app-header {
+  background:var(--navy);
+  padding:16px 20px 14px;
+  display:flex;justify-content:space-between;align-items:center;
+  position:sticky;top:0;z-index:200;
+  box-shadow:0 2px 20px rgba(26,35,50,0.3);
+}
+.header-brand { display:flex;align-items:center;gap:12px; }
+.header-logo {
+  width:38px;height:38px;background:var(--purple-light);
+  border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;
+}
+.header-title { font-family:'Playfair Display',serif;font-size:16px;color:#fff;line-height:1.1; }
+.header-sub { font-size:10px;color:#B39DDB;letter-spacing:2px;text-transform:uppercase;margin-top:1px; }
+.header-right { display:flex;align-items:center;gap:10px; }
+.user-name { font-size:12px;color:rgba(255,255,255,0.65);font-weight:500; }
+.btn-logout {
+  background:rgba(255,255,255,0.08);
+  color:rgba(255,255,255,0.7);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:6px;padding:5px 10px;
+  font-size:11px;font-weight:600;cursor:pointer;
+  letter-spacing:0.5px;
+}
+.btn-logout:hover{background:rgba(255,255,255,0.14);}
+.sync-bar {
+  background:var(--navy2);color:rgba(255,255,255,0.5);
+  font-size:11px;letter-spacing:1px;text-align:center;padding:6px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+
+/* TABS */
+.tabs {
+  display:flex;background:var(--navy2);
+  border-bottom:1px solid rgba(255,255,255,0.08);
+  flex-shrink:0;
+}
+.tab-btn {
+  flex:1;padding:13px 6px;background:transparent;border:none;
+  border-bottom:2px solid transparent;
+  color:rgba(255,255,255,0.45);
+  font-family:'Inter',sans-serif;font-weight:600;font-size:12px;
+  letter-spacing:1px;cursor:pointer;text-transform:uppercase;
+  transition:all 0.2s;
+}
+.tab-btn.active {
+  border-bottom-color:var(--purple);
+  color:#fff;background:rgba(107,79,160,0.15);
+}
+
+/* PANE */
+.pane { flex:1;overflow-y:auto;padding:20px; display:none; }
+.pane.active { display:block; }
+
+/* HERO CARD */
+.hero-card {
+  background:linear-gradient(135deg,var(--purple),#8B5CF6);
+  border-radius:16px;padding:24px 20px;text-align:center;
+  color:#fff;margin-bottom:20px;
+}
+.hero-icon { font-size:36px;margin-bottom:8px; }
+.hero-title { font-family:'Playfair Display',serif;font-size:20px;margin-bottom:4px; }
+.hero-sub { font-size:13px;opacity:0.85;line-height:1.5; }
+
+/* FORM */
+.form-card {
+  background:#fff;border:1px solid var(--border);
+  border-radius:14px;padding:18px;margin-bottom:16px;
+}
+.form-label {
+  font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px;display:block;
+}
+.form-input, .form-select, .form-textarea {
+  width:100%;padding:12px 14px;
+  border:1.5px solid var(--border);border-radius:10px;
+  font-size:15px;background:var(--cream);color:var(--text);
+  outline:none;font-family:'Inter',sans-serif;
+  transition:border-color 0.2s;margin-bottom:12px;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color:var(--purple);background:#fff;
+}
+.form-textarea { min-height:72px;resize:vertical; }
+.form-select { appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238A8070' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center; }
+.btn-primary {
+  width:100%;padding:14px;
+  background:var(--navy);color:#fff;border:none;border-radius:10px;
+  cursor:pointer;font-family:'Inter',sans-serif;font-weight:700;
+  font-size:14px;letter-spacing:1px;text-transform:uppercase;
+  transition:background 0.2s;
+}
+.btn-primary:hover{background:var(--navy2);}
+.btn-primary:active{transform:scale(0.99);}
+.btn-purple {
+  width:100%;padding:14px;
+  background:var(--purple);color:#fff;border:none;border-radius:10px;
+  cursor:pointer;font-family:'Inter',sans-serif;font-weight:700;
+  font-size:14px;letter-spacing:1px;text-transform:uppercase;
+  transition:background 0.2s;
+}
+.btn-purple:hover{background:#5a3f88;}
+
+/* PHOTO */
+.photo-label {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px;border:1.5px dashed var(--border);border-radius:10px;
+  font-size:13px;color:var(--muted);cursor:pointer;margin-bottom:12px;
+  transition:all 0.2s;
+}
+.photo-label:hover{border-color:var(--purple);color:var(--purple);}
+.photo-preview { display:none;margin-bottom:12px; }
+.photo-preview img { width:100%;border-radius:8px;max-height:150px;object-fit:cover; }
+.photo-remove {
+  display:block;text-align:center;font-size:12px;color:var(--red);
+  margin-top:4px;cursor:pointer;
+}
+
+/* HISTORY */
+.history-card {
+  background:#fff;border:1px solid var(--border);
+  border-radius:14px;overflow:hidden;margin-bottom:16px;
+}
+.history-head {
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:var(--purple);
+}
+.history-count {
+  background:var(--purple-light);color:var(--purple);
+  border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;
+}
+.hist-item {
+  padding:12px 16px;border-bottom:1px solid var(--border);
+}
+.hist-item:last-child{border-bottom:none;}
+.hist-addr {
+  font-weight:600;font-size:14px;color:var(--text);margin-bottom:4px;
+}
+.hist-meta {
+  font-size:11px;color:var(--muted);display:flex;justify-content:space-between;
+  align-items:center;margin-bottom:4px;
+}
+.hist-status {
+  font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;
+}
+.status-attente { background:var(--purple-light);color:var(--purple); }
+.status-fouille { background:var(--green-light);color:var(--green); }
+.status-absent  { background:var(--orange-light);color:var(--orange); }
+.hist-actions { display:flex;gap:6px;margin-top:8px; }
+.btn-action {
+  flex:1;padding:7px 10px;border-radius:8px;border:none;cursor:pointer;
+  font-family:'Inter',sans-serif;font-weight:600;font-size:11px;
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  transition:opacity 0.2s;
+}
+.btn-action:active{opacity:0.7;}
+.btn-edit { background:var(--cream2);color:var(--navy); }
+.btn-del  { background:var(--red-light);color:var(--red); }
+
+/* EDIT FORM */
+.edit-form {
+  margin-top:8px;padding:10px;background:var(--cream);border-radius:8px;
+}
+.edit-input {
+  width:100%;padding:8px 10px;margin-bottom:6px;
+  border:1.5px solid var(--border);border-radius:7px;
+  font-size:13px;background:#fff;color:var(--text);
+  outline:none;font-family:'Inter',sans-serif;
+}
+.edit-input:focus{border-color:var(--purple);}
+.edit-actions { display:flex;gap:6px; }
+.btn-save { flex:1;padding:7px;border-radius:7px;border:none;cursor:pointer;background:var(--green-light);color:var(--green);font-weight:700;font-size:12px; }
+.btn-cancel { flex:1;padding:7px;border-radius:7px;border:none;cursor:pointer;background:var(--cream2);color:var(--muted);font-weight:600;font-size:12px; }
+
+/* MISSION HISTORY */
+.mission-hist-card {
+  background:#fff;border:1px solid var(--border);
+  border-radius:14px;overflow:hidden;
+}
+.mission-hist-head {
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:var(--navy);
+}
+.mission-item {
+  padding:12px 16px;border-bottom:1px solid var(--border);
+}
+.mission-item:last-child{border-bottom:none;}
+.mission-titre { font-weight:600;font-size:14px;margin-bottom:3px; }
+.mission-meta { font-size:11px;color:var(--muted);margin-bottom:5px; }
+.mission-status-bar {
+  padding:5px 10px;border-radius:6px;
+  font-size:10px;font-weight:700;letter-spacing:0.5px;
+}
+.ms-attente { background:var(--purple-light);color:var(--purple); }
+.ms-validee { background:var(--green-light);color:var(--green); }
+
+/* TOAST */
+.toast {
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  background:var(--navy);color:#fff;
+  padding:10px 20px;border-radius:20px;
+  font-size:13px;z-index:9999;
+  opacity:0;transition:opacity .3s;
+  max-width:80%;text-align:center;pointer-events:none;
+}
+.toast.show{opacity:1;}
+
+/* EMPTY */
+.empty-state {
+  text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;
+}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="header-brand">
+    <div class="header-logo">🏢</div>
+    <div>
+      <div class="header-title">Pool Administratif</div>
+      <div class="header-sub">Département Constat</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="user-name" id="userNameDisplay"></span>
+    <button class="btn-logout" onclick="deconnexion()">Déco</button>
+  </div>
+</div>
+
+<div class="sync-bar" id="syncBar">⏳ Connexion…</div>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tab-btn-signal" onclick="switchTab('signal')">📣 Signalement</button>
+  <button class="tab-btn" id="tab-btn-mission" onclick="switchTab('mission')">🎯 Missions</button>
+</div>
+
+<!-- PANE SIGNALEMENT -->
+<div class="pane active" id="pane-signal">
+
+  <div class="hero-card">
+    <div class="hero-icon">🏢</div>
+    <div class="hero-title">Signalement</div>
+    <div class="hero-sub">Signalez un dépôt sauvage à l'équipe terrain pour qu'elle vienne fouiller.</div>
+  </div>
+
+  <div class="form-card">
+    <label class="form-label">Adresse du dépôt</label>
+    <input class="form-input" type="text" id="signalAddr" placeholder="Rue, numéro, commune…" autocomplete="street-address">
+
+    <label class="form-label">Description (optionnel)</label>
+    <textarea class="form-textarea" id="signalDesc" placeholder="Type de déchets, quantité…"></textarea>
+
+    <label class="photo-label" for="signalPhoto" id="photoLabel">
+      📷 Ajouter une photo
+    </label>
+    <input type="file" id="signalPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto(this)">
+    <div class="photo-preview" id="photoPreview">
+      <img id="photoImg" src="" alt="Photo">
+      <span class="photo-remove" onclick="clearPhoto()">✕ Supprimer la photo</span>
+    </div>
+
+    <button class="btn-purple" onclick="envoyerSignalement()">📣 Envoyer le signalement</button>
+  </div>
+
+  <div class="history-card">
+    <div class="history-head">
+      Mes signalements (7j)
+      <span class="history-count" id="signalCount">0</span>
+    </div>
+    <div id="signalHistoryList">
+      <div class="empty-state">Aucun signalement</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PANE MISSIONS -->
+<div class="pane" id="pane-mission">
+
+  <div class="form-card">
+    <label class="form-label">Titre de la mission</label>
+    <input class="form-input" type="text" id="missionTitre" placeholder="Ex: Contrôle rue du Marché">
+
+    <label class="form-label">Description</label>
+    <textarea class="form-textarea" id="missionDesc" placeholder="Instructions, objectifs…"></textarea>
+
+    <label class="form-label">Agent cible</label>
+    <select class="form-select" id="missionAgent">
+      <option value="">— Choisir un agent —</option>
+    </select>
+
+    <label class="form-label">Date limite (optionnel)</label>
+    <input class="form-input" type="date" id="missionDateFin">
+
+    <button class="btn-primary" onclick="envoyerMission()">🎯 Envoyer la mission</button>
+  </div>
+
+  <div class="mission-hist-card">
+    <div class="mission-hist-head">
+      Missions envoyées (7j)
+      <span class="history-count" id="missionCount">0</span>
+    </div>
+    <div id="missionHistoList">
+      <div class="empty-state">Aucune mission envoyée</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── GLOBALS ──
+const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+let currentUser = null;
+let currentUserName = '';
+let mySignalements = [];
+let _photoB64 = null;
+let _unsubSignal = null;
+
+// ── HELPERS ──
+function sigKey() {
+  const d = new Date();
+  return `signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+}
+function nowHM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function nowLabel() {
+  const d = new Date();
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+function setSyncBar(msg) {
+  document.getElementById('syncBar').textContent = msg;
+}
+
+// ── TABS ──
+function switchTab(tab) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + tab).classList.add('active');
+  document.getElementById('tab-btn-' + tab).classList.add('active');
+  if (tab === 'mission') loadMissionHisto();
+}
+
+// ── PHOTO ──
+function previewPhoto(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const MAX = 600, w = img.width, h = img.height;
+      const scale = Math.min(1, MAX / Math.max(w, h));
+      canvas.width = w * scale; canvas.height = h * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      _photoB64 = canvas.toDataURL('image/jpeg', 0.6);
+      document.getElementById('photoImg').src = _photoB64;
+      document.getElementById('photoPreview').style.display = 'block';
+      document.getElementById('photoLabel').innerHTML = '📷 Photo ajoutée ✓';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearPhoto() {
+  _photoB64 = null;
+  const inp = document.getElementById('signalPhoto'); if (inp) inp.value = '';
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('photoLabel').innerHTML = '📷 Ajouter une photo';
+}
+
+// ── SIGNALEMENTS ──
+async function loadSignalements() {
+  setSyncBar('⏳ Chargement…');
+  const today = new Date();
+  const promises = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    const key = `signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    promises.push(
+      sb.from('signalements').select('list').eq('jour_key', key).maybeSingle()
+        .then(({data}) => (data && data.list) ? data.list : [])
+        .catch(() => [])
+    );
+  }
+  const results = await Promise.all(promises);
+  let all = [];
+  results.forEach(list => { all = all.concat(list); });
+  // Deduplicate
+  const seen = new Set();
+  all = all.filter(s => { if (seen.has(String(s.id))) return false; seen.add(String(s.id)); return true; });
+  all.sort((a, b) => Number(b.id) - Number(a.id));
+  mySignalements = all;
+  renderSignalHistory();
+  setSyncBar('✅ Synchronisé');
+
+  // Realtime on today
+  if (_unsubSignal) { _unsubSignal(); _unsubSignal = null; }
+  const channel = sb.channel('pool-signal-' + sigKey())
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'signalements'}, payload => {
+      if (payload.new && payload.new.list) {
+        const todayList = payload.new.list;
+        const todayIds = new Set(todayList.map(s => String(s.id)));
+        const older = mySignalements.filter(s => !todayIds.has(String(s.id)));
+        let merged = [...older, ...todayList];
+        const seen2 = new Set();
+        merged = merged.filter(s => { if(seen2.has(String(s.id))) return false; seen2.add(String(s.id)); return true; });
+        merged.sort((a,b) => Number(b.id) - Number(a.id));
+        mySignalements = merged;
+        // Notify if mine got updated
+        todayList.forEach(s => {
+          if (s.agentNom === currentUserName && s.statut !== 'en_attente') {
+            const label = s.statut === 'fouille' ? `✅ Fouillé par ${s.fouillePar}` : `🚫 Absent — ${s.fouillePar}`;
+            showToast(label + ' — ' + s.addr);
+          }
+        });
+        renderSignalHistory();
+      }
+    })
+    .subscribe();
+  _unsubSignal = () => sb.removeChannel(channel);
+}
+
+function renderSignalHistory() {
+  const el = document.getElementById('signalHistoryList');
+  document.getElementById('signalCount').textContent = mySignalements.length;
+  if (!mySignalements.length) {
+    el.innerHTML = '<div class="empty-state">Aucun signalement les 7 derniers jours</div>';
+    return;
+  }
+  el.innerHTML = mySignalements.map(s => {
+    const isDone = s.statut !== 'en_attente';
+    const stClass = s.statut === 'fouille' ? 'status-fouille' : s.statut === 'absent' ? 'status-absent' : 'status-attente';
+    const stLabel = s.statut === 'fouille' ? `✅ Fouillé par ${s.fouillePar}${s.fouilleHeure ? ' · ' + s.fouilleHeure : ''}`
+                  : s.statut === 'absent'  ? `🚫 Absent — ${s.fouillePar}${s.fouilleHeure ? ' · ' + s.fouilleHeure : ''}`
+                  : '⏳ En attente';
+    const descHtml = s.desc ? `<div style="font-size:11px;color:var(--muted);margin:3px 0">💬 ${s.desc}</div>` : '';
+    const photoHtml = s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover">` : '';
+    const isOwn = s.agentNom === currentUserName;
+    const actHtml = (s.statut === 'en_attente' && isOwn)
+      ? `<div class="hist-actions">
+          <button class="btn-action btn-edit" onclick="editSignal('${s.id}')">✏️ Modifier</button>
+          <button class="btn-action btn-del" onclick="deleteSignal('${s.id}')">🗑 Annuler</button>
+         </div>`
+      : '';
+    const opacity = isDone ? 'opacity:0.72;' : '';
+
+    return `<div class="hist-item" id="shitem_${s.id}" style="${opacity}">
+      <div class="hist-addr">📍 ${s.addr}</div>
+      <div class="hist-meta">
+        <span>👤 ${s.agentNom || '?'} · ${s.dateLabel || s.heure || ''}</span>
+        <span class="hist-status ${stClass}">${stLabel}</span>
+      </div>
+      ${descHtml}${photoHtml}${actHtml}
+    </div>`;
+  }).join('');
+}
+
+async function envoyerSignalement() {
+  const addr = document.getElementById('signalAddr').value.trim();
+  const desc = document.getElementById('signalDesc').value.trim();
+  if (!addr) { showToast('⚠️ Veuillez entrer une adresse'); return; }
+
+  const btn = document.querySelector('[onclick="envoyerSignalement()"]');
+  btn.textContent = '⏳ Envoi…'; btn.disabled = true;
+
+  try {
+    const key = sigKey();
+    const d = new Date();
+    const dateLabel = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
+    const newItem = {
+      id: Date.now(),
+      addr, desc,
+      photo: _photoB64 || null,
+      agentNom: currentUserName,
+      heure: nowHM(),
+      dateLabel,
+      statut: 'en_attente',
+      fouillePar: null, fouilleHeure: null
+    };
+
+    // Load existing doc
+    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    const list = (existing && existing.list) ? [...existing.list, newItem] : [newItem];
+
+    await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() });
+
+    document.getElementById('signalAddr').value = '';
+    document.getElementById('signalDesc').value = '';
+    clearPhoto();
+    showToast('📣 Signalement envoyé !');
+  } catch (e) {
+    console.error(e);
+    showToast('⚠️ Erreur lors de l\'envoi');
+  } finally {
+    btn.textContent = '📣 Envoyer le signalement'; btn.disabled = false;
+  }
+}
+
+async function deleteSignal(id) {
+  if (!confirm('Annuler ce signalement ?')) return;
+  try {
+    const key = sigKey();
+    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    if (!existing) return;
+    const newList = (existing.list || []).filter(s => String(s.id) !== String(id));
+    await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() });
+    showToast('🗑 Signalement annulé');
+  } catch(e) { showToast('⚠️ Erreur'); }
+}
+
+function editSignal(id) {
+  const s = mySignalements.find(x => String(x.id) === String(id));
+  if (!s) return;
+  const item = document.getElementById('shitem_' + id);
+  if (!item) return;
+  const actDiv = item.querySelector('.hist-actions');
+  if (actDiv) actDiv.style.display = 'none';
+  const form = document.createElement('div');
+  form.className = 'edit-form'; form.id = 'ef_' + id;
+  form.innerHTML = `
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600">✏️ Modifier</div>
+    <input class="edit-input" id="ea_${id}" value="${(s.addr||'').replace(/"/g,'&quot;')}" placeholder="Adresse">
+    <input class="edit-input" id="ed_${id}" value="${(s.desc||'').replace(/"/g,'&quot;')}" placeholder="Description">
+    <div class="edit-actions">
+      <button class="btn-save" onclick="saveEdit('${id}')">✅ Sauvegarder</button>
+      <button class="btn-cancel" onclick="cancelEdit('${id}')">✕ Annuler</button>
+    </div>`;
+  item.appendChild(form);
+}
+function cancelEdit(id) {
+  const f = document.getElementById('ef_'+id); if(f) f.remove();
+  const item = document.getElementById('shitem_'+id);
+  if (item) { const a = item.querySelector('.hist-actions'); if(a) a.style.display='flex'; }
+}
+async function saveEdit(id) {
+  const addr = (document.getElementById('ea_'+id)||{}).value||'';
+  const desc = (document.getElementById('ed_'+id)||{}).value||'';
+  if (!addr.trim()) { showToast('Adresse requise'); return; }
+  try {
+    const key = sigKey();
+    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    if (!existing) return;
+    const newList = (existing.list||[]).map(s =>
+      String(s.id) === String(id) ? {...s, addr: addr.trim(), desc: desc.trim()} : s
+    );
+    await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() });
+    showToast('✅ Modifié');
+  } catch(e) { showToast('⚠️ Erreur'); }
+}
+
+// ── MISSIONS ──
+async function loadAgentsList() {
+  const { data: profiles } = await sb.from('profiles').select('id, prenom, nom, role').eq('actif', true).neq('role', 'pool');
+  const sel = document.getElementById('missionAgent');
+  if (profiles && profiles.length) {
+    profiles.forEach(p => {
+      const name = [p.prenom, p.nom].filter(Boolean).join(' ') || 'Agent';
+      const opt = document.createElement('option');
+      opt.value = name; opt.textContent = name;
+      sel.appendChild(opt);
+    });
+  }
+}
+
+async function envoyerMission() {
+  const titre = document.getElementById('missionTitre').value.trim();
+  const desc   = document.getElementById('missionDesc').value.trim();
+  const agent  = document.getElementById('missionAgent').value;
+  const dateFin= document.getElementById('missionDateFin').value;
+  if (!titre) { showToast('Entrez un titre pour la mission'); return; }
+  if (!agent)  { showToast('Choisissez un agent'); return; }
+
+  const btn = document.querySelector('[onclick="envoyerMission()"]');
+  btn.textContent = '⏳ Envoi…'; btn.disabled = true;
+
+  try {
+    // Load active missions
+    const { data: active } = await sb.from('missions').select('list').eq('id', 'active').maybeSingle();
+    const list = (active && active.list) ? active.list : [];
+
+    const newMission = {
+      id: Date.now().toString(),
+      titre, desc, cible: agent, dateFin,
+      validations: {},
+      creeLe: new Date().toISOString(),
+      creePar: currentUserName,
+      source: 'pool'
+    };
+    list.push(newMission);
+
+    await sb.from('missions').upsert({ id: 'active', list });
+
+    // Historique pool
+    const { data: histo } = await sb.from('pool_missions_histo').select('list').eq('id', 'list').maybeSingle();
+    const hList = (histo && histo.list) ? histo.list : [];
+    hList.push({ ...newMission, envoyeLe: new Date().toISOString() });
+    await sb.from('pool_missions_histo').upsert({ id: 'list', list: hList });
+
+    document.getElementById('missionTitre').value = '';
+    document.getElementById('missionDesc').value = '';
+    document.getElementById('missionAgent').value = '';
+    document.getElementById('missionDateFin').value = '';
+
+    showToast(`✅ Mission envoyée à ${agent} !`);
+    loadMissionHisto();
+  } catch(e) {
+    console.error(e);
+    showToast('⚠️ Erreur lors de l\'envoi');
+  } finally {
+    btn.textContent = '🎯 Envoyer la mission'; btn.disabled = false;
+  }
+}
+
+async function loadMissionHisto() {
+  try {
+    const { data: histo } = await sb.from('pool_missions_histo').select('list').eq('id', 'list').maybeSingle();
+    let hList = (histo && histo.list) ? histo.list : [];
+
+    // Filtre 7 jours
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 7);
+    hList = hList.filter(m => m.envoyeLe ? new Date(m.envoyeLe) >= cutoff : true);
+
+    // Statuts depuis active
+    const { data: active } = await sb.from('missions').select('list').eq('id', 'active').maybeSingle();
+    const activeList = (active && active.list) ? active.list : [];
+
+    hList = hList.map(m => {
+      const act = activeList.find(a => String(a.id) === String(m.id));
+      if (act) {
+        const dayKey = new Date().toISOString().split('T')[0].replace(/-/g,'_');
+        const dv = act.validations && act.validations[dayKey] ? act.validations[dayKey] : {};
+        const names = Object.keys(dv);
+        if (names.length) return { ...m, statut: 'validee', validePar: names[0], valideHeure: dv[names[0]] };
+        return { ...m, statut: 'en_attente' };
+      }
+      return { ...m, statut: 'validee' }; // Removed from active = validated
+    });
+
+    document.getElementById('missionCount').textContent = hList.length;
+    renderMissionHisto(hList.reverse());
+  } catch(e) { console.error(e); }
+}
+
+function renderMissionHisto(list) {
+  const el = document.getElementById('missionHistoList');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state">Aucune mission envoyée</div>';
+    return;
+  }
+  el.innerHTML = list.map(m => {
+    const isVal = m.statut === 'validee';
+    const stClass = isVal ? 'ms-validee' : 'ms-attente';
+    const stLabel = isVal
+      ? `✅ Validée par ${m.validePar || '?'}${m.valideHeure ? ' · ' + m.valideHeure : ''}`
+      : `⏳ En attente — ${m.cible}`;
+    const envDate = m.envoyeLe ? new Date(m.envoyeLe).toLocaleDateString('fr-BE') : '';
+    const opacity = isVal ? 'opacity:0.75;' : '';
+    return `<div class="mission-item" style="${opacity}">
+      <div class="mission-titre">🎯 ${m.titre}</div>
+      ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:3px">💬 ${m.desc}</div>` : ''}
+      <div class="mission-meta">👤 ${m.cible} · ${envDate}</div>
+      <div class="mission-status-bar ${stClass}">${stLabel}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── DECONNEXION ──
+async function deconnexion() {
+  if (!confirm('Se déconnecter ?')) return;
+  await sb.auth.signOut();
+  window.location.href = 'auth.html';
+}
+
+// ── INIT ──
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'auth.html'; return; }
+  currentUser = session.user;
+
+  const { data: profile } = await sb.from('profiles')
+    .select('role, actif, prenom, nom')
+    .eq('id', currentUser.id)
+    .maybeSingle();
+
+  if (!profile || !profile.actif || profile.role !== 'pool') {
+    window.location.href = 'auth.html'; return;
+  }
+
+  currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];
+  document.getElementById('userNameDisplay').textContent = currentUserName;
+
+  await loadAgentsList();
+  await loadSignalements();
+})();
+</script>
+</body>
+</html>

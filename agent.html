@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tournai · Agent Constatateur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --cream: #F7F6F3;
+  --cream2: #EFEDE8;
+  --navy: #1A2332;
+  --navy2: #243044;
+  --gold: #E8D5B0;
+  --gold-dark: #C9A96E;
+  --green: #2D7A4F;
+  --green-light: #E8F4EE;
+  --red: #C4625A;
+  --red-light: #FAEAEA;
+  --blue: #2563A0;
+  --blue-light: #EAF0F8;
+  --orange: #B86B20;
+  --orange-light: #FDF0E8;
+  --purple: #6B4FA0;
+  --purple-light: #F0EBF8;
+  --border: #E0DDD5;
+  --text: #1A2332;
+  --muted: #8A8070;
+  --shadow: 0 2px 16px rgba(26,35,50,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{font-family:'Inter',sans-serif;background:var(--cream);color:var(--text);max-width:520px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;}
+
+/* ── HEADER ── */
+.app-header {
+  background:var(--navy);
+  padding:14px 18px 12px;
+  display:flex;justify-content:space-between;align-items:center;
+  position:sticky;top:0;z-index:300;
+  box-shadow:0 2px 20px rgba(26,35,50,0.3);
+  flex-shrink:0;
+}
+.header-brand { display:flex;align-items:center;gap:10px; }
+.header-logo { font-size:22px; }
+.header-title { font-family:'Playfair Display',serif;font-size:15px;color:#fff;line-height:1.1; }
+.header-sub { font-size:9px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-top:1px; }
+.header-right { display:flex;align-items:center;gap:8px; }
+.gps-dot {
+  width:9px;height:9px;border-radius:50%;background:#888;
+  transition:background .3s;
+}
+.gps-dot.active{background:#2ECC71;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.5;}}
+.user-name{font-size:11px;color:rgba(255,255,255,0.65);}
+.btn-logout {
+  background:rgba(255,255,255,0.08);
+  color:rgba(255,255,255,0.65);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:6px;padding:5px 9px;font-size:11px;font-weight:600;cursor:pointer;
+}
+
+/* ── MODE SCREEN ── */
+#modeScreen {
+  flex:1;overflow-y:auto;padding:20px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+}
+.mode-welcome {
+  text-align:center;margin-bottom:8px;
+}
+.mode-welcome-name {
+  font-family:'Playfair Display',serif;font-size:22px;color:var(--navy);
+}
+.mode-welcome-sub {
+  font-size:12px;color:var(--muted);margin-top:4px;letter-spacing:1px;text-transform:uppercase;
+}
+.mode-btn {
+  width:100%;max-width:400px;
+  display:flex;align-items:center;gap:14px;
+  padding:16px 20px;border-radius:14px;
+  border:none;cursor:pointer;text-align:left;
+  box-shadow:var(--shadow);
+  transition:transform 0.1s;
+}
+.mode-btn:active{transform:scale(0.98);}
+.mode-btn-icon{font-size:28px;flex-shrink:0;}
+.mode-btn-title{font-weight:700;font-size:15px;letter-spacing:0.5px;}
+.mode-btn-sub{font-size:11px;opacity:0.8;margin-top:2px;}
+.btn-terrain  { background:linear-gradient(135deg,#1A3A6B,#2563A0);color:#fff; }
+.btn-signal   { background:linear-gradient(135deg,var(--navy),#2D4A6B);color:#fff; }
+.btn-planning { background:linear-gradient(135deg,#B86B20,#E8A060);color:#fff; }
+.btn-ipalle   { background:linear-gradient(135deg,#2D7A4F,#3DAA6F);color:#fff; }
+
+/* ── MODE BADGE ── */
+.mode-badge {
+  display:none;
+  font-size:11px;font-weight:700;padding:4px 10px;border-radius:12px;
+  color:var(--navy);background:var(--gold);
+}
+
+/* ── BACK BTN ── */
+.back-btn {
+  background:var(--cream2);border:none;border-bottom:1px solid var(--border);
+  padding:10px 18px;font-size:12px;font-weight:600;color:var(--muted);
+  letter-spacing:1px;text-transform:uppercase;cursor:pointer;
+  display:flex;align-items:center;gap:6px;width:100%;flex-shrink:0;
+}
+.back-btn:active{background:var(--border);}
+
+/* ── TERRAIN ── */
+#appTerrain {
+  display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;
+}
+.terrain-head {
+  background:var(--navy);padding:10px 16px;
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0;
+}
+.terrain-info { display:flex;gap:16px; }
+.terrain-stat { text-align:center; }
+.terrain-stat-val { font-size:18px;font-weight:700;color:#fff;font-family:'Playfair Display',serif; }
+.terrain-stat-lbl { font-size:9px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:1px; }
+.terrain-dist { font-size:11px;color:var(--gold);font-weight:600; }
+
+/* TABS TERRAIN */
+.tabs-terrain {
+  display:flex;background:var(--navy2);border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;
+}
+.tab-t {
+  flex:1;padding:11px 4px;background:transparent;border:none;border-bottom:2px solid transparent;
+  color:rgba(255,255,255,0.4);font-family:'Inter',sans-serif;font-weight:600;font-size:10px;
+  letter-spacing:0.5px;cursor:pointer;text-transform:uppercase;transition:all 0.2s;position:relative;
+}
+.tab-t.active {
+  border-bottom-color:var(--gold-dark);color:#fff;background:rgba(232,213,176,0.1);
+}
+.tab-notif {
+  position:absolute;top:5px;right:50%;transform:translateX(50%);
+  background:var(--red);color:#fff;border-radius:10px;
+  font-size:9px;font-weight:700;padding:1px 5px;
+}
+
+/* TAB CONTENT */
+.tab-content {
+  flex:1;overflow-y:auto;
+  display:flex;flex-direction:column;
+}
+.tab-content.hidden{display:none;}
+
+/* ── SACS ── */
+.sacs-section { padding:16px 20px;display:flex;flex-direction:column;gap:14px; }
+.counter-row {
+  background:#fff;border:1px solid var(--border);border-radius:14px;
+  padding:14px 16px;display:flex;align-items:center;gap:12px;
+  box-shadow:var(--shadow);
+}
+.counter-icon{font-size:28px;flex-shrink:0;}
+.counter-info{flex:1;}
+.counter-label{font-size:12px;font-weight:600;color:var(--text);margin-bottom:2px;}
+.counter-sub{font-size:10px;color:var(--muted);}
+.counter-controls{display:flex;align-items:center;gap:8px;}
+.counter-val{
+  font-family:'Playfair Display',serif;font-size:28px;font-weight:700;
+  color:var(--navy);min-width:36px;text-align:center;
+}
+.counter-val.bounce{animation:bounce .3s;}
+.counter-val.bounce-down{animation:bounceDown .3s;}
+@keyframes bounce{0%,100%{transform:scale(1);}50%{transform:scale(1.3);}}
+@keyframes bounceDown{0%,100%{transform:scale(1);}50%{transform:scale(0.8);}}
+.btn-counter {
+  width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
+  font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;
+}
+.btn-minus{background:var(--red-light);color:var(--red);}
+.btn-plus{background:var(--green-light);color:var(--green);}
+.btn-counter:active{transform:scale(0.9);}
+.flash-green{animation:flashG .35s;}
+.flash-red{animation:flashR .35s;}
+@keyframes flashG{0%{background:#C8F7DC;}100%{background:var(--green-light);}}
+@keyframes flashR{0%{background:#FAD0C8;}100%{background:var(--red-light);}}
+
+.session-card {
+  background:linear-gradient(135deg,var(--navy),var(--navy2));
+  border-radius:14px;padding:14px 16px;color:#fff;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.session-label{font-size:11px;color:rgba(255,255,255,0.6);letter-spacing:1px;text-transform:uppercase;}
+.session-val{font-size:14px;font-weight:600;margin-top:2px;}
+
+/* ── MAP ── */
+#map{flex:1;min-height:280px;}
+.map-controls {
+  display:flex;gap:8px;padding:10px 16px;background:var(--cream2);
+  border-top:1px solid var(--border);flex-shrink:0;
+}
+.btn-map {
+  flex:1;padding:9px;border-radius:9px;border:none;cursor:pointer;
+  font-size:12px;font-weight:600;background:#fff;color:var(--navy);
+  border:1px solid var(--border);
+}
+.btn-map:active{background:var(--border);}
+.coord-label{font-size:10px;color:var(--muted);text-align:center;padding:4px 16px;}
+
+/* ── FOUILLER ── */
+.fouiller-section{padding:16px 20px;display:flex;flex-direction:column;gap:12px;}
+.fouiller-card {
+  background:#fff;border:1px solid var(--border);border-radius:14px;
+  padding:14px 16px;box-shadow:var(--shadow);
+}
+.fouiller-addr{font-weight:600;font-size:14px;margin-bottom:4px;}
+.fouiller-meta{font-size:11px;color:var(--muted);margin-bottom:4px;}
+.fouiller-actions{display:flex;gap:8px;margin-top:10px;}
+.btn-fouille{flex:1;padding:10px;border-radius:9px;border:none;cursor:pointer;font-weight:700;font-size:12px;letter-spacing:0.5px;}
+.btn-fouille-ok{background:var(--green-light);color:var(--green);}
+.btn-fouille-absent{background:var(--orange-light);color:var(--orange);}
+.btn-fouille:active{opacity:0.7;}
+.maps-link {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;margin-top:8px;padding:10px;
+  background:var(--blue);color:#fff;border-radius:9px;
+  font-weight:700;font-size:12px;letter-spacing:1px;text-decoration:none;
+}
+.empty-fouiller {
+  text-align:center;padding:40px 20px;color:var(--muted);font-size:14px;
+}
+.confirm-box {
+  display:none;margin-top:10px;padding:12px;
+  background:rgba(196,98,90,0.07);
+  border:1px solid rgba(196,98,90,0.25);border-radius:10px;
+}
+.confirm-title{font-size:13px;font-weight:700;color:var(--red);text-align:center;margin-bottom:8px;}
+.confirm-actions{display:flex;gap:8px;}
+.btn-confirm{flex:1;padding:10px;border-radius:8px;border:none;cursor:pointer;font-weight:700;font-size:13px;}
+.btn-confirm-ok{background:var(--green);color:#fff;}
+.btn-confirm-cancel{background:var(--cream2);color:var(--muted);border:1px solid var(--border);}
+
+/* ── MISSIONS ── */
+.missions-section{padding:16px 20px;display:flex;flex-direction:column;gap:12px;}
+.mission-card{
+  background:#fff;border:1px solid var(--border);border-radius:14px;
+  padding:14px 16px;box-shadow:var(--shadow);
+}
+.mission-title{font-weight:700;font-size:14px;margin-bottom:4px;}
+.mission-desc{font-size:12px;color:var(--muted);margin-bottom:8px;}
+.mission-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 10px;border-radius:12px;}
+.ms-active{background:var(--blue-light);color:var(--blue);}
+.ms-done{background:var(--green-light);color:var(--green);}
+.btn-validate{
+  display:block;width:100%;margin-top:10px;padding:11px;
+  background:var(--navy);color:#fff;border:none;border-radius:9px;
+  font-weight:700;font-size:12px;cursor:pointer;letter-spacing:1px;text-transform:uppercase;
+}
+.btn-validate:active{background:var(--navy2);}
+.comment-input{
+  width:100%;margin-top:8px;padding:9px 12px;
+  border:1.5px solid var(--border);border-radius:8px;
+  font-size:13px;background:var(--cream);color:var(--text);
+  outline:none;font-family:'Inter',sans-serif;resize:vertical;min-height:60px;
+}
+.comment-input:focus{border-color:var(--blue);}
+
+/* Personal missions */
+.personal-section{
+  background:var(--purple-light);border:1px solid rgba(107,79,160,0.2);
+  border-radius:14px;padding:14px 16px;
+}
+.personal-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--purple);margin-bottom:10px;}
+.pm-row{display:flex;gap:8px;margin-bottom:8px;}
+.pm-input{
+  flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;
+  font-size:13px;background:#fff;color:var(--text);outline:none;font-family:'Inter',sans-serif;
+}
+.pm-input:focus{border-color:var(--purple);}
+.pm-add{padding:9px 14px;background:var(--purple);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;}
+
+/* ── SIGNALEMENT MODE ── */
+#appSignalement{
+  display:none;flex:1;flex-direction:column;overflow-y:auto;padding:20px;gap:16px;
+}
+.hero-card {
+  background:linear-gradient(135deg,var(--navy),var(--navy2));
+  border-radius:16px;padding:22px 20px;text-align:center;color:#fff;
+}
+.hero-icon{font-size:36px;margin-bottom:8px;}
+.hero-title{font-family:'Playfair Display',serif;font-size:20px;margin-bottom:4px;}
+.hero-sub{font-size:12px;opacity:0.8;line-height:1.5;}
+
+/* Forms */
+.form-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;}
+.form-label{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:block;}
+.form-input{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:9px;font-size:15px;background:var(--cream);color:var(--text);outline:none;font-family:'Inter',sans-serif;margin-bottom:11px;transition:border-color .2s;}
+.form-input:focus{border-color:var(--navy);}
+.form-textarea{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:9px;font-size:14px;background:var(--cream);color:var(--text);outline:none;font-family:'Inter',sans-serif;margin-bottom:11px;min-height:68px;resize:vertical;transition:border-color .2s;}
+.form-textarea:focus{border-color:var(--navy);}
+.photo-label{display:flex;align-items:center;justify-content:center;gap:7px;padding:11px;border:1.5px dashed var(--border);border-radius:9px;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:11px;}
+.photo-preview{display:none;margin-bottom:10px;}
+.photo-preview img{width:100%;border-radius:8px;max-height:140px;object-fit:cover;}
+.btn-send{width:100%;padding:13px;background:var(--navy);color:#fff;border:none;border-radius:9px;cursor:pointer;font-family:'Inter',sans-serif;font-weight:700;font-size:13px;letter-spacing:1px;text-transform:uppercase;}
+
+/* Signal history */
+.signal-history{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.signal-history-head{padding:11px 14px;border-bottom:1px solid var(--border);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--navy);display:flex;justify-content:space-between;align-items:center;}
+.sig-count{background:var(--cream2);border-radius:12px;padding:2px 9px;font-size:11px;color:var(--navy);}
+.sig-item{padding:11px 14px;border-bottom:1px solid var(--border);}
+.sig-item:last-child{border-bottom:none;}
+.sig-addr{font-weight:600;font-size:13px;margin-bottom:3px;}
+.sig-meta{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;}
+.sig-status{font-size:10px;font-weight:700;padding:2px 7px;border-radius:12px;}
+.ss-attente{background:var(--blue-light);color:var(--blue);}
+.ss-fouille{background:var(--green-light);color:var(--green);}
+.ss-absent{background:var(--orange-light);color:var(--orange);}
+.sync-bar-sig{background:var(--navy2);color:rgba(255,255,255,0.5);font-size:10px;letter-spacing:1px;text-align:center;padding:5px;flex-shrink:0;}
+
+/* ── IPALLE ── */
+#appIpalle{display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;}
+.zone-btn{padding:8px 14px;border-radius:20px;border:2px solid;background:#fff;cursor:pointer;font-size:12px;font-weight:700;transition:all .2s;}
+.zone-active{background:var(--cream2)!important;}
+.collecte-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);}
+.collecte-row:last-child{border-bottom:none;}
+.collecte-date{font-weight:600;font-size:13px;}
+.collecte-type{font-size:11px;font-weight:700;padding:3px 9px;border-radius:12px;}
+.ct-pmc{background:#E8F4EE;color:#2D7A4F;}
+.ct-cart{background:#FDF0E8;color:#B86B20;}
+.ct-both{background:#EAF0F8;color:#2563A0;}
+.next-pill{display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border-radius:11px;margin-bottom:8px;width:100%;}
+.next-pill-pmc{background:#E8F4EE;}
+.next-pill-cart{background:#FDF0E8;}
+.next-pill-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.next-pill-date{font-size:14px;font-weight:700;color:var(--navy);}
+.next-pill-delta{font-size:11px;color:var(--muted);}
+.rue-list-title{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:10px 0 6px;}
+.rue-list{display:flex;flex-wrap:wrap;gap:5px;}
+.rue-pill{background:var(--cream2);border:1px solid var(--border);border-radius:8px;padding:4px 9px;font-size:11px;color:var(--text);}
+.zone-header{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.zone-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0;}
+.zone-name{font-family:'Playfair Display',serif;font-size:18px;color:var(--navy);}
+
+/* ── TOAST ── */
+.toast {
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  background:var(--navy);color:#fff;
+  padding:10px 20px;border-radius:20px;font-size:13px;z-index:9999;
+  opacity:0;transition:opacity .3s;max-width:82%;text-align:center;pointer-events:none;
+}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="header-brand">
+    <span class="header-logo">🏛</span>
+    <div>
+      <div class="header-title">Agent Constatateur</div>
+      <div class="header-sub">Département Constat</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="gps-dot" id="gpsDot" style="display:none"></div>
+    <span class="user-name" id="userNameDisplay"></span>
+    <div class="mode-badge" id="modeBadge"></div>
+    <button class="btn-logout" onclick="deconnexion()">Déco</button>
+  </div>
+</div>
+
+<!-- ── ÉCRAN CHOIX MODE ── -->
+<div id="modeScreen">
+  <div class="mode-welcome">
+    <div class="mode-welcome-name">Bonjour, <span id="agentNameDisplay">Agent</span> 👋</div>
+    <div class="mode-welcome-sub">Que souhaitez-vous faire ?</div>
+  </div>
+
+  <button class="mode-btn btn-terrain" onclick="startMode('terrain')">
+    <span class="mode-btn-icon">🚗</span>
+    <div>
+      <div class="mode-btn-title">TERRAIN</div>
+      <div class="mode-btn-sub">Compteurs, carte GPS, dépôts</div>
+    </div>
+  </button>
+
+  <button class="mode-btn btn-signal" onclick="startMode('signalement')">
+    <span class="mode-btn-icon">📣</span>
+    <div>
+      <div class="mode-btn-title">SIGNALEMENT</div>
+      <div class="mode-btn-sub">Signaler un dépôt sauvage</div>
+    </div>
+  </button>
+
+  <button class="mode-btn btn-planning" onclick="startMode('missions')">
+    <span class="mode-btn-icon">🎯</span>
+    <div>
+      <div class="mode-btn-title">MES MISSIONS</div>
+      <div class="mode-btn-sub">Tâches assignées et rappels</div>
+    </div>
+  </button>
+
+  <button class="mode-btn btn-ipalle" onclick="startMode('ipalle')">
+    <span class="mode-btn-icon">♻️</span>
+    <div>
+      <div class="mode-btn-title">CALENDRIER IPALLE</div>
+      <div class="mode-btn-sub">Collectes PMC et carton par zone</div>
+    </div>
+  </button>
+</div>
+
+<!-- ── MODE TERRAIN ── -->
+<div id="appTerrain">
+  <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
+
+  <!-- Stats rapides -->
+  <div class="terrain-head">
+    <div class="terrain-info">
+      <div class="terrain-stat">
+        <div class="terrain-stat-val" id="headSacsC">0</div>
+        <div class="terrain-stat-lbl">Sacs C</div>
+      </div>
+      <div class="terrain-stat">
+        <div class="terrain-stat-val" id="headSacsNC">0</div>
+        <div class="terrain-stat-lbl">Sacs NC</div>
+      </div>
+      <div class="terrain-stat">
+        <div class="terrain-stat-val" id="headSignalements">0</div>
+        <div class="terrain-stat-lbl">Dépôts</div>
+      </div>
+    </div>
+    <div>
+      <div class="terrain-dist" id="distLabel">0 m</div>
+      <div style="font-size:9px;color:rgba(255,255,255,0.4);text-align:right">parcouru</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-terrain">
+    <button class="tab-t active" onclick="showTab('sacs')">🧺 Sacs</button>
+    <button class="tab-t" onclick="showTab('fouiller')" id="tab-fouiller">📍 À fouiller</button>
+    <button class="tab-t" onclick="showTab('carte')">🗺 Carte</button>
+    <button class="tab-t" onclick="showTab('missions')">🎯 Missions</button>
+  </div>
+
+  <!-- TAB: SACS -->
+  <div class="tab-content" id="tab-sacs">
+    <div class="sacs-section">
+      <div class="session-card">
+        <div>
+          <div class="session-label">Agent</div>
+          <div class="session-val" id="sessionName">—</div>
+        </div>
+        <div style="text-align:right">
+          <div class="session-label">Date</div>
+          <div class="session-val" id="sessionDate">—</div>
+        </div>
+      </div>
+
+      <!-- Sac Conforme -->
+      <div class="counter-row">
+        <div class="counter-icon">🟢</div>
+        <div class="counter-info">
+          <div class="counter-label">Sac Conforme</div>
+          <div class="counter-sub">Sac avec vignette valide</div>
+        </div>
+        <div class="counter-controls">
+          <button class="btn-counter btn-minus" onclick="adjust('sacsC',-1,this)">−</button>
+          <div class="counter-val" id="valSacsC">0</div>
+          <button class="btn-counter btn-plus" onclick="adjust('sacsC',1,this)">+</button>
+        </div>
+      </div>
+
+      <!-- Doc Conforme -->
+      <div class="counter-row">
+        <div class="counter-icon">📄</div>
+        <div class="counter-info">
+          <div class="counter-label">Document Conforme</div>
+          <div class="counter-sub">PV, avertissement C</div>
+        </div>
+        <div class="counter-controls">
+          <button class="btn-counter btn-minus" onclick="adjust('docsC',-1,this)">−</button>
+          <div class="counter-val" id="valDocsC">0</div>
+          <button class="btn-counter btn-plus" onclick="adjust('docsC',1,this)">+</button>
+        </div>
+      </div>
+
+      <!-- Sac Non Conforme -->
+      <div class="counter-row">
+        <div class="counter-icon">🔴</div>
+        <div class="counter-info">
+          <div class="counter-label">Sac Non Conforme</div>
+          <div class="counter-sub">Sans vignette ou mauvais tri</div>
+        </div>
+        <div class="counter-controls">
+          <button class="btn-counter btn-minus" onclick="adjust('sacsNC',-1,this)">−</button>
+          <div class="counter-val" id="valSacsNC">0</div>
+          <button class="btn-counter btn-plus" onclick="adjust('sacsNC',1,this)">+</button>
+        </div>
+      </div>
+
+      <!-- Doc Non Conforme -->
+      <div class="counter-row">
+        <div class="counter-icon">📋</div>
+        <div class="counter-info">
+          <div class="counter-label">Document NC</div>
+          <div class="counter-sub">PV, avertissement NC</div>
+        </div>
+        <div class="counter-controls">
+          <button class="btn-counter btn-minus" onclick="adjust('docsNC',-1,this)">−</button>
+          <div class="counter-val" id="valDocsNC">0</div>
+          <button class="btn-counter btn-plus" onclick="adjust('docsNC',1,this)">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: À FOUILLER -->
+  <div class="tab-content hidden" id="tab-fouiller">
+    <div class="fouiller-section" id="fouillerList">
+      <div class="empty-fouiller">
+        <div style="font-size:36px;margin-bottom:10px">👍</div>
+        Aucun dépôt à fouiller
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: CARTE -->
+  <div class="tab-content hidden" id="tab-carte" style="display:none;flex-direction:column;">
+    <div id="map" style="flex:1;min-height:350px;"></div>
+    <div class="coord-label" id="coordLabel">Position GPS en attente…</div>
+    <div class="map-controls">
+      <button class="btn-map" onclick="toggleFollow()">🎯 Suivi GPS</button>
+      <button class="btn-map" onclick="clearTrack()">🗑 Effacer tracé</button>
+    </div>
+  </div>
+
+  <!-- TAB: MISSIONS -->
+  <div class="tab-content hidden" id="tab-missions">
+    <div class="missions-section">
+      <div class="personal-section">
+        <div class="personal-title">📝 Mes rappels personnels</div>
+        <div id="personalMissionsList"><div style="font-size:11px;color:var(--muted)">Aucun rappel</div></div>
+        <div class="pm-row" style="margin-top:8px">
+          <input class="pm-input" id="pmInput" placeholder="Ajouter un rappel…" onkeydown="if(event.key==='Enter')addPM()">
+          <button class="pm-add" onclick="addPM()">+</button>
+        </div>
+      </div>
+      <div id="missionsList">
+        <div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">Chargement des missions…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODE IPALLE ── -->
+<div id="appIpalle">
+  <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;">
+
+    <div class="hero-card" style="background:linear-gradient(135deg,#2D7A4F,#3DAA6F);">
+      <div class="hero-icon">♻️</div>
+      <div class="hero-title">Calendrier Ipalle</div>
+      <div class="hero-sub">Collectes PMC et carton — Tournai 2025</div>
+    </div>
+
+    <!-- Recherche de rue -->
+    <div class="form-card">
+      <label class="form-label">🔍 Trouver ma zone par rue</label>
+      <input class="form-input" type="text" id="ipalleSearch" placeholder="Tapez un nom de rue…" oninput="searchIpalleRue(this.value)" style="margin-bottom:0">
+      <div id="ipalleSearchResult" style="margin-top:8px;font-size:13px;color:var(--muted)"></div>
+    </div>
+
+    <!-- Prochaines collectes -->
+    <div id="ipalleNextCard" style="display:none;" class="form-card">
+      <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--green);margin-bottom:10px">📅 Prochaines collectes</div>
+      <div id="ipalleNextContent"></div>
+    </div>
+
+    <!-- Tabs zones -->
+    <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:0 2px">Toutes les zones</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button onclick="showZone('1')" id="zbtn1" class="zone-btn zone-active" style="border-color:#D4AC0D;color:#D4AC0D">Zone 1</button>
+      <button onclick="showZone('2')" id="zbtn2" class="zone-btn" style="border-color:#E91E8C;color:#E91E8C">Zone 2</button>
+      <button onclick="showZone('3')" id="zbtn3" class="zone-btn" style="border-color:#00AA00;color:#00AA00">Zone 3</button>
+      <button onclick="showZone('4')" id="zbtn4" class="zone-btn" style="border-color:#9B59B6;color:#9B59B6">Zone 4</button>
+      <button onclick="showZone('5')" id="zbtn5" class="zone-btn" style="border-color:#E74C3C;color:#E74C3C">Zone 5</button>
+    </div>
+    <div id="zoneContent"></div>
+  </div>
+</div>
+
+<!-- ── MODE SIGNALEMENT ── -->
+<div id="appSignalement">
+  <div class="sync-bar-sig" id="syncBarSignal">⏳ Connexion…</div>
+  <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
+
+  <div class="hero-card">
+    <div class="hero-icon">📣</div>
+    <div class="hero-title">Signalement</div>
+    <div class="hero-sub">Signalez un dépôt sauvage pour qu'il soit fouillé.</div>
+  </div>
+
+  <div class="form-card">
+    <label class="form-label">Adresse du dépôt</label>
+    <input class="form-input" type="text" id="signalAddr" placeholder="Rue, numéro, commune…">
+
+    <label class="form-label">Description (optionnel)</label>
+    <textarea class="form-textarea" id="signalDesc" placeholder="Type de déchets, quantité…"></textarea>
+
+    <label class="photo-label" for="signalPhoto" id="photoLabel">📷 Ajouter une photo</label>
+    <input type="file" id="signalPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewSignalPhoto(this)">
+    <div class="photo-preview" id="photoPreview"><img id="photoImg" src="" alt="Photo"></div>
+
+    <button class="btn-send" onclick="envoyerSignalement()">📣 Envoyer le signalement</button>
+  </div>
+
+  <div class="signal-history">
+    <div class="signal-history-head">
+      Mes signalements (7 jours)
+      <span class="sig-count" id="sigCount">0</span>
+    </div>
+    <div id="signalHistoryList"><div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement</div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── IPALLE DATA ──
+const IPALLE = {
+  "1": { nom:"Zone 1", c:"#D4AC0D",
+    pmc:  ["13/01","27/01","10/02","24/02","10/03","24/03","07/04","21/04","05/05","19/05","02/06","16/06","30/06","14/07","28/07","11/08","25/08","08/09","22/09","06/10","20/10","03/11","17/11","01/12","15/12","19/12"],
+    cart: ["05/01","02/02","02/03","30/03","27/04","30/05","22/06","20/07","17/08","14/09","12/10","09/11","07/12"],
+    rues: ["Chemin 34","Chaussée d'Audenarde","Rue Guillaume Charlier","Carrière du Crampon","Rue du Crampon","Avenue Elisabeth","Chemin de l'Etat","Rue Hautem","Rue de la Marnière","Rue Montifaut","Rue des Trois Coins","Rue de l'Union","Rue du Viaduc","Rue Abbé Dropsy","Rue Albert","Avenue des Alliés","Avenue d'Audenarde","Chemin des Bannis","Rue du Beau Site","Rue Botte d'Asperges","Rue des Bouvreuils","Rivage du Bruille","Rue de la Bruyère","Place de la Chapelle","Clos du Château Pellé","Clos des Chaumières","Rue du Chemin de Fer","Rue de la Cheminée","Rue des Combattants de Kain","Rue de Constantin","Rue Edmond Courault","Rue Grégoire Decorte","Rue Edmond Defroyennes","Chaussée Delannoy","Rue Albert Delcambre","Place Emile Delepierre","Rue des Déportés de Kain","Rue de l'Ecluse","Rue des Ecoles","Rue de l'Eglise Notre-Dame de la Tombe","Clos de l'Epinette","Clos de l'Evêché","Rue des Fauvettes","Rue du Froment","Rue Joseph Gorin","Résidence du Grand Colombier","Rue Gualbert","Carrière Hautem","Rue des Herses","Place de Kain","Chemin des Maures","Rue des Mésanges","Rue du Mont d'Or","Rue Montgomery","Rue du Mont-Saint-Aubert","Rue du Moulin à Vapeur","Rue de Mourcourt","Rue d'Omerie","Rue d'Ormont","Rue du Pavé d'Ormont","Rue Fernand Pennequin","Rue Pierre","Chemin des Pilotes","Rue des Pinsons","Rue du Pont Bolus","Rue Joseph Poutrain","Rue des Primeurs","Rue des Radis","Chaussée de Renaix","Place du Renard","Résidence du Renard","Rue de la Résistance","Val de la Résistance","Rue du Rivage","Chemin du Ruisseau","Rue du Ruisseau","Rue Sainte-Aldegonde","Rue du Saulchoir","Rue de la Scierie","Rue du Square Pelle","Rue Stade Communal","Rue des Thermes","Rue Alfred Thiebaut","Place de la Tombe","Résidence de la Touille","Rue du Troisième Âge","Rue de l'Union","Rue Raoul Van Spitael","Résidence du Vert Lion","Rue Vert Lion","Résidence du Vert Marais","Val du Vert Marais","Rue de la Victoire","Rue de la Folie"]
+  },
+  "2": { nom:"Zone 2", c:"#E91E8C",
+    pmc:  ["12/01","26/01","09/02","23/02","09/03","23/03","11/04","20/04","04/05","18/05","01/06","15/06","19/06","13/07","27/07","10/08","24/08","07/09","21/09","05/10","19/10","02/11","16/11","30/11","14/12","28/12"],
+    cart: ["05/01","02/02","02/03","30/03","27/04","30/05","22/06","20/07","17/08","14/09","12/10","09/11","07/12"],
+    rues: ["Rue des Alouettes","Rue de l'Arsenal","Rue de l'Athénée","Rue Barre Saint-Brice","Rue du Becquerelle","Rue Beyaert","Rue des Bouchers Saint-Brice","Rue des Brasseurs","Chemin de Breuze","Rue des Campeaux","Rue Robert Campin","Place Victor Carbonnelle","Rue Catrice","Rue des Champs","Rue du Château","Rue Childéric","Place Clovis","Rue des Colibris","Rue de Cordes","Place Crombez","Rue du Curé du Château","Ruelle Dalluin","Avenue Delmée","Boulevard Delwart","Boulevard des Déportés","Rue du Désert","Quai Dumon","Boulevard Eisenhower","Rue de l'Epinette","Rue du Follet","Avenue des Frères Haeghe","Rue des Grillons","Chemin du Gros Dorain","Rue des Hirondelles","Rue Joseph Hoyois","Rue des Jardins","Rue Jeanne d'Arc","Avenue Leray","Rue du Limousin","Rue des Magasins","Rue des Mazinques","Rue de Monnel","Rue Morel","Carrière du Moulin des Pierres","Boulevard des Nerviens","Rue du Nord","Avenue Henri Paris","Rue de la Planche","Rue du Pont","Rue de Rasse","Rue du Rempart","Chaussée de Renaix","Rue Royale","Quai Saint-Brice","Rue Saint-Bruno","Avenue Résidence Saint-Marcq","Clos Saint-Marcq","Quai Andreï Sakharov","Rue du Sondart","Avenue Van Cutsem","Place Verte","Quai des Vicinaux","Rue du Vingt-Quatre Août","Rue des Volontaires","Avenue Wimbaut","Chemin 38","Rue Bob Morane","Rue de Breuze","Rue du Follet","Chaussée de Renaix (numéros pairs)"]
+  },
+  "3": { nom:"Zone 3", c:"#00AA00",
+    pmc:  ["05/01","19/01","02/02","16/02","02/03","16/03","30/03","13/04","27/04","11/05","30/05","08/06","06/07","20/07","03/08","31/08","14/09","28/09","12/10","26/10","09/11","23/11","21/12"],
+    cart: ["05/01","02/02","30/03","27/04","30/05","22/06","20/07","17/08","14/09","12/10","09/11","07/12"],
+    rues: ["Rue d'Amour","Chemin de la Barque","Rue Bas Follet","Rue Basse Couture","Rue des Bastions","Avenue Bozière","Chaussée de Bruxelles","Rue Pierre Caille","Rue Cambron","Résidence Chaufours","Rue Clercamps","Rue Léonard Colmant","Boulevard des Combattants","Résidence des Croisiers","Rue des Croisiers","Avenue Decraene","Avenue commandant Delahaye","Rue Germaine Devalet","Avenue Hélène Dutrieu","Rue Fleurie","Chemin du Four l'Estienne","Rue Galterie Saint-Jean","Rue du Glategnies","Allée des Groseilliers","Rue Haigne","Chemin Joseph Lacasse","Rue de Leuze","Quai du Luchet d'Antoing","Rue de la Lys","Rue de Marvis","Rue Jean-Baptiste Moens","Chemin Montagne","Imp. de la rue des Moulins","Rue des Moulins","Rue du Moulin de Marvis","Allée des Mûriers","Rue de l'Orient","Rue de la Paix","Rue Paul Pastur","Rue du Pâturage","Quai du Pays Blanc","Place Gabrielle Petit","Place Herman Planque","Résidence Pont de l'Arche","Allée des Princes D'Allain","Rue du Quesnoy","Rue du 1er Régiment de Chasseurs à Cheval","Rue Rifflée","Chemin de Ronde","Rue Saint-Brice","Rue Saint-Jean","Rue du Sceau","Rue des Six Filles","Rue des Sœurs de Charité","Vieux Chemin de Saint-Amand","Quai Vifquin","Boulevard Walter de Marvis","Rue de Warchin","Rue 11e d'Artillerie","Chemin 55","Chemin 94","Voie des Baudets","Résidence Alfred Bausier","Rue Boucher","Logis Paul Carette","Place René Desclée","Place Jean-Baptiste Glorieux","Rue de l'Hôpital","Clos Edmond Leclercq","Rue Docteur Emmanuel Lecocq","Rue des Propriétaires","Couture des Trois Oignons","Vieux Chemin d'Ath","Rue Jean Winance"]
+  },
+  "4": { nom:"Zone 4", c:"#9B59B6",
+    pmc:  ["03/01","15/01","29/01","12/02","26/02","12/03","26/03","09/04","23/04","07/05","21/05","04/06","18/06","02/07","30/07","13/08","27/08","10/09","24/09","08/10","22/10","05/11","19/11","03/12","31/12"],
+    cart: ["22/01","19/02","19/03","16/04","16/05","11/06","09/07","06/08","03/09","01/10","29/10","26/11","24/12"],
+    rues: ["Rue Albert Asou","Rue Allard l'Olivier","Rue As pois","Rue des Aveugles","Rue du Ballon","Boulevard Bara","Rue de Barges","Rue des Bergers","Rue de Bève","Allée P. Bonduelle","Rue H. Boulenger","Piésinte du Bomart","Rue des Carliers","Rue du Chambge","Rue du Chantier","Av. du 3e Chasseurs à Pied","Rue du Château l'Abbaye","Rue Chercquefosse","Rue de la Citadelle","Rue des Clairisses","Rue Cottrel","Rue Despars","Rue Dewasmes","Réduit des Dominicains","Rue Dorez","Rue Duwez","Rue de l'Enclos St-Martin","Rue d'Espinoy","Rue de l'Esplanade","Avenue des Etats-Unis","Rue Fauquez","Rue des Filles-Dieu","Rue Fontenoy","Rue des Fougères","Rue de France","Rue Garnier","Grand Place","Grand'Place","Drève du Génie","Rue A. Hennebicq","Rue des Ingers","Rue des Jésuites","Rue de la Justice","Boulevard Lalaing","Rue Octave Leduc","Place de Lille","Rue de la Loucherie","Rue Madame","Rue Massenet","Rue des Maux","Rue Jean de Mesgrigny","Ruelle des Moines","Avenue Montgomery","Drève Albert Moulin","Place de Nédonchel","Rue Jean Note","Place du Palais de Justice","Rue des Paniers","Rue du Parc","Place Roger de le Pasture","Rue des Patriotes Fusillés","Rue des Petits Récollets","Rue Général Piron","Quai des Poissonsceaux","Rue Primetier","Rue de la Prison","Rue des Procureurs","Rue des Puits l'Eau","Rue des Récollets","Cul-de-sac rue des Récollets","Place Reine Astrid","Rue Roc Saint-Nicaise","Rue Rogier","Boulevard du Roi Albert","Rue Roquette Saint-Nicaise","Rue Général Ruquoy","Chaussée de Saint-Amand","Rue Sainte-Catherine","Rue Saint-Georges","Rue Saint-Martin","Rue de Saint-Maur","Rue Saint-Piat","Réduit des Sions","Rue des Sports","Quai Taille-Pierres","Rue de la Tête d'Or","Rue Tour Canteraine","Rue de la Ture","Rue Vauban","Vieux Marché au Beurre","Rue de la Wallonie"]
+  },
+  "5": { nom:"Zone 5", c:"#E74C3C",
+    pmc:  ["03/01","15/01","29/01","12/02","26/02","12/03","26/03","09/04","23/04","07/05","21/05","04/06","18/06","02/07","16/07","30/07","13/08","27/08","10/09","24/09","08/10","22/10","05/11","19/11","03/12","17/12","31/12"],
+    cart: ["03/01","26/02","26/03","23/04","21/05","18/06","16/07","13/08","10/09","08/10","05/11","03/12"],
+    rues: ["Impasse de l'Abbaye des Prés","Rue A. Allard","Rue de l'Arbalète","Rue des Augustins","Rue Bas Quartier","Enclos du Béguinage","Rue Blandinoise","Rue Bonne Maison","Rue des Bouchers Saint-Jacques","Avenue des Bouleaux","Rue du Bourdon Saint-Jacques","Rue des Carmes","Rue des Chapeliers","Rue du Chevet Saint-Pierre","Rue des Choraux","Rue Claquedent","Rue des Cloches","Rue de la Construction","Rue de la Cordonnerie","Rue Courte Madeleine","Place du Château de la Madeleine","Rue du Demi Lune","Place du Grand Marché","Rue des Jardins Saint-Jacques","Rue du Lombard","Rue de la Madeleine","Rue des Maux","Rue Mère Térèse","Rue des Nappes","Place de Lille (côté pairs)","Rue Pied d'Argent","Rue du Port","Rue des Réaux","Rue Saint-Jacques","Place Saint-Pierre","Rue Saint-Piat","Rue Tabora","Rue Toison d'Or","Rue Villiers de l'Isle-Adam","Rue de Vieux Marché au Beurre","Rue des Wetz","Rue Childéric"]
+  }
+};
+
+function parseDate(str, year){
+  const [d,m]=str.split('/').map(Number);
+  return new Date(year||new Date().getFullYear(),m-1,d);
+}
+function diffDays(a,b){return Math.round((a-b)/(1000*60*60*24));}
+function getNextDate(dates, year){
+  const now=new Date(); now.setHours(0,0,0,0);
+  for(const s of dates){
+    const d=parseDate(s,year||now.getFullYear());
+    if(d>=now) return {str:s,d};
+  }
+  return null;
+}
+function deltLabel(days){
+  if(days===0) return '📅 Aujourd\'hui !';
+  if(days===1) return '⏰ Demain';
+  return `dans ${days} j.`;
+}
+
+function showZone(id){
+  document.querySelectorAll('.zone-btn').forEach(b=>b.classList.remove('zone-active'));
+  const btn=document.getElementById('zbtn'+id);
+  if(btn) btn.classList.add('zone-active');
+  const z=IPALLE[id]; if(!z) return;
+  const now=new Date(); now.setHours(0,0,0,0);
+  const yr=now.getFullYear();
+
+  // Build merged sorted list
+  const all=[];
+  z.pmc.forEach(s=>all.push({str:s,d:parseDate(s,yr),type:'pmc'}));
+  z.cart.forEach(s=>all.push({str:s,d:parseDate(s,yr),type:'cart'}));
+  all.sort((a,b)=>a.d-b.d);
+  // Merge same day
+  const merged=[]; const seen={};
+  all.forEach(e=>{const k=e.str;if(!seen[k])seen[k]={str:e.str,d:e.d,types:[]};seen[k].types.push(e.type);});
+  Object.values(seen).sort((a,b)=>a.d-b.d).forEach(e=>merged.push(e));
+
+  const upcoming=merged.filter(e=>e.d>=now).slice(0,16);
+  const past=merged.filter(e=>e.d<now).slice(-3).reverse();
+
+  document.getElementById('zoneContent').innerHTML=`
+    <div class="form-card">
+      <div class="zone-header">
+        <div class="zone-dot" style="background:${z.c}"></div>
+        <div class="zone-name">${z.nom}</div>
+      </div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Collectes à venir</div>
+      ${upcoming.map(e=>{
+        const delta=diffDays(e.d,now);
+        const isBoth=e.types.includes('pmc')&&e.types.includes('cart');
+        const isPmc=e.types.includes('pmc')&&!isBoth;
+        const isCart=e.types.includes('cart')&&!isBoth;
+        const cls=isBoth?'ct-both':isPmc?'ct-pmc':'ct-cart';
+        const lbl=isBoth?'🔵 PMC + Carton':isPmc?'🟢 PMC':'🟤 Carton';
+        const isNear=delta<=3;
+        return`<div class="collecte-row" style="${isNear?'background:rgba(45,122,79,0.04);border-radius:8px;padding:9px 8px;margin:0 -8px':''}">
+          <div>
+            <div class="collecte-date" style="${delta===0?'color:var(--green)':delta===1?'color:var(--blue)':''}">${e.str}${delta<=1?' ← '+deltLabel(delta):''}</div>
+            ${delta>1&&delta<=7?`<div style="font-size:10px;color:var(--muted)">${deltLabel(delta)}</div>`:''}
+          </div>
+          <span class="collecte-type ${cls}">${lbl}</span>
+        </div>`;
+      }).join('')}
+      ${past.length?`<div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:12px 0 8px">Passées</div>
+      ${past.map(e=>`<div class="collecte-row" style="opacity:0.45"><div class="collecte-date">${e.str}</div>
+        <span class="collecte-type ${e.types.includes('pmc')&&e.types.includes('cart')?'ct-both':e.types.includes('pmc')?'ct-pmc':'ct-cart'}">${e.types.includes('pmc')&&e.types.includes('cart')?'PMC+Carton':e.types.includes('pmc')?'PMC':'Carton'}</span>
+      </div>`).join('')}`:''}
+      <div class="rue-list-title">Rues de cette zone (${z.rues.length})</div>
+      <div class="rue-list">${z.rues.map(r=>`<span class="rue-pill">${r}</span>`).join('')}</div>
+    </div>`;
+}
+
+function searchIpalleRue(val){
+  const el=document.getElementById('ipalleSearchResult');
+  const nextCard=document.getElementById('ipalleNextCard');
+  if(!val||val.length<3){el.innerHTML='';nextCard.style.display='none';return;}
+  const q=val.toLowerCase();
+  const found=[];
+  for(const [id,z] of Object.entries(IPALLE)){
+    if(z.rues.some(r=>r.toLowerCase().includes(q))){
+      found.push({id,z});
+    }
+  }
+  if(!found.length){
+    el.innerHTML='<div style="color:var(--red);font-size:12px">❌ Rue non trouvée dans les zones Ipalle</div>';
+    nextCard.style.display='none';
+    return;
+  }
+  const now=new Date();now.setHours(0,0,0,0);
+  el.innerHTML=found.map(({id,z})=>`<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px"><div style="width:10px;height:10px;border-radius:50%;background:${z.c};flex-shrink:0"></div><span style="font-weight:700;font-size:13px;color:var(--navy)">${z.nom}</span></div>`).join('');
+  // Show next collections for first match
+  const {id,z}=found[0];
+  const nextPmc=getNextDate(z.pmc);
+  const nextCart=getNextDate(z.cart);
+  let html='';
+  if(nextPmc){
+    const delta=diffDays(nextPmc.d,now);
+    html+=`<div class="next-pill next-pill-pmc"><span style="font-size:18px">🟢</span><div><div class="next-pill-label">PMC</div><div class="next-pill-date">${nextPmc.str}</div></div><div class="next-pill-delta">${deltLabel(delta)}</div></div>`;
+  }
+  if(nextCart){
+    const delta=diffDays(nextCart.d,now);
+    html+=`<div class="next-pill next-pill-cart"><span style="font-size:18px">🟤</span><div><div class="next-pill-label">Carton</div><div class="next-pill-date">${nextCart.str}</div></div><div class="next-pill-delta">${deltLabel(delta)}</div></div>`;
+  }
+  document.getElementById('ipalleNextContent').innerHTML=html;
+  nextCard.style.display='block';
+  showZone(id);
+}
+
+const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ── STATE ──
+let currentUser = null, agentName = '', agentMode = '';
+let state = {sacsC:0,docsC:0,sacsNC:0,docsNC:0,startTime:null,distance:0,lastPos:null,pathCoords:[],autoFollow:true};
+let signalements = [], mySignalements = [];
+let map, playerMarker, pathLine, watchId;
+let _signalPhotoB64 = null;
+let _unsubSignal = null;
+
+// ── HELPERS ──
+function sigKey(){const d=new Date();return`signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;}
+function todayLabel(){const d=new Date();return`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;}
+function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function nowLabel(){const d=new Date();return`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${nowHM()}`;}
+function localKey(){const d=new Date();return`agent_session_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ── LOCAL STORAGE ──
+function saveLocal(){
+  localStorage.setItem(localKey(), JSON.stringify({
+    sacsC:state.sacsC,docsC:state.docsC,sacsNC:state.sacsNC,docsNC:state.docsNC,
+    distance:state.distance,startTime:state.startTime,
+    pathCoords:state.pathCoords,lastPos:state.lastPos
+  }));
+}
+function loadLocal(){
+  try{
+    const raw=localStorage.getItem(localKey());
+    if(!raw) return false;
+    const s=JSON.parse(raw);
+    state.sacsC=s.sacsC||0;state.docsC=s.docsC||0;
+    state.sacsNC=s.sacsNC||0;state.docsNC=s.docsNC||0;
+    state.distance=s.distance||0;state.startTime=s.startTime||Date.now();
+    if(s.pathCoords&&s.pathCoords.length){state.pathCoords=s.pathCoords;state.lastPos=s.lastPos||null;}
+    return s.sacsC+s.docsC+s.sacsNC+s.docsNC>0;
+  }catch(e){return false;}
+}
+
+// ── MODE SELECTION ──
+function startMode(mode){
+  agentMode=mode;
+  ['modeScreen','appTerrain','appSignalement','appIpalle'].forEach(id=>{
+    document.getElementById(id).style.display='none';
+  });
+  document.getElementById('modeBadge').style.display='none';
+  document.getElementById('gpsDot').style.display='none';
+
+  if(!mode){
+    document.getElementById('modeScreen').style.display='flex';
+    if(watchId){navigator.geolocation.clearWatch(watchId);watchId=null;}
+    return;
+  }
+  if(mode==='terrain'){
+    document.getElementById('modeBadge').textContent='🚗 Terrain';
+    document.getElementById('modeBadge').style.display='inline-block';
+    document.getElementById('gpsDot').style.display='block';
+    document.getElementById('appTerrain').style.display='flex';
+    document.getElementById('sessionName').textContent=agentName;
+    document.getElementById('sessionDate').textContent='📅 '+todayLabel();
+    const had=loadLocal();
+    if(had){
+      updateDisplay();
+      showToast('📂 Compteurs du jour rechargés');
+    } else {
+      state.startTime=Date.now();
+    }
+    listenSignalements();
+    loadMissions();
+    initMap();
+    startGPS();
+    if(state.pathCoords&&state.pathCoords.length>0){
+      setTimeout(()=>{
+        if(pathLine)pathLine.setLatLngs(state.pathCoords);
+        document.getElementById('distLabel').textContent=formatDist(state.distance);
+        if(state.lastPos&&map)map.setView(state.lastPos,17);
+      },500);
+    }
+  } else if(mode==='ipalle'){
+    document.getElementById('modeBadge').textContent='♻️ Ipalle';
+    document.getElementById('modeBadge').style.display='inline-block';
+    document.getElementById('appIpalle').style.display='flex';
+    // Init default zone
+    showZone('1');
+  } else if(mode==='signalement'){
+    document.getElementById('modeBadge').textContent='📣 Signalement';
+    document.getElementById('modeBadge').style.display='inline-block';
+    document.getElementById('appSignalement').style.display='flex';
+    loadMySignalements();
+  } else if(mode==='missions'){
+    document.getElementById('modeBadge').textContent='🎯 Missions';
+    document.getElementById('modeBadge').style.display='inline-block';
+    // Show terrain app but only missions tab
+    document.getElementById('appTerrain').style.display='flex';
+    // Hide terrain-specific elements
+    showTab('missions');
+    document.querySelector('.tabs-terrain').style.display='none';
+    document.querySelector('.terrain-head').style.display='none';
+    loadMissions();
+    renderPM();
+  }
+}
+
+// ── DISPLAY UPDATE ──
+function updateDisplay(){
+  ['sacsC','docsC','sacsNC','docsNC'].forEach(k=>{
+    const el=document.getElementById('val'+k.charAt(0).toUpperCase()+k.slice(1));
+    if(el)el.textContent=state[k];
+  });
+  document.getElementById('headSacsC').textContent=state.sacsC;
+  document.getElementById('headSacsNC').textContent=state.sacsNC;
+  document.getElementById('distLabel').textContent=formatDist(state.distance);
+}
+
+// ── TABS ──
+function showTab(name){
+  document.querySelectorAll('.tab-content').forEach(t=>{
+    t.classList.add('hidden');t.style.display='';
+  });
+  document.querySelectorAll('.tab-t').forEach(b=>b.classList.remove('active'));
+  const el=document.getElementById('tab-'+name);
+  if(el){el.classList.remove('hidden');}
+  const idx={sacs:0,fouiller:1,carte:2,missions:3}[name];
+  const btns=document.querySelectorAll('.tab-t');
+  if(btns[idx])btns[idx].classList.add('active');
+  if(name==='carte'){
+    el.style.display='flex';
+    setTimeout(()=>{if(map)map.invalidateSize();},100);
+    clearTabNotif();
+  }
+  if(name==='fouiller') clearTabNotif();
+  if(name==='missions'){loadMissions();renderPM();}
+}
+
+// ── COUNTERS ──
+async function adjust(key, delta, btnEl){
+  const prev=state[key]; state[key]=Math.max(0,state[key]+delta);
+  if(state[key]===prev) return;
+  const idMap={sacsC:'valSacsC',docsC:'valDocsC',sacsNC:'valSacsNC',docsNC:'valDocsNC'};
+  const el=document.getElementById(idMap[key]);
+  if(el){
+    el.textContent=state[key];
+    el.classList.remove('bounce','bounce-down');void el.offsetWidth;
+    el.classList.add(delta>0?'bounce':'bounce-down');
+  }
+  if(btnEl){
+    const cls=delta>0?'flash-green':'flash-red';
+    btnEl.classList.remove('flash-green','flash-red');void btnEl.offsetWidth;
+    btnEl.classList.add(cls);
+    setTimeout(()=>btnEl.classList.remove(cls),350);
+  }
+  document.getElementById('headSacsC').textContent=state.sacsC;
+  document.getElementById('headSacsNC').textContent=state.sacsNC;
+  saveLocal();
+  await syncToSupabase();
+  const labels={sacsC:'🟢 Sac Conforme',docsC:'📄 Doc Conforme',sacsNC:'🔴 Sac NC',docsNC:'📋 Doc NC'};
+  if(delta>0) showToast(labels[key]);
+}
+
+// ── SYNC SUPABASE ──
+async function syncToSupabase(){
+  if(!currentUser) return;
+  const deviceId=localStorage.getItem('agent_device_id')||(()=>{
+    const id='dev_'+Date.now()+'_'+Math.random().toString(36).substr(2,6);
+    localStorage.setItem('agent_device_id',id);return id;
+  })();
+  try{
+    const d=new Date();
+    const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    await sb.from('agent_sessions').upsert({
+      id:`${deviceId}_${dayKey}`,
+      agent_id:currentUser.id,
+      agent_nom:agentName,
+      sacs_c:state.sacsC,
+      docs_c:state.docsC,
+      sacs_nc:state.sacsNC,
+      docs_nc:state.docsNC,
+      distance:Math.round(state.distance),
+      date_key:dayKey,
+      updated_at:new Date().toISOString()
+    });
+  }catch(e){console.error('sync err',e);}
+}
+
+// ── GPS ──
+function formatDist(m){return m>=1000?+(m/1000).toFixed(1)+' km':Math.round(m)+' m';}
+function haversine(a,b,c,d){const R=6371000,r=Math.PI/180,dL=(c-a)*r,dG=(d-b)*r,x=Math.sin(dL/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dG/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
+
+function initMap(){
+  if(map) return;
+  const mapEl=document.getElementById('map');
+  if(!mapEl) return;
+  map=L.map('map',{zoomControl:false,attributionControl:false}).setView([50.6051,3.3878],16);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  pathLine=L.polyline([],{color:'#2563A0',weight:4,opacity:0.7}).addTo(map);
+}
+
+function startGPS(){
+  const dot=document.getElementById('gpsDot');
+  if(!navigator.geolocation){return;}
+  watchId=navigator.geolocation.watchPosition(pos=>{
+    dot.className='gps-dot active';
+    const lat=pos.coords.latitude,lng=pos.coords.longitude;
+    const acc=pos.coords.accuracy||99;
+    if(acc>60) return;
+    document.getElementById('coordLabel').textContent=lat.toFixed(5)+', '+lng.toFixed(5);
+    if(state.lastPos){
+      const d=haversine(state.lastPos[0],state.lastPos[1],lat,lng);
+      if(d>2){
+        state.distance+=d;
+        state.pathCoords.push([lat,lng]);
+        if(pathLine)pathLine.setLatLngs(state.pathCoords);
+        document.getElementById('distLabel').textContent=formatDist(state.distance);
+        saveLocal();
+      }
+    } else {
+      state.pathCoords.push([lat,lng]);
+      if(map)map.setView([lat,lng],17);
+    }
+    state.lastPos=[lat,lng];
+    if(playerMarker){
+      playerMarker.setLatLng([lat,lng]);
+    } else {
+      const icon=L.divIcon({className:'',html:`<div style="width:14px;height:14px;border-radius:50%;background:#2563A0;border:3px solid #fff;box-shadow:0 0 0 4px rgba(37,99,160,0.3)"></div>`,iconSize:[14,14],iconAnchor:[7,7]});
+      playerMarker=L.marker([lat,lng],{icon}).addTo(map);
+      if(map)map.setView([lat,lng],17);
+    }
+    if(state.autoFollow&&map)map.setView([lat,lng]);
+    syncToSupabase();
+  },()=>{dot.className='gps-dot';},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+}
+
+function toggleFollow(){
+  state.autoFollow=!state.autoFollow;
+  showToast(state.autoFollow?'🎯 Suivi GPS activé':'🗺 Suivi GPS désactivé');
+  if(state.autoFollow&&state.lastPos&&map)map.setView(state.lastPos,17);
+}
+function clearTrack(){
+  if(!confirm('Effacer le tracé ?')) return;
+  state.pathCoords=[];state.distance=0;state.lastPos=null;
+  if(pathLine)pathLine.setLatLngs([]);
+  if(playerMarker){playerMarker.remove();playerMarker=null;}
+  document.getElementById('distLabel').textContent='0 m';
+  saveLocal();
+}
+
+// ── SIGNALEMENTS (écoute terrain) ──
+const _knownIds = new Set();
+let _initialLoad = false;
+
+async function listenSignalements(){
+  // Load last 7 days
+  const today=new Date();
+  for(let i=1;i<=7;i++){
+    const d=new Date(today); d.setDate(today.getDate()-i);
+    const key=`signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    try{
+      const {data}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
+      if(data&&data.list){
+        data.list.filter(x=>x.statut==='en_attente').forEach(x=>{
+          if(!_knownIds.has(String(x.id))){
+            _knownIds.add(String(x.id));
+            x._dayKey=key;
+            signalements.push(x);
+          }
+        });
+      }
+    }catch(e){}
+  }
+  renderFouillerList();
+
+  // Realtime today
+  const key=sigKey();
+  const channel=sb.channel('agent-sig-'+key)
+    .on('postgres_changes',{event:'*',schema:'public',table:'signalements',filter:`jour_key=eq.${key}`},payload=>{
+      if(!payload.new||!payload.new.list) return;
+      const todayList=payload.new.list;
+      const todayIds=new Set(todayList.map(s=>String(s.id)));
+      const older=signalements.filter(s=>!todayIds.has(String(s.id)));
+      signalements=[...older,...todayList];
+      let nbNew=0;
+      todayList.forEach(s=>{
+        if(!_knownIds.has(String(s.id))){_knownIds.add(String(s.id));if(s.statut==='en_attente')nbNew++;}
+      });
+      renderFouillerList();
+      const pending=signalements.filter(s=>s.statut==='en_attente').length;
+      document.getElementById('headSignalements').textContent=signalements.length;
+      if(pending>0&&nbNew>0){showTabNotif(pending);showToast('📣 Nouveau dépôt à fouiller !');}
+      if(pending===0)clearTabNotif();
+    })
+    .subscribe();
+}
+
+function showTabNotif(n){
+  const tab=document.getElementById('tab-fouiller');
+  let badge=tab.querySelector('.tab-notif');
+  if(!badge){badge=document.createElement('span');badge.className='tab-notif';tab.appendChild(badge);}
+  badge.textContent=n;
+}
+function clearTabNotif(){
+  const tab=document.getElementById('tab-fouiller');
+  const badge=tab&&tab.querySelector('.tab-notif');
+  if(badge)badge.remove();
+}
+
+// ── RENDER FOUILLER ──
+function renderFouillerList(){
+  const el=document.getElementById('fouillerList');
+  const pending=signalements.filter(s=>s.statut==='en_attente');
+  if(!pending.length){
+    el.innerHTML='<div class="empty-fouiller"><div style="font-size:36px;margin-bottom:10px">👍</div>Aucun dépôt à fouiller</div>';
+    return;
+  }
+  el.innerHTML=[...pending].reverse().map(s=>{
+    const descHtml=s.desc?`<div class="fouiller-meta">💬 ${s.desc}</div>`:'';
+    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:140px;object-fit:cover">`:'';
+    const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
+    return `<div class="fouiller-card" id="fc_${s.id}">
+      <div class="fouiller-addr">📍 ${s.addr}</div>
+      <div class="fouiller-meta">⏱ ${s.heure||''} — 👤 ${s.agentNom||'?'}</div>
+      ${descHtml}${photoHtml}
+      <div class="fouiller-actions">
+        <button class="btn-fouille btn-fouille-ok" onclick="demanderConfirm('${s.id}','fouille')">✅ Fouillé</button>
+        <button class="btn-fouille btn-fouille-absent" onclick="demanderConfirm('${s.id}','absent')">🚫 Absent</button>
+      </div>
+      <div class="confirm-box" id="confirm_${s.id}">
+        <div class="confirm-title" id="confirm_label_${s.id}">⚠️ Confirmer ?</div>
+        <div class="confirm-actions">
+          <button class="btn-confirm btn-confirm-ok" onclick="confirmerStatut('${s.id}')">✅ Confirmer</button>
+          <button class="btn-confirm btn-confirm-cancel" onclick="annulerConfirm('${s.id}')">↩ Annuler</button>
+        </div>
+      </div>
+      <a class="maps-link" href="${mapsUrl}" target="_blank">🧭 Ouvrir dans Google Maps</a>
+    </div>`;
+  }).join('');
+}
+
+let _pendingStatut={};
+function demanderConfirm(id,statut){
+  _pendingStatut[id]=statut;
+  const box=document.getElementById('confirm_'+id);
+  const lbl=document.getElementById('confirm_label_'+id);
+  if(box){
+    box.style.display='block';
+    lbl.textContent=statut==='fouille'?'✅ Marquer comme fouillé ?':'🚫 Marquer comme absent ?';
+  }
+}
+function annulerConfirm(id){
+  const box=document.getElementById('confirm_'+id);
+  if(box)box.style.display='none';
+  delete _pendingStatut[id];
+}
+async function confirmerStatut(id){
+  const statut=_pendingStatut[id];
+  if(!statut)return;
+  delete _pendingStatut[id];
+  const s=signalements.find(x=>String(x.id)===String(id));
+  if(!s)return;
+  s.statut=statut;
+  s.fouillePar=agentName;
+  s.fouilleHeure=nowHM();
+  s.fouilleDate=nowLabel();
+  s.photo=null;
+  await saveSignalements(s._dayKey||sigKey());
+  renderFouillerList();
+  if(statut==='fouille')showToast('✅ Marqué comme fouillé !');
+  else showToast('🚫 Dépôt marqué absent');
+}
+async function saveSignalements(targetKey){
+  try{
+    const {data:existing}=await sb.from('signalements').select('list').eq('jour_key',targetKey||sigKey()).maybeSingle();
+    const list=(existing&&existing.list)?existing.list:[];
+    const updated=list.map(e=>{
+      const mine=signalements.find(s=>String(s.id)===String(e.id));
+      return mine?{...e,statut:mine.statut,fouillePar:mine.fouillePar,fouilleHeure:mine.fouilleHeure,fouilleDate:mine.fouilleDate,photo:null}:e;
+    });
+    await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()});
+  }catch(e){console.error('saveSignalements',e);}
+}
+
+// ── MISSIONS ──
+async function loadMissions(){
+  try{
+    const {data}=await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const list=(data&&data.list)?data.list:[];
+    const myMissions=list.filter(m=>!m.cible||m.cible===agentName);
+    renderMissions(myMissions);
+  }catch(e){console.error(e);}
+}
+function renderMissions(missions){
+  const el=document.getElementById('missionsList');
+  if(!missions.length){
+    el.innerHTML='<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">Aucune mission en cours</div>';
+    return;
+  }
+  const d=new Date();
+  const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+  el.innerHTML=missions.map(m=>{
+    const dv=m.validations&&m.validations[dayKey]?m.validations[dayKey]:{};
+    const isValidated=agentName&&!!dv[agentName];
+    const finLabel=m.dateFin?`<div style="font-size:10px;color:var(--muted);margin-bottom:6px">📅 Échéance : ${m.dateFin}</div>`:'';
+    const validateBtn=isValidated
+      ?`<div class="mission-status ms-done">✅ Validé aujourd'hui</div>`
+      :`<div>
+          <textarea class="comment-input" id="mc_${m.id}" placeholder="Commentaire (optionnel)…"></textarea>
+          <button class="btn-validate" onclick="validerMission('${m.id}')">✅ Valider la mission</button>
+        </div>`;
+    return `<div class="mission-card">
+      <div class="mission-title">🎯 ${m.titre}</div>
+      ${m.desc?`<div class="mission-desc">💬 ${m.desc}</div>`:''}
+      ${finLabel}
+      ${validateBtn}
+    </div>`;
+  }).join('');
+}
+async function validerMission(id){
+  const btn=document.querySelector(`[onclick="validerMission('${id}')"]`);
+  if(btn){btn.textContent='⏳ Validation…';btn.disabled=true;}
+  try{
+    const {data}=await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const list=(data&&data.list)?data.list:[];
+    const d=new Date();
+    const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    const comment=(document.getElementById('mc_'+id)||{}).value||'';
+    const updated=list.map(m=>{
+      if(String(m.id)!==String(id))return m;
+      const v={...(m.validations||{})};
+      if(!v[dayKey])v[dayKey]={};
+      v[dayKey][agentName]=nowHM();
+      const c={...(m.comments||{})};
+      if(comment.trim())c[agentName]=comment.trim();
+      return{...m,validations:v,comments:c};
+    });
+    await sb.from('missions').upsert({id:'active',list:updated});
+    showToast('✅ Mission validée !');
+    loadMissions();
+  }catch(e){
+    showToast('⚠️ Erreur');
+    if(btn){btn.textContent='✅ Valider la mission';btn.disabled=false;}
+  }
+}
+
+// ── PERSONAL MISSIONS ──
+function pmKey(){return 'pm_'+(agentName||'shared');}
+function loadPM(){try{return JSON.parse(localStorage.getItem(pmKey())||'[]');}catch(e){return[];}}
+function savePM(l){localStorage.setItem(pmKey(),JSON.stringify(l));}
+function renderPM(){
+  const l=loadPM(),el=document.getElementById('personalMissionsList');
+  if(!el)return;
+  if(!l.length){el.innerHTML='<div style="font-size:11px;color:var(--muted)">Aucun rappel</div>';return;}
+  el.innerHTML=l.map((m,i)=>`
+    <div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(107,79,160,0.15)">
+      <span style="flex:1;font-size:12px;color:${m.done?'#aaa':''};text-decoration:${m.done?'line-through':'none'}">${m.text}</span>
+      <button onclick="togglePM(${i})" style="background:none;border:none;cursor:pointer;font-size:14px">${m.done?'↩':'✅'}</button>
+      <button onclick="deletePM(${i})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--red)">🗑</button>
+    </div>`).join('');
+}
+function addPM(){
+  const inp=document.getElementById('pmInput');
+  if(!inp||!inp.value.trim())return;
+  const l=loadPM();l.push({text:inp.value.trim(),done:false,t:Date.now()});
+  savePM(l);inp.value='';renderPM();
+}
+function togglePM(i){const l=loadPM();if(l[i])l[i].done=!l[i].done;savePM(l);renderPM();}
+function deletePM(i){const l=loadPM();l.splice(i,1);savePM(l);renderPM();}
+
+// ── SIGNALEMENT MODE ──
+async function loadMySignalements(){
+  document.getElementById('syncBarSignal').textContent='⏳ Chargement…';
+  const today=new Date();
+  const all=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(today);d.setDate(today.getDate()-i);
+    const key=`signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    try{
+      const {data}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
+      if(data&&data.list)all.push(...data.list.filter(s=>s.agentNom===agentName));
+    }catch(e){}
+  }
+  const seen=new Set();
+  mySignalements=all.filter(s=>{if(seen.has(String(s.id)))return false;seen.add(String(s.id));return true;});
+  mySignalements.sort((a,b)=>Number(b.id)-Number(a.id));
+  renderMySignalements();
+  document.getElementById('syncBarSignal').textContent='✅ Synchronisé';
+
+  if(_unsubSignal){_unsubSignal();_unsubSignal=null;}
+  const channel=sb.channel('agent-my-sig-'+sigKey())
+    .on('postgres_changes',{event:'*',schema:'public',table:'signalements'},payload=>{
+      if(payload.new&&payload.new.list){
+        const todayList=payload.new.list.filter(s=>s.agentNom===agentName);
+        const todayIds=new Set(todayList.map(s=>String(s.id)));
+        const older=mySignalements.filter(s=>!todayIds.has(String(s.id)));
+        let merged=[...older,...todayList];
+        const seen2=new Set();
+        merged=merged.filter(s=>{if(seen2.has(String(s.id)))return false;seen2.add(String(s.id));return true;});
+        merged.sort((a,b)=>Number(b.id)-Number(a.id));
+        mySignalements=merged;
+        renderMySignalements();
+      }
+    }).subscribe();
+  _unsubSignal=()=>sb.removeChannel(channel);
+}
+
+function renderMySignalements(){
+  const el=document.getElementById('signalHistoryList');
+  document.getElementById('sigCount').textContent=mySignalements.length;
+  if(!mySignalements.length){
+    el.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement les 7 derniers jours</div>';
+    return;
+  }
+  el.innerHTML=mySignalements.map(s=>{
+    const stClass=s.statut==='fouille'?'ss-fouille':s.statut==='absent'?'ss-absent':'ss-attente';
+    const stLabel=s.statut==='fouille'?`✅ Fouillé par ${s.fouillePar}`:s.statut==='absent'?`🚫 Absent — ${s.fouillePar}`:'⏳ En attente';
+    const opacity=s.statut!=='en_attente'?'opacity:0.72;':'';
+    return `<div class="sig-item" style="${opacity}">
+      <div class="sig-addr">📍 ${s.addr}</div>
+      <div class="sig-meta">
+        <span>⏱ ${s.heure||''} — ${s.dateLabel||''}</span>
+        <span class="sig-status ${stClass}">${stLabel}</span>
+      </div>
+      ${s.desc?`<div style="font-size:11px;color:var(--muted);margin-top:3px">💬 ${s.desc}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function previewSignalPhoto(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      const MAX=600,w=img.width,h=img.height;
+      const scale=Math.min(1,MAX/Math.max(w,h));
+      canvas.width=w*scale;canvas.height=h*scale;
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      _signalPhotoB64=canvas.toDataURL('image/jpeg',0.6);
+      document.getElementById('photoImg').src=_signalPhotoB64;
+      document.getElementById('photoPreview').style.display='block';
+      document.getElementById('photoLabel').textContent='📷 Photo ajoutée ✓';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function envoyerSignalement(){
+  const addr=document.getElementById('signalAddr').value.trim();
+  const desc=document.getElementById('signalDesc').value.trim();
+  if(!addr){showToast('⚠️ Veuillez entrer une adresse');return;}
+  const btn=document.querySelector('[onclick="envoyerSignalement()"]');
+  btn.textContent='⏳ Envoi…';btn.disabled=true;
+  try{
+    const key=sigKey();
+    const d=new Date();
+    const dateLabel=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
+    const newItem={
+      id:Date.now(),addr,desc,
+      photo:_signalPhotoB64||null,
+      agentNom:agentName,
+      heure:nowHM(),dateLabel,
+      statut:'en_attente',fouillePar:null,fouilleHeure:null
+    };
+    const {data:existing}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
+    const list=(existing&&existing.list)?[...existing.list,newItem]:[newItem];
+    await sb.from('signalements').upsert({jour_key:key,list,updated_at:new Date().toISOString()});
+    document.getElementById('signalAddr').value='';
+    document.getElementById('signalDesc').value='';
+    _signalPhotoB64=null;
+    document.getElementById('photoPreview').style.display='none';
+    document.getElementById('photoLabel').textContent='📷 Ajouter une photo';
+    const inp=document.getElementById('signalPhoto');if(inp)inp.value='';
+    showToast('📣 Signalement envoyé !');
+  }catch(e){
+    console.error(e);showToast('⚠️ Erreur lors de l\'envoi');
+  }finally{
+    btn.textContent='📣 Envoyer le signalement';btn.disabled=false;
+  }
+}
+
+// ── DECONNEXION ──
+async function deconnexion(){
+  if(!confirm('Se déconnecter ?'))return;
+  if(watchId)navigator.geolocation.clearWatch(watchId);
+  await sb.auth.signOut();
+  window.location.href='auth.html';
+}
+
+// ── INIT ──
+(async()=>{
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){window.location.href='auth.html';return;}
+  currentUser=session.user;
+
+  const {data:profile}=await sb.from('profiles')
+    .select('role,actif,prenom,nom')
+    .eq('id',currentUser.id)
+    .maybeSingle();
+
+  if(!profile||!profile.actif||profile.role!=='agent'){
+    window.location.href='auth.html';return;
+  }
+
+  agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
+  document.getElementById('agentNameDisplay').textContent=agentName;
+  document.getElementById('userNameDisplay').textContent=agentName;
+})();
+</script>
+</body>
+</html>
