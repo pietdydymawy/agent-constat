@@ -209,6 +209,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <div class="toggle-row">
     <button class="toggle-btn active" id="toggleJour" onclick="setRecapMode('jour')">Par jour</button>
     <button class="toggle-btn" id="toggleMois" onclick="setRecapMode('mois')">Par mois</button>
+    <button class="toggle-btn" id="toggleAn" onclick="setRecapMode('an')">Par an</button>
   </div>
   <div class="chart-wrap">
     <div class="chart-title">📊 Tendance par semaine</div>
@@ -220,11 +221,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <thead>
           <tr>
             <th>DATE</th>
-            <th>BINÔMES</th>
-            <th>AGENTS</th>
-            <th>DÉPÔTS</th>
-            <th></th>
-            <th></th>
+            <th>SAC C</th>
+            <th>DOC C</th>
+            <th>SAC NC</th>
+            <th>DOC NC</th>
+            <th>TOTAL</th>
           </tr>
         </thead>
         <tbody id="recapBody">
@@ -349,6 +350,8 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
 let currentUser = null;
 let currentUserName = '';
+let currentUserId = null;
+let currentOrgId = null;
 let recapMode = 'jour';
 let missionType = 'unique';
 let selectedAgents = new Set(['tous']);
@@ -462,72 +465,65 @@ async function reinitDepots() {
 // ══════════════════════════════════════════
 async function loadRecap() {
   try {
-    // sessions_journee : id, org_id, agent_id, agent_nom, partenaire_id, partenaire_nom, binome_key, day_key, created_at
-    // day_key format : YYYY-MM-DD (string)
-    const { data: sessions, error: sErr } = await sb.from('sessions_journee')
-      .select('agent_id, partenaire_id, binome_key, day_key')
+    // agent_sessions : binome_key, day_key, sacs_c, docs_c, sacs_nc, docs_nc
+    const { data, error } = await sb.from('agent_sessions')
+      .select('day_key, sacs_c, docs_c, sacs_nc, docs_nc')
       .order('day_key', {ascending:false});
-    if (sErr) throw sErr;
+    if (error) throw error;
 
-    // dépôts pour cross-référence
-    const { data: depots } = await sb.from('depots').select('day_key');
-
-    // Agrégation par jour ou mois
-    const aggMap = {};
-    (sessions || []).forEach(r => {
-      const key = recapMode === 'mois'
-        ? (r.day_key||'').substring(0,7)
-        : (r.day_key||'').substring(0,10);
-      if (!key) return;
-      if (!aggMap[key]) aggMap[key] = {binomes: new Set(), agents: new Set(), depots: 0};
-      if (r.binome_key) aggMap[key].binomes.add(r.binome_key);
-      if (r.agent_id) aggMap[key].agents.add(r.agent_id);
-      if (r.partenaire_id) aggMap[key].agents.add(r.partenaire_id);
-    });
-    // Compter dépôts par jour/mois
-    (depots || []).forEach(d => {
-      const key = recapMode === 'mois'
-        ? (d.day_key||'').substring(0,7)
-        : (d.day_key||'').substring(0,10);
-      if (key && aggMap[key]) aggMap[key].depots++;
-    });
-
-    // Finaliser (Sets → counts)
-    const rows = Object.entries(aggMap)
-      .map(([k,v]) => [k, {binomes: v.binomes.size, agents: v.agents.size, depots: v.depots}])
-      .sort((a,b) => b[0].localeCompare(a[0]));
-
-    if (!rows.length) {
-      document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Aucune session enregistrée</td></tr>';
+    if (!data || !data.length) {
+      document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Aucune donnée</td></tr>';
       document.getElementById('recapChart').innerHTML = '';
       return;
     }
 
+    // Agrégation par jour ou mois
+    const aggMap = {};
+    data.forEach(r => {
+      const key = recapMode === 'an'
+        ? (r.day_key||'').substring(0,4)
+        : recapMode === 'mois'
+        ? (r.day_key||'').substring(0,7)
+        : (r.day_key||'').substring(0,10);
+      if (!key) return;
+      if (!aggMap[key]) aggMap[key] = {sacsC:0,docsC:0,sacsNC:0,docsNC:0};
+      aggMap[key].sacsC  += (r.sacs_c  || 0);
+      aggMap[key].docsC  += (r.docs_c  || 0);
+      aggMap[key].sacsNC += (r.sacs_nc || 0);
+      aggMap[key].docsNC += (r.docs_nc || 0);
+    });
+
+    const rows = Object.entries(aggMap).sort((a,b) => b[0].localeCompare(a[0]));
+
     // Tableau
     document.getElementById('recapBody').innerHTML = rows.map(([key, v]) => {
-      const label = recapMode === 'mois'
+      const total = v.sacsC + v.docsC + v.sacsNC + v.docsNC;
+      const label = recapMode === 'an'
+        ? key
+        : recapMode === 'mois'
         ? (() => { const [y,m] = key.split('-'); return `${m}/${y}`; })()
         : (() => { const [y,m,j] = key.split('-'); return `${j}/${m}/${y}`; })();
       return `<tr>
         <td>${label}</td>
-        <td class="td-c">${v.binomes}</td>
-        <td class="td-c">${v.agents}</td>
-        <td class="td-nc">${v.depots}</td>
-        <td></td>
-        <td></td>
+        <td class="td-c">${v.sacsC}</td>
+        <td class="td-c">${v.docsC}</td>
+        <td class="td-nc">${v.sacsNC}</td>
+        <td class="td-nc">${v.docsNC}</td>
+        <td class="td-tot">${total}</td>
       </tr>`;
     }).join('');
 
-    // Graphique (30 derniers groupes max)
+    // Graphique
     const chartRows = rows.slice(0,30).reverse();
-    const maxVal = Math.max(...chartRows.map(([,v]) => v.binomes), 1);
+    const maxVal = Math.max(...chartRows.map(([,v]) => Math.max(v.sacsC, v.sacsNC)), 1);
     document.getElementById('recapChart').innerHTML = chartRows.map(([key, v]) => {
-      const h = Math.max(2, Math.round((v.binomes / maxVal) * 72));
-      const lbl = recapMode === 'mois' ? key.substring(5) : key.substring(5).replace('-','/');
+      const hC  = Math.max(2, Math.round((v.sacsC  / maxVal) * 72));
+      const hNC = Math.max(2, Math.round((v.sacsNC / maxVal) * 72));
+      const lbl = recapMode === 'an' ? key : recapMode === 'mois' ? key.substring(5) : key.substring(5).replace('-','/');
       return `<div class="bar-group">
         <div style="display:flex;align-items:flex-end;gap:1px;">
-          <div class="bar-c" style="height:${h}px;" title="Binômes: ${v.binomes}"></div>
-          <div class="bar-nc" style="height:4px;" title="Dépôts: ${v.depots}"></div>
+          <div class="bar-c" style="height:${hC}px;" title="Sac C: ${v.sacsC}"></div>
+          <div class="bar-nc" style="height:${hNC}px;" title="Sac NC: ${v.sacsNC}"></div>
         </div>
         <div class="bar-lbl">${lbl}</div>
       </div>`;
@@ -543,6 +539,7 @@ function setRecapMode(mode) {
   recapMode = mode;
   document.getElementById('toggleJour').classList.toggle('active', mode==='jour');
   document.getElementById('toggleMois').classList.toggle('active', mode==='mois');
+  document.getElementById('toggleAn').classList.toggle('active', mode==='an');
   loadRecap();
 }
 
@@ -551,9 +548,13 @@ function setRecapMode(mode) {
 // ══════════════════════════════════════════
 async function loadSignaux() {
   try {
-    const key = todayKey();
-    const { data } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    allSignaux = (data && data.list) ? data.list : [];
+    const key = todayKey(); // YYYY-MM-DD
+    const { data, error } = await sb.from('signalements')
+      .select('id, agent_nom, heure, adresse, description, photo_url, statut, source, fouille_par, fouille_heure')
+      .eq('day_key', key)
+      .order('heure', {ascending: true});
+    if (error) throw error;
+    allSignaux = data || [];
     renderSignaux();
   } catch(e) { console.error(e); }
 }
@@ -566,12 +567,12 @@ function renderSignaux() {
     return;
   }
   el.innerHTML = allSignaux.map(s => {
-    const isUrgent = s.urgent || s.source === 'chef';
+    const isUrgent = s.source === 'chef';
     return `<div class="signal-item ${isUrgent ? 'signal-urgent' : ''}">
-      <div class="signal-addr">📍 ${s.addr}</div>
-      ${s.desc ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">💬 ${s.desc}</div>` : ''}
-      <div class="signal-meta">👤 ${s.agentNom || 'Chef'} · ${s.heure || ''} ${isUrgent ? '· ⚡ Urgent' : ''}</div>
-      ${s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover;">` : ''}
+      <div class="signal-addr">📍 ${s.adresse || ''}</div>
+      ${s.description ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">💬 ${s.description}</div>` : ''}
+      <div class="signal-meta">👤 ${s.agent_nom || 'Chef'} · ${s.heure || ''} ${isUrgent ? '· ⚡ Urgent' : ''} ${s.statut === 'fouille' ? '· ✅ Fouillé par ' + (s.fouille_par||'') : ''}</div>
+      ${s.photo_url ? `<img src="${s.photo_url}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover;">` : ''}
     </div>`;
   }).join('');
 }
@@ -608,19 +609,21 @@ async function envoyerSignalUrgent() {
   try {
     const key = todayKey();
     const d = new Date();
-    const dateLabel = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
-    const newItem = {
-      id: Date.now(), addr, desc,
-      photo: _signalPhotoB64 || null,
-      agentNom: currentUserName,
-      heure: nowHM(), dateLabel,
+    const dateLabel = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+    const { error } = await sb.from('signalements').insert({
+      org_id: currentOrgId,
+      agent_id: currentUserId,
+      agent_nom: currentUserName,
+      day_key: key,
+      date_label: dateLabel,
+      heure: nowHM(),
+      adresse: addr,
+      description: desc || null,
+      photo_url: _signalPhotoB64 || null,
       statut: 'en_attente',
-      urgent: true, source: 'chef',
-      fouillePar: null, fouilleHeure: null
-    };
-    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    const list = existing?.list ? [...existing.list, newItem] : [newItem];
-    await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() });
+      source: 'chef'
+    });
+    if (error) throw error;
     document.getElementById('signalAddr').value = '';
     document.getElementById('signalDesc').value = '';
     clearSignalPhoto();
@@ -633,7 +636,8 @@ async function viderSignaux() {
   if (!confirm('Vider tous les signalements du jour ?')) return;
   try {
     const key = todayKey();
-    await sb.from('signalements').upsert({ jour_key: key, list: [], updated_at: new Date().toISOString() });
+    const { error } = await sb.from('signalements').delete().eq('day_key', key).eq('source', 'chef');
+    if (error) throw error;
     showToast('🗑 Signalements vidés');
     await loadSignaux();
   } catch(e) { showToast('⚠️ Erreur'); }
@@ -855,8 +859,10 @@ async function loadPDF(type) {
   if (!session) { window.location.href = 'auth.html'; return; }
   currentUser = session.user;
 
+  currentUserId = currentUser.id;
+
   const { data: profile } = await sb.from('profiles')
-    .select('role, actif, prenom, nom')
+    .select('role, actif, prenom, nom, org_id')
     .eq('id', currentUser.id)
     .maybeSingle();
 
@@ -865,6 +871,7 @@ async function loadPDF(type) {
   }
 
   currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];
+  currentOrgId = profile.org_id || null;
 
   // Charger l'onglet initial
   loadPointsNoirs();
