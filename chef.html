@@ -406,7 +406,7 @@ async function loadPointsNoirs() {
   const el = document.getElementById('pointsNoirsList');
   el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
   try {
-    const { data, error } = await sb.from('depots').select('addr, created_at, agent_name');
+    const { data, error } = await sb.from('depots').select('adresse, created_at, agent_nom');
     if (error) throw error;
     if (!data || !data.length) {
       el.innerHTML = '<div class="empty-state">👍 Aucun dépôt enregistré</div>';
@@ -415,8 +415,8 @@ async function loadPointsNoirs() {
     // Agréger par adresse
     const map = {};
     data.forEach(d => {
-      const key = (d.addr || '').trim().toLowerCase();
-      if (!map[key]) map[key] = { addr: d.addr, count: 0, dates: [] };
+      const key = (d.adresse || '').trim().toLowerCase();
+      if (!map[key]) map[key] = { addr: d.adresse, count: 0, dates: [] };
       map[key].count++;
       if (d.created_at) map[key].dates.push(d.created_at.split('T')[0]);
     });
