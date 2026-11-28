@@ -369,7 +369,7 @@
 
       const role = profile.role;
       if (role === 'admin' || role === 'chef') {
-        window.location.href = 'admin.html';
+        showRoleMenu(role, profile);
       } else if (role === 'pool') {
         window.location.href = 'pool.html';
       } else if (role === 'proprete') {
@@ -380,6 +380,71 @@
     } catch (err) {
       showPending();
     }
+  }
+
+  function showRoleMenu(role, profile) {
+    const prenom = profile.prenom || '';
+    document.querySelector('.container').innerHTML = `
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="9" r="4.5" fill="#E8D5B0"/><path d="M4 23c0-4.971 4.029-9 9-9s9 4.029 9 9" stroke="#E8D5B0" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <div style="font-family:'Playfair Display',serif;font-size:20px;color:#1A2332;text-align:center">Agent Constat</div>
+          <div style="font-size:11px;color:#8A8070;letter-spacing:2px;text-transform:uppercase;text-align:center;margin-top:2px">SAC Tournai</div>
+        </div>
+      </div>
+
+      <div style="width:100%;max-width:420px;">
+        <div style="text-align:center;margin-bottom:28px;">
+          <div style="font-family:'Playfair Display',serif;font-size:22px;color:#1A2332;margin-bottom:4px">Bonjour${prenom?' '+prenom:''} 👋</div>
+          <div style="font-size:13px;color:#8A8070;">Quelle interface souhaitez-vous ouvrir ?</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <a href="admin.html" style="display:flex;align-items:center;gap:14px;padding:18px 20px;background:#1A2332;border-radius:14px;text-decoration:none;box-shadow:0 2px 16px rgba(26,35,50,0.12);transition:opacity .15s" onmousedown="this.style.opacity='.8'" onmouseup="this.style.opacity='1'">
+            <span style="font-size:28px">🏛</span>
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#fff;letter-spacing:.4px">Administration</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:2px">Gestion des agents, statistiques</div>
+            </div>
+          </a>
+
+          <a href="agent.html" style="display:flex;align-items:center;gap:14px;padding:18px 20px;background:linear-gradient(135deg,#1A3A6B,#2563A0);border-radius:14px;text-decoration:none;box-shadow:0 2px 16px rgba(26,35,50,0.12)" onmousedown="this.style.opacity='.8'" onmouseup="this.style.opacity='1'">
+            <span style="font-size:28px">🚗</span>
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#fff;letter-spacing:.4px">Interface Agent</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:2px">Terrain, compteurs, carte GPS</div>
+            </div>
+          </a>
+
+          <a href="pool.html" style="display:flex;align-items:center;gap:14px;padding:18px 20px;background:linear-gradient(135deg,#1A2332,#2D4A6B);border-radius:14px;text-decoration:none;box-shadow:0 2px 16px rgba(26,35,50,0.12)" onmousedown="this.style.opacity='.8'" onmouseup="this.style.opacity='1'">
+            <span style="font-size:28px">📣</span>
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#fff;letter-spacing:.4px">Interface Pool</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:2px">Signalements et missions</div>
+            </div>
+          </a>
+
+          <a href="proprete.html" style="display:flex;align-items:center;gap:14px;padding:18px 20px;background:linear-gradient(135deg,#1A3324,#2D6B44);border-radius:14px;text-decoration:none;box-shadow:0 2px 16px rgba(26,35,50,0.12)" onmousedown="this.style.opacity='.8'" onmouseup="this.style.opacity='1'">
+            <span style="font-size:28px">🧹</span>
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#fff;letter-spacing:.4px">Interface Propreté</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:2px">Suivi des dépôts fouillés</div>
+            </div>
+          </a>
+        </div>
+
+        <button onclick="decoAdmin()" style="width:100%;margin-top:20px;padding:12px;background:transparent;border:1px solid #E0DDD5;border-radius:10px;color:#8A8070;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;">
+          Se déconnecter
+        </button>
+      </div>
+    `;
+  }
+
+  async function decoAdmin() {
+    await sb.auth.signOut();
+    window.location.reload();
   }
 
   // ---- Login ----
