@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agent Constat — Connexion</title>
+  <title>AppSac — Connexion</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" />
@@ -37,20 +37,22 @@
       margin-bottom: 36px;
     }
     .brand-icon {
-      width: 52px;
-      height: 52px;
-      background: #1A2332;
-      border-radius: 14px;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 4px 20px rgba(25,36,56,0.18);
     }
+    .brand-icon img { width: 100%; height: 100%; object-fit: cover; }
     .brand-name {
-      font-family: 'DM Sans', sans-serif; font-weight: 800;
-      font-size: 20px;
-      font-weight: 600;
-      color: #1A2332;
-      letter-spacing: -0.3px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: #192438;
+      letter-spacing: -1px;
       text-align: center;
     }
     .brand-sub {
@@ -235,15 +237,11 @@
   <!-- Brand -->
   <div class="brand">
     <div class="brand-icon">
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <circle cx="14" cy="10" r="5" fill="#E8D5B0"/>
-        <path d="M4 24c0-5.523 4.477-10 10-10s10 4.477 10 10" stroke="#E8D5B0" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="20" cy="8" r="3" fill="#C4A882" opacity="0.7"/>
-      </svg>
+      <img src="appsac-logo.png" alt="AppSac logo"/>
     </div>
     <div>
-      <div class="brand-name">Agent Constat</div>
-      <div class="brand-sub">SAC Tournai</div>
+      <div class="brand-name">AppSac</div>
+      <div class="brand-sub">Constat · Terrain · SAC</div>
     </div>
   </div>
 
@@ -318,7 +316,7 @@
     </div>
   </div>
 
-  <div class="footer">© 2024 SAC Tournai · Accès réservé aux agents autorisés</div>
+  <div class="footer">© 2026 AppSac · Accès réservé aux agents autorisés</div>
 </div>
 
 <script>

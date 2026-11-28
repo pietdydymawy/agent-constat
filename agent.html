@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tournai · Agent Constatateur</title>
+<title>AppSac · Agent Constatateur</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -47,9 +47,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   display:flex;justify-content:space-between;align-items:center;
   margin-bottom:14px;
 }
-.header-brand { display:flex;align-items:center;gap:0; }
-.header-logo { font-size:0; } /* hidden, logo inline */
+.header-brand { display:flex;align-items:center;gap:10px; }
+.header-logo-img { width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0; }
 .header-title { font-size:12px;color:rgba(255,255,255,0.45);font-weight:700;letter-spacing:-0.2px; }
+.header-brand-name { font-size:16px;font-weight:800;color:#fff;letter-spacing:-0.5px;line-height:1; }
+.header-brand-sub { font-size:9px;font-weight:600;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase; }
 .header-right { display:flex;align-items:center;gap:10px; }
 .gps-dot {
   width:7px;height:7px;border-radius:50%;background:#555;
@@ -101,7 +103,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .btn-terrain  { background:linear-gradient(135deg,#163462,#2563A0);color:#fff; }
 .btn-signal   { background:linear-gradient(135deg,#6B1A1A,#B83232);color:#fff; }
 .btn-planning { background:linear-gradient(135deg,#0A3828,#136B4A);color:#fff; }
-.btn-ipalle   { background:linear-gradient(135deg,#1A2B50,#2D4A88);color:#fff; }
+.btn-horaire  { background:linear-gradient(135deg,#2D1A6B,#5B3DB8);color:#fff; }
+.btn-ipalle   { background:linear-gradient(135deg,#0A3828,#15803D);color:#fff; }
+
+/* Grille 2 boutons côte à côte */
+.mode-grid2 { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+.mode-btn-sm {
+  width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:18px 10px;border-radius:18px;border:none;cursor:pointer;
+  box-shadow:0 4px 24px rgba(25,36,56,0.18);
+}
+.mode-btn-icon-sm { font-size:28px; }
+.mode-btn-title-sm { font-weight:800;font-size:14px;letter-spacing:-0.3px;font-family:'DM Sans',sans-serif; }
+.mode-btn-sub-sm { font-size:11px;opacity:0.6; }
 
 /* ── MODE BADGE ── */
 .mode-badge {
@@ -163,6 +177,26 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   font-size:9px;font-weight:700;padding:1px 5px;
 }
 
+/* CARTE PERMANENTE */
+.map-permanent {
+  display:flex;flex-direction:column;
+  height:220px;flex-shrink:0;position:relative;
+  background:#1a2a1a;
+}
+.map-permanent #map { flex:1;min-height:0; }
+.map-perm-bar {
+  display:flex;align-items:center;gap:8px;
+  background:rgba(25,36,56,0.92);
+  padding:5px 12px;flex-shrink:0;
+}
+.btn-map-sm {
+  background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);
+  border-radius:8px;color:#fff;font-size:11px;font-weight:700;
+  padding:4px 10px;cursor:pointer;white-space:nowrap;
+  font-family:'DM Sans',sans-serif;
+}
+.btn-map-sm.active { background:var(--gold);color:var(--navy);border-color:var(--gold); }
+
 /* TAB CONTENT */
 .tab-content {
   flex:1;overflow-y:auto;
@@ -221,6 +255,63 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 }
 .session-label{font-size:9px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;text-transform:uppercase;}
 .session-val{font-size:14px;font-weight:700;margin-top:3px;color:#fff;font-family:'DM Sans',sans-serif;}
+
+/* ── ONGLET DÉPÔTS ── */
+.depots-section{padding:16px 20px;display:flex;flex-direction:column;gap:12px;}
+.depots-header{display:flex;align-items:flex-start;justify-content:space-between;}
+.depots-title{font-size:14px;font-weight:800;color:var(--navy);}
+.depots-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+.depots-count{font-size:22px;font-weight:800;color:var(--red);}
+.btn-add-depot{
+  width:100%;padding:14px;border:none;border-radius:14px;
+  background:linear-gradient(135deg,#B83232,#8B1A1A);
+  color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;
+  cursor:pointer;box-shadow:0 4px 16px rgba(184,50,50,0.3);
+}
+.depot-item{
+  background:#fff;border-radius:14px;overflow:hidden;
+  box-shadow:0 1px 8px rgba(25,36,56,0.07);
+  display:flex;align-items:center;
+}
+.depot-num{
+  width:38px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  background:var(--red);color:#fff;font-weight:800;font-size:13px;
+  align-self:stretch;
+}
+.depot-info{flex:1;padding:12px 14px;}
+.depot-addr{font-size:13px;font-weight:700;color:var(--navy);}
+.depot-meta{font-size:11px;color:var(--muted);margin-top:2px;}
+.depot-del{width:40px;flex-shrink:0;background:none;border:none;font-size:18px;color:var(--muted);cursor:pointer;padding:0;}
+.depot-del:active{color:var(--red);}
+.empty-depots{text-align:center;padding:28px;color:var(--muted);font-size:13px;}
+
+/* ── RUE ACTUELLE ── */
+.rue-card {
+  background:#fff;border-radius:14px;overflow:hidden;
+  box-shadow:0 1px 8px rgba(25,36,56,0.07);margin-bottom:2px;
+}
+.rue-card-header {
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px 8px;
+  border-bottom:1px solid var(--border);
+}
+.rue-card-label {font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+.rue-card-body {display:flex;align-items:center;gap:0;}
+.rue-input {
+  flex:1;padding:11px 14px;border:none;outline:none;
+  font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--navy);
+  background:transparent;
+}
+.rue-input::placeholder{color:var(--muted);font-weight:400;}
+.btn-geo-rue {
+  width:46px;height:46px;flex-shrink:0;border:none;background:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+  border-left:1px solid var(--border);color:var(--navy);
+  transition:background 0.15s;
+}
+.btn-geo-rue:active{background:var(--cream2);}
+.btn-geo-rue.loading{animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
 
 /* ── MAP ── */
 #map{flex:1;min-height:280px;}
@@ -317,7 +408,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   border-radius:16px;padding:22px 20px;text-align:center;color:#fff;
 }
 .hero-icon{font-size:36px;margin-bottom:8px;}
-.hero-title{font-family:'Playfair Display',serif;font-size:20px;margin-bottom:4px;}
+.hero-title{font-family:'DM Sans',sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.5px;margin-bottom:4px;}
 .hero-sub{font-size:12px;opacity:0.8;line-height:1.5;}
 
 /* Forms */
@@ -385,7 +476,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 <div class="app-header" id="appHeader">
   <div class="header-top-row">
     <div class="header-brand">
-      <div class="header-title">Agent Constat · SAC Tournai</div>
+      <img src="appsac-logo.png" alt="AppSac" class="header-logo-img"/>
+      <div>
+        <div class="header-brand-name">AppSac</div>
+        <div class="header-brand-sub">Constat terrain</div>
+      </div>
     </div>
     <div class="header-right">
       <div class="gps-dot" id="gpsDot" style="display:none"></div>
@@ -401,11 +496,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 <div id="modeScreen">
   <div class="mode-welcome"></div>
 
+  <!-- Bouton terrain plein largeur -->
   <button class="mode-btn btn-terrain" onclick="startMode('terrain')">
     <span class="mode-btn-icon">🗺️</span>
     <div>
-      <div class="mode-btn-title">Mode Terrain</div>
-      <div class="mode-btn-sub">Compteurs · GPS · Carte</div>
+      <div class="mode-btn-title">Agent Terrain</div>
+      <div class="mode-btn-sub">Fouille · Suivi GPS · Compteurs</div>
     </div>
   </button>
 
@@ -418,19 +514,25 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <span class="mode-btn-num" id="menuSignalCount" style="display:none">0</span>
   </button>
 
-  <button class="mode-btn btn-planning" onclick="startMode('missions')">
-    <span class="mode-btn-icon">🎯</span>
-    <div>
-      <div class="mode-btn-title">Missions</div>
-      <div class="mode-btn-sub">Rappels · Tâches du jour</div>
-    </div>
-  </button>
+  <!-- Ligne 2×2 : Planning + Horaires -->
+  <div class="mode-grid2">
+    <button class="mode-btn mode-btn-sm btn-planning" onclick="startMode('planning')">
+      <span class="mode-btn-icon-sm">📅</span>
+      <div class="mode-btn-title-sm">Planning</div>
+      <div class="mode-btn-sub-sm">Semaine</div>
+    </button>
+    <button class="mode-btn mode-btn-sm btn-horaire" onclick="startMode('horaire')">
+      <span class="mode-btn-icon-sm">🕐</span>
+      <div class="mode-btn-title-sm">Horaires</div>
+      <div class="mode-btn-sub-sm">Du mois</div>
+    </button>
+  </div>
 
   <button class="mode-btn btn-ipalle" onclick="startMode('ipalle')">
     <span class="mode-btn-icon">♻️</span>
     <div>
-      <div class="mode-btn-title">Calendrier Ipalle</div>
-      <div class="mode-btn-sub">PMC · Carton · Zones</div>
+      <div class="mode-btn-title">Collectes Ipalle</div>
+      <div class="mode-btn-sub">PMC · Carton · Calendrier 2026</div>
     </div>
   </button>
 </div>
@@ -444,28 +546,42 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div class="terrain-info">
       <div class="terrain-stat">
         <div class="terrain-stat-val" id="headSacsC">0</div>
-        <div class="terrain-stat-lbl">Sacs C</div>
+        <div class="terrain-stat-lbl">Sac C</div>
       </div>
       <div class="terrain-stat">
         <div class="terrain-stat-val" id="headSacsNC">0</div>
-        <div class="terrain-stat-lbl">Sacs NC</div>
+        <div class="terrain-stat-lbl">Sac NC</div>
       </div>
       <div class="terrain-stat">
         <div class="terrain-stat-val" id="headSignalements">0</div>
         <div class="terrain-stat-lbl">Dépôts</div>
       </div>
-    </div>
-    <div>
-      <div class="terrain-dist" id="distLabel">0 m</div>
-      <div style="font-size:9px;color:rgba(255,255,255,0.4);text-align:right">parcouru</div>
+      <div class="terrain-stat">
+        <div class="terrain-stat-val" id="headFouiller">0</div>
+        <div class="terrain-stat-lbl">À fouiller</div>
+      </div>
     </div>
   </div>
 
-  <!-- Tabs -->
+  <!-- CARTE PERMANENTE -->
+  <div class="map-permanent">
+    <div id="map" style="flex:1;min-height:0;"></div>
+    <div class="map-perm-bar">
+      <div class="map-perm-dist">
+        <span id="distLabel" style="font-size:13px;font-weight:800;color:var(--gold);">0 m</span>
+        <span style="font-size:9px;color:rgba(255,255,255,0.4);margin-left:2px;">parcouru</span>
+      </div>
+      <div class="coord-label" id="coordLabel" style="font-size:10px;color:rgba(255,255,255,0.5);flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">Position GPS en attente…</div>
+      <button class="btn-map-sm" id="btnFollow" onclick="toggleFollow()">🎯 Suivi</button>
+      <button class="btn-map-sm" onclick="clearTrack()" title="Effacer tracé">🗑</button>
+    </div>
+  </div>
+
+  <!-- Tabs (4 onglets, plus de Carte) -->
   <div class="tabs-terrain">
     <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
     <button class="tab-t" onclick="showTab('fouiller')" id="tab-fouiller"><span class="tab-t-icon">📍</span>Fouiller</button>
-    <button class="tab-t" onclick="showTab('carte')"><span class="tab-t-icon">🗺</span>Carte</button>
+    <button class="tab-t" onclick="showTab('depots')" id="tab-depots"><span class="tab-t-icon">📋</span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions</button>
   </div>
 
@@ -480,6 +596,23 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <div style="text-align:right">
           <div class="session-label">Date</div>
           <div class="session-val" id="sessionDate">—</div>
+        </div>
+      </div>
+
+      <!-- Rue actuelle -->
+      <div class="rue-card">
+        <div class="rue-card-header">
+          <span class="rue-card-label">📍 Rue actuelle</span>
+          <span id="rueStatus" style="font-size:11px;color:var(--muted)"></span>
+        </div>
+        <div class="rue-card-body">
+          <input class="rue-input" type="text" id="rueInput"
+            list="rue-datalist"
+            placeholder="Saisir ou géolocaliser…"
+            oninput="onRueInput()"
+            onchange="onRueChange()">
+          <datalist id="rue-datalist"></datalist>
+          <button class="btn-geo-rue" id="btnGeoRue" onclick="geolocRueActuelle()" title="Me géolocaliser">📡</button>
         </div>
       </div>
 
@@ -559,15 +692,48 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     </div>
   </div>
 
-  <!-- TAB: CARTE -->
-  <div class="tab-content hidden" id="tab-carte" style="display:none;flex-direction:column;">
-    <div id="map" style="flex:1;min-height:350px;"></div>
-    <div class="coord-label" id="coordLabel">Position GPS en attente…</div>
-    <div class="map-controls">
-      <button class="btn-map" onclick="toggleFollow()">🎯 Suivi GPS</button>
-      <button class="btn-map" onclick="clearTrack()">🗑 Effacer tracé</button>
+  <!-- TAB: DÉPÔTS FOUILLÉS -->
+  <div class="tab-content hidden" id="tab-depots">
+    <div class="depots-section">
+      <div class="depots-header">
+        <div>
+          <div class="depots-title">📋 Liste des dépôts fouillés</div>
+          <div class="depots-sub">Adresses pour le service propreté</div>
+        </div>
+        <div class="depots-count" id="depotsCount">0</div>
+      </div>
+      <button class="btn-add-depot" onclick="openDepotModal()">＋ Ajouter un dépôt fouillé</button>
+      <div id="depotsList">
+        <div class="empty-depots">Aucun dépôt enregistré</div>
+      </div>
     </div>
   </div>
+
+  <!-- MODAL AJOUT DÉPÔT -->
+  <div id="depotModal" style="display:none;position:fixed;inset:0;background:rgba(25,36,56,0.5);z-index:500;align-items:flex-end;justify-content:center;">
+    <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);">
+      <div style="font-size:17px;font-weight:800;color:var(--navy);margin-bottom:18px;text-align:center;">📍 Ajouter un dépôt fouillé</div>
+      <button onclick="geolocDepot()" id="btnGeoDepot"
+        style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--navy);cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
+        📡 Utiliser ma position GPS
+      </button>
+      <div id="geoDepotStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:6px;min-height:16px;"></div>
+      <input id="depotAddrInput" type="text" placeholder="Ou tapez l'adresse manuellement…"
+        style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:16px;">
+      <div style="display:flex;gap:10px;">
+        <button onclick="closeDepotModal()"
+          style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
+          Annuler
+        </button>
+        <button onclick="saveDepot()"
+          style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#B83232,#8B1A1A);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">
+          ✅ Enregistrer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- (carte déplacée en permanente au-dessus des onglets) -->
 
   <!-- TAB: MISSIONS -->
   <div class="tab-content hidden" id="tab-missions">
@@ -671,6 +837,42 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 </div>
 
+<!-- ── MODE PLANNING ── -->
+<div id="appPlanning" style="display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;">
+  <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;">
+    <div class="hero-card" style="background:linear-gradient(135deg,#0A3828,#136B4A);">
+      <div class="hero-icon">📅</div>
+      <div class="hero-title">Planning de la semaine</div>
+      <div class="hero-sub" id="planningPeriode">Chargement…</div>
+    </div>
+    <div id="planningContent">
+      <div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;">
+        <div style="font-size:36px;margin-bottom:10px">📅</div>
+        Aucun planning disponible.<br>L'administrateur peut en ajouter depuis l'interface admin.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODE HORAIRES ── -->
+<div id="appHoraire" style="display:none;flex:1;flex-direction:column;min-height:0;overflow:hidden;">
+  <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;flex:1;">
+    <div class="hero-card" style="background:linear-gradient(135deg,#2D1A6B,#5B3DB8);">
+      <div class="hero-icon">🕐</div>
+      <div class="hero-title">Horaires du mois</div>
+      <div class="hero-sub" id="horairesMois">Chargement…</div>
+    </div>
+    <div id="horairesContent">
+      <div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;">
+        <div style="font-size:36px;margin-bottom:10px">🕐</div>
+        Aucun horaire disponible.<br>L'administrateur peut en ajouter depuis l'interface admin.
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -771,6 +973,80 @@ function showZone(id){
         <span class="collecte-type ${e.types.includes('pmc')&&e.types.includes('cart')?'ct-both':e.types.includes('pmc')?'ct-pmc':'ct-cart'}">${e.types.includes('pmc')&&e.types.includes('cart')?'PMC+Carton':e.types.includes('pmc')?'PMC':'Carton'}</span>
       </div>`).join('')}`:''}
     </div>`;
+}
+
+// ── RUE ACTUELLE (onglet Sacs) ──
+let rueActuelle = '';
+
+function initRueDatalist(){
+  const dl = document.getElementById('rue-datalist');
+  if(!dl || dl.children.length>0) return;
+  const allRues = new Set();
+  for(const z of Object.values(IPALLE)){
+    z.rues.forEach(r => allRues.add(r));
+  }
+  [...allRues].sort().forEach(r=>{
+    const opt = document.createElement('option');
+    opt.value = r;
+    dl.appendChild(opt);
+  });
+}
+
+function onRueInput(){
+  // prévisualisation live sans valider
+}
+
+function onRueChange(){
+  const val = document.getElementById('rueInput').value.trim();
+  rueActuelle = val;
+  const st = document.getElementById('rueStatus');
+  if(val){
+    st.textContent = '✅ Rue enregistrée';
+    st.style.color = 'var(--green)';
+  } else {
+    st.textContent = '';
+  }
+}
+
+async function geolocRueActuelle(){
+  const btn = document.getElementById('btnGeoRue');
+  const st  = document.getElementById('rueStatus');
+  if(!navigator.geolocation){
+    st.textContent='❌ GPS non disponible';
+    st.style.color='var(--red)';
+    return;
+  }
+  btn.textContent='⏳';
+  btn.disabled=true;
+  st.textContent='Localisation…';
+  st.style.color='var(--muted)';
+  try {
+    const pos = await new Promise((res,rej)=>
+      navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:10000})
+    );
+    const lat=pos.coords.latitude, lng=pos.coords.longitude;
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=fr`);
+    const d = await r.json();
+    const road = d.address?.road || d.address?.pedestrian || d.address?.path || d.address?.hamlet || '';
+    if(!road){
+      st.textContent='⚠️ Rue non identifiable ici';
+      st.style.color='var(--orange)';
+      btn.textContent='📡';
+      btn.disabled=false;
+      return;
+    }
+    document.getElementById('rueInput').value = road;
+    rueActuelle = road;
+    st.textContent='📍 '+road;
+    st.style.color='var(--green)';
+    // Mettre à jour la carte GPS si elle est active
+    if(typeof updateMapMarker === 'function') updateMapMarker(lat, lng);
+  } catch(e){
+    st.textContent='❌ Impossible de vous localiser';
+    st.style.color='var(--red)';
+  }
+  btn.textContent='📡';
+  btn.disabled=false;
 }
 
 function initIpalleRuesList(){
@@ -884,7 +1160,8 @@ function saveLocal(){
   localStorage.setItem(localKey(), JSON.stringify({
     sacsC:state.sacsC,docsC:state.docsC,sacsNC:state.sacsNC,docsNC:state.docsNC,
     distance:state.distance,startTime:state.startTime,
-    pathCoords:state.pathCoords,lastPos:state.lastPos
+    pathCoords:state.pathCoords,lastPos:state.lastPos,
+    depots:depots
   }));
 }
 function loadLocal(){
@@ -896,15 +1173,19 @@ function loadLocal(){
     state.sacsNC=s.sacsNC||0;state.docsNC=s.docsNC||0;
     state.distance=s.distance||0;state.startTime=s.startTime||Date.now();
     if(s.pathCoords&&s.pathCoords.length){state.pathCoords=s.pathCoords;state.lastPos=s.lastPos||null;}
-    return s.sacsC+s.docsC+s.sacsNC+s.docsNC>0;
+    if(s.depots&&Array.isArray(s.depots)){depots=s.depots;}
+    // Mettre à jour le compteur dépôts dans le header
+    const hd=document.getElementById('headSignalements');
+    if(hd)hd.textContent=depots.length;
+    return s.sacsC+s.docsC+s.sacsNC+s.docsNC>0||depots.length>0;
   }catch(e){return false;}
 }
 
 // ── MODE SELECTION ──
 function startMode(mode){
   agentMode=mode;
-  ['modeScreen','appTerrain','appSignalement','appIpalle'].forEach(id=>{
-    document.getElementById(id).style.display='none';
+  ['modeScreen','appTerrain','appSignalement','appIpalle','appPlanning','appHoraire'].forEach(id=>{
+    const el=document.getElementById(id); if(el)el.style.display='none';
   });
   document.getElementById('modeBadge').style.display='none';
   document.getElementById('gpsDot').style.display='none';
@@ -921,6 +1202,7 @@ function startMode(mode){
     document.getElementById('appTerrain').style.display='flex';
     document.getElementById('sessionName').textContent=agentName;
     document.getElementById('sessionDate').textContent='📅 '+todayLabel();
+    initRueDatalist();
     const had=loadLocal();
     if(had){
       updateDisplay();
@@ -955,14 +1237,24 @@ function startMode(mode){
   } else if(mode==='missions'){
     document.getElementById('modeBadge').textContent='🎯 Missions';
     document.getElementById('modeBadge').style.display='inline-block';
-    // Show terrain app but only missions tab
     document.getElementById('appTerrain').style.display='flex';
-    // Hide terrain-specific elements
     showTab('missions');
     document.querySelector('.tabs-terrain').style.display='none';
     document.querySelector('.terrain-head').style.display='none';
     loadMissions();
     renderPM();
+  } else if(mode==='planning'){
+    document.getElementById('modeBadge').textContent='📅 Planning';
+    document.getElementById('modeBadge').style.display='inline-block';
+    document.getElementById('appPlanning').style.display='flex';
+    // Charger les données de planning depuis Supabase si dispo
+    loadPlanning();
+  } else if(mode==='horaire'){
+    document.getElementById('modeBadge').textContent='🕐 Horaires';
+    document.getElementById('modeBadge').style.display='inline-block';
+    document.getElementById('appHoraire').style.display='flex';
+    // Charger les horaires depuis Supabase si dispo
+    loadHoraires();
   }
 }
 
@@ -985,15 +1277,13 @@ function showTab(name){
   document.querySelectorAll('.tab-t').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('tab-'+name);
   if(el){el.classList.remove('hidden');}
-  const idx={sacs:0,fouiller:1,carte:2,missions:3}[name];
+  const idx={sacs:0,fouiller:1,depots:2,missions:3}[name];
   const btns=document.querySelectorAll('.tab-t');
   if(btns[idx])btns[idx].classList.add('active');
-  if(name==='carte'){
-    el.style.display='flex';
-    setTimeout(()=>{if(map)map.invalidateSize();},100);
-    clearTabNotif();
-  }
+  // Carte toujours visible — invalider la taille au changement d'onglet
+  setTimeout(()=>{if(map)map.invalidateSize();},100);
   if(name==='fouiller') clearTabNotif();
+  if(name==='depots') renderDepots();
   if(name==='missions'){loadMissions();renderPM();}
 }
 
@@ -1098,6 +1388,11 @@ function startGPS(){
 
 function toggleFollow(){
   state.autoFollow=!state.autoFollow;
+  const btn=document.getElementById('btnFollow');
+  if(btn){
+    btn.textContent=state.autoFollow?'🎯 Suivi ON':'🎯 Suivi';
+    btn.classList.toggle('active',state.autoFollow);
+  }
   showToast(state.autoFollow?'🎯 Suivi GPS activé':'🗺 Suivi GPS désactivé');
   if(state.autoFollow&&state.lastPos&&map)map.setView(state.lastPos,17);
 }
@@ -1242,6 +1537,132 @@ async function saveSignalements(targetKey){
     });
     await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()});
   }catch(e){console.error('saveSignalements',e);}
+}
+
+// ── DÉPÔTS FOUILLÉS ──
+let depots = [];
+
+function openDepotModal(){
+  document.getElementById('depotModal').style.display='flex';
+  document.getElementById('depotAddrInput').value='';
+  document.getElementById('geoDepotStatus').textContent='';
+}
+function closeDepotModal(){
+  document.getElementById('depotModal').style.display='none';
+}
+
+async function geolocDepot(){
+  const btn=document.getElementById('btnGeoDepot');
+  const status=document.getElementById('geoDepotStatus');
+  btn.disabled=true;
+  status.textContent='📡 Localisation…';
+  if(!navigator.geolocation){
+    status.textContent='⚠️ GPS non disponible';
+    btn.disabled=false; return;
+  }
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const {latitude:lat,longitude:lon}=pos.coords;
+    status.textContent='🔍 Recherche de l\'adresse…';
+    try{
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr`);
+      const d=await r.json();
+      const addr=d.address;
+      const rue=(addr.road||addr.pedestrian||addr.path||'');
+      const num=(addr.house_number?addr.house_number+' ':'');
+      const full=(num+rue).trim()||d.display_name||`${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      document.getElementById('depotAddrInput').value=full;
+      status.textContent='✅ Position trouvée';
+    }catch(e){
+      document.getElementById('depotAddrInput').value=`${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      status.textContent='✅ Coordonnées enregistrées';
+    }
+    btn.disabled=false;
+  }, err=>{
+    status.textContent='⚠️ Impossible d\'obtenir la position';
+    btn.disabled=false;
+  },{enableHighAccuracy:true,timeout:10000});
+}
+
+function saveDepot(){
+  const addr=document.getElementById('depotAddrInput').value.trim();
+  if(!addr){showToast('⚠️ Veuillez indiquer une adresse');return;}
+  const now=new Date();
+  const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  depots.push({addr, time:hm, id:Date.now()});
+  saveLocal();
+  renderDepots();
+  closeDepotModal();
+  showToast('✅ Dépôt enregistré');
+  // Mettre à jour le compteur header
+  document.getElementById('headSignalements').textContent=depots.length;
+}
+
+function deleteDepot(id){
+  depots=depots.filter(d=>d.id!==id);
+  saveLocal();
+  renderDepots();
+  document.getElementById('headSignalements').textContent=depots.length;
+  showToast('🗑️ Dépôt supprimé');
+}
+
+function renderDepots(){
+  const list=document.getElementById('depotsList');
+  const count=document.getElementById('depotsCount');
+  if(!list)return;
+  count.textContent=depots.length;
+  if(depots.length===0){
+    list.innerHTML='<div class="empty-depots">Aucun dépôt enregistré</div>';
+    return;
+  }
+  list.innerHTML=depots.map((d,i)=>`
+    <div class="depot-item">
+      <div class="depot-num">#${i+1}</div>
+      <div class="depot-info">
+        <div class="depot-addr">${d.addr}</div>
+        <div class="depot-meta">⏱ ${d.time}</div>
+      </div>
+      <button class="depot-del" onclick="deleteDepot(${d.id})" title="Supprimer">✕</button>
+    </div>
+  `).join('');
+}
+
+// ── PLANNING & HORAIRES ──
+async function loadPlanning(){
+  const content=document.getElementById('planningContent');
+  const periode=document.getElementById('planningPeriode');
+  if(!content)return;
+  try{
+    const {data}=await sb.from('config').select('value').eq('key','planning').maybeSingle();
+    if(data&&data.value&&data.value.html){
+      content.innerHTML=data.value.html;
+      if(data.value.periode)periode.textContent=data.value.periode;
+      else periode.textContent='';
+    } else {
+      content.innerHTML='<div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;"><div style="font-size:36px;margin-bottom:10px">📅</div>Aucun planning disponible.<br>L\'administrateur peut en ajouter depuis l\'interface admin.</div>';
+      periode.textContent='';
+    }
+  }catch(e){
+    content.innerHTML='<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px;">Impossible de charger le planning.</div>';
+  }
+}
+
+async function loadHoraires(){
+  const content=document.getElementById('horairesContent');
+  const mois=document.getElementById('horairesMois');
+  if(!content)return;
+  try{
+    const {data}=await sb.from('config').select('value').eq('key','horaires').maybeSingle();
+    if(data&&data.value&&data.value.html){
+      content.innerHTML=data.value.html;
+      if(data.value.mois)mois.textContent=data.value.mois;
+      else mois.textContent='';
+    } else {
+      content.innerHTML='<div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;"><div style="font-size:36px;margin-bottom:10px">🕐</div>Aucun horaire disponible.<br>L\'administrateur peut en ajouter depuis l\'interface admin.</div>';
+      mois.textContent='';
+    }
+  }catch(e){
+    content.innerHTML='<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px;">Impossible de charger les horaires.</div>';
+  }
 }
 
 // ── MISSIONS ──

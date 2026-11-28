@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tournai · Pool Administratif</title>
+<title>AppSac · Pool Administratif</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -41,9 +41,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 }
 .header-brand { display:flex;align-items:center;gap:12px; }
 .header-logo {
-  width:38px;height:38px;background:var(--purple-light);
-  border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;
+  width:38px;height:38px;border-radius:50%;overflow:hidden;flex-shrink:0;
 }
+.header-logo img { width:100%;height:100%;object-fit:cover; }
 .header-title { font-family:'DM Sans',sans-serif;font-size:18px;font-weight:800;color:#fff;letter-spacing:-0.5px;line-height:1.1; }
 .header-sub { font-size:10px;color:#B39DDB;letter-spacing:2px;text-transform:uppercase;margin-top:1px; }
 .header-right { display:flex;align-items:center;gap:10px; }
@@ -253,7 +253,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 <div class="app-header">
   <div class="header-brand">
-    <div class="header-logo">🏢</div>
+    <div class="header-logo"><img src="appsac-logo.png" alt="AppSac"/></div>
     <div>
       <div class="header-title">Pool Administratif</div>
       <div class="header-sub">Département Constat</div>
