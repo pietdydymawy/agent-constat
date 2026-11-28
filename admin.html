@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Agent Constat</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* ── NAV ── */
+    nav {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      color: #f8fafc;
+    }
+    .nav-brand svg { width: 32px; height: 32px; }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .nav-user {
+      font-size: 14px;
+      color: #94a3b8;
+    }
+    .btn-logout {
+      background: #334155;
+      color: #e2e8f0;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.2s;
+    }
+    .btn-logout:hover { background: #475569; }
+
+    /* ── MAIN ── */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #f8fafc;
+    }
+    .subtitle {
+      color: #64748b;
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+
+    /* ── SECTIONS ── */
+    .section {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      margin-bottom: 32px;
+      overflow: hidden;
+    }
+    .section-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: #ef4444;
+      color: white;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 20px;
+      text-align: center;
+    }
+    .badge.green { background: #22c55e; }
+    .badge.blue  { background: #3b82f6; }
+
+    /* ── TABLE ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th {
+      text-align: left;
+      padding: 12px 24px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+    }
+    td {
+      padding: 16px 24px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 14px;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #0f172a40; }
+
+    /* ── ROLE SELECT ── */
+    .role-select {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .role-select:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+
+    /* ── BADGES RÔLE ── */
+    .role-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .role-admin   { background: #7c3aed20; color: #a78bfa; border: 1px solid #7c3aed40; }
+    .role-chef    { background: #0ea5e920; color: #38bdf8; border: 1px solid #0ea5e940; }
+    .role-agent   { background: #22c55e20; color: #4ade80; border: 1px solid #22c55e40; }
+    .role-pool    { background: #f59e0b20; color: #fbbf24; border: 1px solid #f59e0b40; }
+    .role-proprete{ background: #ec489920; color: #f472b6; border: 1px solid #ec489940; }
+
+    /* ── BOUTONS ACTION ── */
+    .btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-approve { background: #22c55e; color: white; }
+    .btn-reject  { background: #334155; color: #e2e8f0; }
+    .btn-disable { background: #ef444420; color: #f87171; border: 1px solid #ef444440; }
+    .btn-enable  { background: #22c55e20; color: #4ade80; border: 1px solid #22c55e40; }
+    .btn-save    { background: #3b82f6; color: white; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: #475569;
+    }
+    .empty-state .icon { font-size: 32px; margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 32px #00000060;
+      z-index: 999;
+      max-width: 320px;
+    }
+    #toast.show { display: flex; }
+    #toast.success { border-color: #22c55e40; }
+    #toast.error   { border-color: #ef444440; color: #f87171; }
+
+    /* ── LOADING ── */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #334155;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-row td {
+      text-align: center;
+      padding: 32px;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="40" height="40" rx="10" fill="#1d4ed8"/>
+      <path d="M20 8L32 14V22C32 28.627 26.627 34 20 34C13.373 34 8 28.627 8 22V14L20 8Z" fill="#3b82f6"/>
+      <path d="M15 20L18.5 23.5L25 17" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    Administration
+  </div>
+  <div class="nav-right">
+    <span class="nav-user" id="navUser">—</span>
+    <button class="btn-logout" onclick="logout()">Déconnexion</button>
+  </div>
+</nav>
+
+<main>
+  <h1>Panneau d'administration</h1>
+  <p class="subtitle">Gérez les comptes utilisateurs et leurs rôles.</p>
+
+  <!-- SECTION : EN ATTENTE -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">
+        ⏳ Comptes en attente d'approbation
+        <span class="badge" id="pendingCount">0</span>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Email</th>
+          <th>Prénom / Nom</th>
+          <th>Date d'inscription</th>
+          <th>Rôle à attribuer</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="pendingBody">
+        <tr class="loading-row">
+          <td colspan="5"><span class="spinner"></span> Chargement…</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION : UTILISATEURS ACTIFS -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">
+        ✅ Utilisateurs actifs
+        <span class="badge green" id="activeCount">0</span>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Email</th>
+          <th>Prénom / Nom</th>
+          <th>Rôle actuel</th>
+          <th>Modifier le rôle</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="activeBody">
+        <tr class="loading-row">
+          <td colspan="5"><span class="spinner"></span> Chargement…</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+  const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
+  const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+  const ROLES = ['agent', 'chef', 'pool', 'proprete', 'admin'];
+
+  // ── AUTH CHECK ──────────────────────────────────────────────
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'auth.html'; }
+
+  const { data: me } = await sb.from('profiles')
+    .select('actif, role, prenom, nom')
+    .eq('id', session.user.id)
+    .single();
+
+  if (!me || !me.actif || (me.role !== 'admin' && me.role !== 'chef')) {
+    await sb.auth.signOut();
+    window.location.href = 'auth.html';
+  }
+
+  document.getElementById('navUser').textContent =
+    `${me.prenom || ''} ${me.nom || ''} (${me.role})`.trim();
+
+  // ── TOAST ───────────────────────────────────────────────────
+  function toast(msg, type = 'success') {
+    const el = document.getElementById('toast');
+    el.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+    el.className = `show ${type}`;
+    setTimeout(() => { el.className = ''; }, 3000);
+  }
+
+  // ── ROLE SELECT HTML ─────────────────────────────────────────
+  function roleSelect(selectedRole, id, classes = '') {
+    return `<select class="role-select ${classes}" data-id="${id}">
+      ${ROLES.map(r =>
+        `<option value="${r}" ${r === selectedRole ? 'selected' : ''}>${r}</option>`
+      ).join('')}
+    </select>`;
+  }
+
+  // ── ROLE BADGE ───────────────────────────────────────────────
+  function roleBadge(role) {
+    return `<span class="role-badge role-${role}">${role}</span>`;
+  }
+
+  // ── LOAD PENDING ─────────────────────────────────────────────
+  async function loadPending() {
+    const { data, error } = await sb
+      .from('profiles')
+      .select('id, prenom, nom, role, created_at, actif')
+      .eq('actif', false)
+      .order('created_at', { ascending: true });
+
+    const tbody = document.getElementById('pendingBody');
+    document.getElementById('pendingCount').textContent = data?.length || 0;
+
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5">
+        <div class="empty-state">
+          <div class="icon">🎉</div>
+          <p>Aucun compte en attente d'approbation.</p>
+        </div>
+      </td></tr>`;
+      return;
+    }
+
+    // Récupérer les emails depuis auth.users via une fonction RPC ou depuis profiles
+    // On affiche les IDs en fallback si email absent
+    tbody.innerHTML = data.map(u => {
+      const date = new Date(u.created_at).toLocaleDateString('fr-BE', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+      return `<tr>
+        <td><code style="color:#94a3b8;font-size:12px">${u.id.slice(0,8)}…</code></td>
+        <td>${u.prenom || '—'} ${u.nom || ''}</td>
+        <td>${date}</td>
+        <td>${roleSelect('agent', u.id, 'pending-role')}</td>
+        <td style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-approve" onclick="approveUser('${u.id}')">✓ Approuver</button>
+          <button class="btn btn-reject"  onclick="rejectUser('${u.id}')">Rejeter</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── LOAD ACTIVE ──────────────────────────────────────────────
+  async function loadActive() {
+    const { data } = await sb
+      .from('profiles')
+      .select('id, prenom, nom, role, created_at')
+      .eq('actif', true)
+      .order('nom', { ascending: true });
+
+    const tbody = document.getElementById('activeBody');
+    document.getElementById('activeCount').textContent = data?.length || 0;
+
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5">
+        <div class="empty-state"><p>Aucun utilisateur actif.</p></div>
+      </td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.map(u => `<tr id="row-${u.id}">
+      <td><code style="color:#94a3b8;font-size:12px">${u.id.slice(0,8)}…</code></td>
+      <td>${u.prenom || '—'} ${u.nom || ''}</td>
+      <td>${roleBadge(u.role)}</td>
+      <td>${roleSelect(u.role, u.id, 'active-role')}</td>
+      <td style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-save" onclick="saveRole('${u.id}')">Sauvegarder</button>
+        ${u.id !== session.user.id
+          ? `<button class="btn btn-disable" onclick="disableUser('${u.id}')">Désactiver</button>`
+          : `<span style="color:#475569;font-size:12px">— vous —</span>`}
+      </td>
+    </tr>`).join('');
+  }
+
+  // ── APPROVE ──────────────────────────────────────────────────
+  window.approveUser = async function(id) {
+    const sel = document.querySelector(`.pending-role[data-id="${id}"]`);
+    const role = sel ? sel.value : 'agent';
+    const { error } = await sb.from('profiles')
+      .update({ actif: true, role })
+      .eq('id', id);
+    if (error) { toast('Erreur : ' + error.message, 'error'); return; }
+    toast('Utilisateur approuvé avec le rôle « ' + role + ' ».');
+    await loadPending();
+    await loadActive();
+  };
+
+  // ── REJECT ───────────────────────────────────────────────────
+  window.rejectUser = async function(id) {
+    if (!confirm('Supprimer définitivement ce compte ?')) return;
+    // On supprime le profil ; l'utilisateur auth reste mais ne peut pas se connecter
+    const { error } = await sb.from('profiles').delete().eq('id', id);
+    if (error) { toast('Erreur : ' + error.message, 'error'); return; }
+    toast('Compte rejeté et supprimé.');
+    await loadPending();
+  };
+
+  // ── SAVE ROLE ────────────────────────────────────────────────
+  window.saveRole = async function(id) {
+    const sel = document.querySelector(`.active-role[data-id="${id}"]`);
+    const role = sel ? sel.value : 'agent';
+    const { error } = await sb.from('profiles').update({ role }).eq('id', id);
+    if (error) { toast('Erreur : ' + error.message, 'error'); return; }
+    toast('Rôle mis à jour → ' + role);
+    await loadActive();
+  };
+
+  // ── DISABLE ──────────────────────────────────────────────────
+  window.disableUser = async function(id) {
+    if (!confirm('Désactiver cet utilisateur ? Il ne pourra plus se connecter.')) return;
+    const { error } = await sb.from('profiles').update({ actif: false }).eq('id', id);
+    if (error) { toast('Erreur : ' + error.message, 'error'); return; }
+    toast('Utilisateur désactivé.');
+    await loadPending();
+    await loadActive();
+  };
+
+  // ── LOGOUT ───────────────────────────────────────────────────
+  window.logout = async function() {
+    await sb.auth.signOut();
+    window.location.href = 'auth.html';
+  };
+
+  // ── REALTIME : écoute nouveaux inscriptions ──────────────────
+  sb.channel('admin-profiles')
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'profiles'
+    }, () => {
+      loadPending();
+    })
+    .subscribe();
+
+  // ── INIT ─────────────────────────────────────────────────────
+  await loadPending();
+  await loadActive();
+</script>
+</body>
+</html>
