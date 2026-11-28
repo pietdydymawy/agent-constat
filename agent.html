@@ -1,4 +1,4 @@
-<!-- appsac-09 -->
+<!-- appsac-12 -->
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -140,7 +140,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 /* ── TERRAIN ── */
 #appTerrain {
-  display:none;flex-direction:column;width:100%;
+  display:none;flex-direction:column;width:100%;min-height:100vh;
 }
 .terrain-head {
   background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%);
@@ -161,10 +161,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .terrain-stat-lbl { font-size:9px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:1px;margin-top:2px; }
 .terrain-dist { font-size:10px;color:var(--gold);font-weight:700; }
 
-/* TABS TERRAIN — bottom bar style */
+/* TABS TERRAIN — sticky sous la carte */
 .tabs-terrain {
-  display:flex;background:#fff;border-top:1px solid #EAE5DC;flex-shrink:0;
+  display:flex;background:#fff;border-top:1px solid #EAE5DC;
   gap:4px;padding:4px 10px 10px;
+  position:sticky;top:var(--header-h,0px);z-index:200;flex-shrink:0;
 }
 .tab-t {
   flex:1;padding:8px 4px;background:transparent;border:none;
@@ -204,7 +205,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 /* TAB CONTENT */
 .tab-content {
   display:flex;flex-direction:column;
-  padding-bottom:20px;
+  padding-bottom:40px;
 }
 .tab-content.hidden{display:none;}
 
@@ -609,21 +610,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <div style="text-align:right">
           <div class="session-label">Date</div>
           <div class="session-val" id="sessionDate">—</div>
-        </div>
-      </div>
-
-      <!-- Rue actuelle -->
-      <div class="rue-card">
-        <div class="rue-card-header">
-          <span class="rue-card-label">📍 Rue actuelle</span>
-          <span id="rueStatus" style="font-size:11px;color:var(--muted)"></span>
-        </div>
-        <div class="rue-card-body">
-          <input class="rue-input" type="text" id="rueInput"
-            placeholder="Saisir ou géolocaliser…"
-            oninput="onRueInput()"
-            onchange="onRueChange()">
-          <button class="btn-geo-rue" id="btnGeoRue" onclick="geolocRueActuelle()" title="Me géolocaliser">📡</button>
         </div>
       </div>
 
@@ -1208,6 +1194,9 @@ function startMode(mode){
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('gpsDot').style.display='block';
     document.getElementById('appTerrain').style.display='flex';
+    // Calcul hauteur header pour sticky tab-bar
+    const hdr=document.getElementById('appHeader');
+    if(hdr) document.documentElement.style.setProperty('--header-h', hdr.offsetHeight+'px');
     document.getElementById('sessionName').textContent=agentName;
     document.getElementById('sessionDate').textContent='📅 '+todayLabel();
     initRueDatalist();
