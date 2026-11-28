@@ -467,8 +467,8 @@ async function loadRecap() {
   try {
     // agent_sessions : binome_key, day_key, sacs_c, docs_c, sacs_nc, docs_nc
     const { data, error } = await sb.from('agent_sessions')
-      .select('day_key, sacs_c, docs_c, sacs_nc, docs_nc')
-      .order('day_key', {ascending:false});
+      .select('date_key, sacs_c, docs_c, sacs_nc, docs_nc')
+      .order('date_key', {ascending:false});
     if (error) throw error;
 
     if (!data || !data.length) {
@@ -480,11 +480,13 @@ async function loadRecap() {
     // Agrégation par jour ou mois
     const aggMap = {};
     data.forEach(r => {
+      // date_key format: YYYY_MM_DD
+      const dk = (r.date_key||'').replace(/_/g,'-');
       const key = recapMode === 'an'
-        ? (r.day_key||'').substring(0,4)
+        ? dk.substring(0,4)
         : recapMode === 'mois'
-        ? (r.day_key||'').substring(0,7)
-        : (r.day_key||'').substring(0,10);
+        ? dk.substring(0,7)
+        : dk.substring(0,10);
       if (!key) return;
       if (!aggMap[key]) aggMap[key] = {sacsC:0,docsC:0,sacsNC:0,docsNC:0};
       aggMap[key].sacsC  += (r.sacs_c  || 0);
