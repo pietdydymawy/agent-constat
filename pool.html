@@ -732,7 +732,7 @@ async function deconnexion() {
     .eq('id', currentUser.id)
     .maybeSingle();
 
-  if (!profile || !profile.actif || profile.role !== 'pool') {
+  if (!profile || !profile.actif || !['pool','admin','chef'].includes(profile.role)) {
     window.location.href = 'auth.html'; return;
   }
 

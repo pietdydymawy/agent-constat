@@ -306,7 +306,7 @@ if (!session) {
     .eq('id', session.user.id)
     .maybeSingle();
 
-  if (!profile || !profile.actif || profile.role !== 'proprete') {
+  if (!profile || !profile.actif || !['proprete','admin','chef'].includes(profile.role)) {
     window.location.href = 'auth.html';
   } else {
     startListen();
