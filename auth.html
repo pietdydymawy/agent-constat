@@ -5,205 +5,320 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Agent Constat — Connexion</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@600&display=swap" />
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #F7F6F3;
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 24px;
     }
+
     .container {
       width: 100%;
       max-width: 420px;
-      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
     }
-    .logo-area {
-      text-align: center;
-      margin-bottom: 2rem;
+
+    /* ---- Logo ---- */
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 36px;
     }
-    .logo-icon {
-      width: 72px;
-      height: 72px;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      border-radius: 18px;
+    .brand-icon {
+      width: 52px;
+      height: 52px;
+      background: #1A2332;
+      border-radius: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 0 auto 1rem;
-      font-size: 2rem;
-      box-shadow: 0 8px 32px rgba(59,130,246,0.3);
     }
-    .logo-area h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: #f1f5f9;
+    .brand-name {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 20px;
+      font-weight: 600;
+      color: #1A2332;
+      letter-spacing: -0.3px;
+      text-align: center;
     }
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: #8A8E99;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    /* ---- Card ---- */
     .card {
-      background: #1e293b;
-      border-radius: 16px;
-      border: 1px solid #334155;
+      width: 100%;
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: 0 2px 24px rgba(26,35,50,0.08), 0 1px 4px rgba(26,35,50,0.04);
       overflow: hidden;
     }
+
+    /* ---- Tabs ---- */
     .tabs {
       display: flex;
-      border-bottom: 1px solid #334155;
+      border-bottom: 1px solid #F0EFEC;
     }
-    .tab {
+    .tab-btn {
       flex: 1;
-      padding: 1rem;
-      text-align: center;
+      padding: 18px 0;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #8A8E99;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
       cursor: pointer;
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: #64748b;
-      transition: all 0.2s;
-      background: none;
-      border: none;
+      transition: color 0.2s, border-color 0.2s, font-weight 0.2s;
     }
-    .tab.active {
-      color: #f1f5f9;
-      background: #2563eb;
-    }
-    .tab-content { display: none; padding: 1.5rem; }
-    .tab-content.active { display: block; }
-    .alert {
-      padding: 0.75rem 1rem;
-      border-radius: 8px;
-      font-size: 0.875rem;
-      margin-bottom: 1rem;
-      display: none;
-    }
-    .alert.error { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; display: block; }
-    .alert.success { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3); color: #86efac; display: block; }
-    .form-group { margin-bottom: 1rem; }
-    label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.4rem; font-weight: 500; }
-    input {
-      width: 100%;
-      padding: 0.75rem 1rem;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      color: #f1f5f9;
-      font-size: 0.9rem;
-      transition: border-color 0.2s;
-      outline: none;
-    }
-    input:focus { border-color: #2563eb; }
-    .btn {
-      width: 100%;
-      padding: 0.85rem;
-      background: #2563eb;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
+    .tab-btn.active {
       font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
-      margin-top: 0.5rem;
+      color: #1A2332;
+      border-bottom-color: #1A2332;
     }
-    .btn:hover { background: #1d4ed8; }
-    .btn:disabled { background: #334155; cursor: not-allowed; }
-    .info-box {
-      background: rgba(59,130,246,0.1);
-      border: 1px solid rgba(59,130,246,0.2);
-      border-radius: 8px;
-      padding: 0.75rem 1rem;
-      font-size: 0.8rem;
-      color: #93c5fd;
-      margin-top: 1rem;
-      display: flex;
-      gap: 0.5rem;
+
+    /* ---- Form ---- */
+    .form-body {
+      padding: 28px 28px 24px;
     }
-    /* Écran attente */
-    .pending-screen {
+    .form-view {
       display: none;
-      text-align: center;
-      padding: 3rem 1.5rem;
+      flex-direction: column;
+      gap: 16px;
     }
-    .pending-screen.active { display: block; }
-    .pending-icon { font-size: 3rem; margin-bottom: 1rem; }
-    .pending-screen h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem; color: #f1f5f9; }
-    .pending-screen p { color: #94a3b8; font-size: 0.875rem; line-height: 1.6; }
-    .btn-secondary {
-      background: #334155;
-      color: #94a3b8;
+    .form-view.active {
+      display: flex;
+    }
+    .form-row {
+      display: flex;
+      gap: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #4A5568;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .forgot-link {
+      font-size: 12px;
+      color: #8A6F4E;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .forgot-link:hover { text-decoration: underline; }
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      font-family: 'Inter', sans-serif;
+      padding: 12px 16px;
+      border: 1.5px solid #E8E6E1;
+      border-radius: 10px;
+      font-size: 14px;
+      color: #1A2332;
+      background: #FAFAF8;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus {
+      border-color: #1A2332;
+      box-shadow: 0 0 0 3px rgba(26,35,50,0.08);
+    }
+    input::placeholder { color: #BABCC4; }
+
+    .btn-primary {
+      margin-top: 4px;
+      padding: 14px;
+      background: #1A2332;
+      color: #FFFFFF;
       border: none;
-      padding: 0.6rem 1.5rem;
-      border-radius: 8px;
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
       cursor: pointer;
-      font-size: 0.875rem;
-      margin-top: 1.5rem;
-      transition: background 0.2s;
+      transition: background 0.2s, opacity 0.2s;
     }
-    .btn-secondary:hover { background: #475569; color: #e2e8f0; }
+    .btn-primary:hover { background: #253347; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ---- Messages ---- */
+    .msg {
+      display: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .msg.error   { display: flex; gap: 10px; align-items: flex-start; background: #FFF5F5; border: 1.5px solid #FECACA; color: #DC2626; }
+    .msg.success { display: flex; gap: 10px; align-items: flex-start; background: #F0FDF4; border: 1.5px solid #BBF7D0; color: #065F46; }
+
+    /* ---- Pending state ---- */
+    .pending-box {
+      display: none;
+      width: 100%;
+      margin-top: 16px;
+      background: #FFF8ED;
+      border: 1.5px solid #F0D9A8;
+      border-radius: 14px;
+      padding: 20px 22px;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .pending-box.show { display: flex; }
+    .pending-icon {
+      width: 32px;
+      height: 32px;
+      background: #E8A020;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pending-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #7A4F00;
+      margin-bottom: 4px;
+    }
+    .pending-desc {
+      font-size: 12px;
+      color: #9A6F20;
+      line-height: 1.5;
+    }
+
+    /* ---- Footer ---- */
+    .footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 11px;
+      color: #BABCC4;
+    }
   </style>
 </head>
 <body>
+
 <div class="container">
-  <div class="logo-area">
-    <div class="logo-icon">🛡️</div>
-    <h1>Agent Constat</h1>
+
+  <!-- Brand -->
+  <div class="brand">
+    <div class="brand-icon">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <circle cx="14" cy="10" r="5" fill="#E8D5B0"/>
+        <path d="M4 24c0-5.523 4.477-10 10-10s10 4.477 10 10" stroke="#E8D5B0" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="20" cy="8" r="3" fill="#C4A882" opacity="0.7"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-name">Agent Constat</div>
+      <div class="brand-sub">SAC Tournai</div>
+    </div>
   </div>
 
-  <!-- Formulaires login/inscription -->
-  <div class="card" id="authCard">
+  <!-- Card -->
+  <div class="card">
+
+    <!-- Tabs -->
     <div class="tabs">
-      <button class="tab active" onclick="switchTab('login')">Connexion</button>
-      <button class="tab" onclick="switchTab('register')">Inscription</button>
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Connexion</button>
+      <button class="tab-btn" id="tab-signup" onclick="switchTab('signup')">Inscription</button>
     </div>
 
-    <!-- LOGIN -->
-    <div class="tab-content active" id="loginTab">
-      <div class="alert" id="loginAlert"></div>
-      <div class="form-group">
-        <label>Adresse email</label>
-        <input type="email" id="loginEmail" placeholder="votre@email.com" autocomplete="email" />
-      </div>
-      <div class="form-group">
-        <label>Mot de passe</label>
-        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" />
-      </div>
-      <button class="btn" id="loginBtn" onclick="handleLogin()">Se connecter</button>
-    </div>
+    <div class="form-body">
 
-    <!-- INSCRIPTION -->
-    <div class="tab-content" id="registerTab">
-      <div class="alert" id="registerAlert"></div>
-      <div class="form-group">
-        <label>Prénom et nom</label>
-        <input type="text" id="registerNom" placeholder="Prénom Nom" />
-      </div>
-      <div class="form-group">
-        <label>Adresse email</label>
-        <input type="email" id="registerEmail" placeholder="votre@email.com" autocomplete="email" />
-      </div>
-      <div class="form-group">
-        <label>Mot de passe</label>
-        <input type="password" id="registerPassword" placeholder="Minimum 6 caractères" autocomplete="new-password" />
-      </div>
-      <button class="btn" id="registerBtn" onclick="handleRegister()">Créer mon compte</button>
-      <div class="info-box">
-        <span>ℹ️</span>
-        <span>Votre compte sera activé par un administrateur avant que vous puissiez vous connecter.</span>
-      </div>
+      <!-- LOGIN -->
+      <form class="form-view active" id="form-login" onsubmit="handleLogin(event)">
+        <div class="msg" id="login-msg"></div>
+        <div class="field">
+          <div class="label-row">
+            <label for="login-email">Adresse e-mail</label>
+          </div>
+          <input type="email" id="login-email" placeholder="votre@email.com" required />
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="login-pass">Mot de passe</label>
+            <a href="#" class="forgot-link">Oublié ?</a>
+          </div>
+          <input type="password" id="login-pass" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn-primary" id="login-btn">Se connecter</button>
+      </form>
+
+      <!-- SIGNUP -->
+      <form class="form-view" id="form-signup" onsubmit="handleSignup(event)">
+        <div class="msg" id="signup-msg"></div>
+        <div class="form-row">
+          <div class="field">
+            <label for="signup-prenom">Prénom</label>
+            <input type="text" id="signup-prenom" placeholder="Jean" required />
+          </div>
+          <div class="field">
+            <label for="signup-nom">Nom</label>
+            <input type="text" id="signup-nom" placeholder="Dupont" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="signup-email">Adresse e-mail</label>
+          <input type="email" id="signup-email" placeholder="votre@email.com" required />
+        </div>
+        <div class="field">
+          <label for="signup-pass">Mot de passe</label>
+          <input type="password" id="signup-pass" placeholder="Minimum 6 caractères" minlength="6" required />
+        </div>
+        <button type="submit" class="btn-primary" id="signup-btn">Créer mon compte</button>
+      </form>
+
     </div>
   </div>
 
-  <!-- Écran attente -->
-  <div class="card" id="pendingCard" style="display:none;">
-    <div class="pending-screen active">
-      <div class="pending-icon">⏳</div>
-      <h2>Compte en attente</h2>
-      <p>Votre inscription a bien été reçue.<br>Un administrateur va activer votre compte prochainement.</p>
-      <p style="margin-top:0.75rem;">Vous recevrez un email dès que votre accès est accordé.</p>
-      <button class="btn-secondary" onclick="handleSignOut()">Se déconnecter</button>
+  <!-- Pending box -->
+  <div class="pending-box" id="pending-box">
+    <div class="pending-icon">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="7" stroke="white" stroke-width="1.5"/>
+        <path d="M8 5v3.5M8 11v.4" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="pending-title">Compte en attente d'activation</div>
+      <div class="pending-desc">Votre demande a bien été reçue. Un administrateur validera votre accès prochainement.</div>
     </div>
   </div>
+
+  <div class="footer">© 2024 SAC Tournai · Accès réservé aux agents autorisés</div>
 </div>
 
 <script>
@@ -211,60 +326,47 @@
   const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
-  // Vérifier session existante au chargement
-  window.addEventListener('DOMContentLoaded', async () => {
-    const { data: { session } } = await sb.auth.getSession();
-    if (session) {
-      await redirectBasedOnProfile(session.user);
-    }
-  });
-
+  // ---- Tabs ----
   function switchTab(tab) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-    if (tab === 'login') {
-      document.querySelectorAll('.tab')[0].classList.add('active');
-      document.getElementById('loginTab').classList.add('active');
-    } else {
-      document.querySelectorAll('.tab')[1].classList.add('active');
-      document.getElementById('registerTab').classList.add('active');
-    }
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-signup').classList.toggle('active', tab === 'signup');
+    document.getElementById('form-login').classList.toggle('active', tab === 'login');
+    document.getElementById('form-signup').classList.toggle('active', tab === 'signup');
+    clearMsg('login-msg');
+    clearMsg('signup-msg');
   }
 
-  function showAlert(id, msg, type) {
+  // ---- Messages ----
+  function showMsg(id, type, text) {
     const el = document.getElementById(id);
-    el.textContent = msg;
-    el.className = 'alert ' + type;
+    el.className = 'msg ' + type;
+    el.textContent = text;
+  }
+  function clearMsg(id) {
+    const el = document.getElementById(id);
+    el.className = 'msg';
+    el.textContent = '';
   }
 
+  // ---- Pending screen ----
+  function showPending() {
+    document.querySelector('.card').style.display = 'none';
+    document.getElementById('pending-box').classList.add('show');
+  }
+
+  // ---- Redirect based on profile ----
   async function redirectBasedOnProfile(user) {
     try {
-      // Lire le profil directement par l'id de l'utilisateur
       const { data: profile, error } = await sb
         .from('profiles')
         .select('role, actif, org_id')
         .eq('id', user.id)
         .maybeSingle();
 
-      if (error) {
-        console.error('Erreur lecture profil:', error);
-        // Si erreur RLS, essayer de continuer quand même
-        showPending();
-        return;
-      }
+      if (error) { showPending(); return; }
+      if (!profile) { showPending(); return; }
+      if (!profile.actif) { showPending(); return; }
 
-      if (!profile) {
-        console.log('Profil introuvable');
-        showPending();
-        return;
-      }
-
-      if (!profile.actif) {
-        showPending();
-        return;
-      }
-
-      // Redirection selon le rôle
       const role = profile.role;
       if (role === 'admin' || role === 'chef') {
         window.location.href = 'admin.html';
@@ -276,28 +378,25 @@
         window.location.href = 'agent.html';
       }
     } catch (err) {
-      console.error('Exception:', err);
       showPending();
     }
   }
 
-  function showPending() {
-    document.getElementById('authCard').style.display = 'none';
-    document.getElementById('pendingCard').style.display = 'block';
-  }
-
-  async function handleLogin() {
-    const email    = document.getElementById('loginEmail').value.trim();
-    const password = document.getElementById('loginPassword').value;
-    if (!email || !password) { showAlert('loginAlert', 'Veuillez remplir tous les champs.', 'error'); return; }
-
-    const btn = document.getElementById('loginBtn');
+  // ---- Login ----
+  async function handleLogin(e) {
+    e.preventDefault();
+    clearMsg('login-msg');
+    const btn = document.getElementById('login-btn');
     btn.disabled = true;
     btn.textContent = 'Connexion…';
 
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    const email = document.getElementById('login-email').value.trim();
+    const pass  = document.getElementById('login-pass').value;
+
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+
     if (error) {
-      showAlert('loginAlert', 'Email ou mot de passe incorrect.', 'error');
+      showMsg('login-msg', 'error', 'E-mail ou mot de passe incorrect.');
       btn.disabled = false;
       btn.textContent = 'Se connecter';
       return;
@@ -308,67 +407,42 @@
     btn.textContent = 'Se connecter';
   }
 
-  async function handleRegister() {
-    const nomComplet = document.getElementById('registerNom').value.trim();
-    const email      = document.getElementById('registerEmail').value.trim();
-    const password   = document.getElementById('registerPassword').value;
-
-    if (!nomComplet || !email || !password) {
-      showAlert('registerAlert', 'Veuillez remplir tous les champs.', 'error');
-      return;
-    }
-    if (password.length < 6) {
-      showAlert('registerAlert', 'Le mot de passe doit faire au moins 6 caractères.', 'error');
-      return;
-    }
-
-    // Séparer prénom et nom
-    const parts = nomComplet.split(' ');
-    const prenom = parts[0] || '';
-    const nom    = parts.slice(1).join(' ') || '';
-
-    const btn = document.getElementById('registerBtn');
+  // ---- Signup ----
+  async function handleSignup(e) {
+    e.preventDefault();
+    clearMsg('signup-msg');
+    const btn = document.getElementById('signup-btn');
     btn.disabled = true;
     btn.textContent = 'Création…';
 
-    const { data, error } = await sb.auth.signUp({
+    const prenom = document.getElementById('signup-prenom').value.trim();
+    const nom    = document.getElementById('signup-nom').value.trim();
+    const email  = document.getElementById('signup-email').value.trim();
+    const pass   = document.getElementById('signup-pass').value;
+
+    const { error } = await sb.auth.signUp({
       email,
-      password,
+      password: pass,
       options: { data: { prenom, nom } }
     });
 
     if (error) {
-      showAlert('registerAlert', error.message, 'error');
+      showMsg('signup-msg', 'error', error.message || 'Une erreur est survenue.');
       btn.disabled = false;
       btn.textContent = 'Créer mon compte';
       return;
     }
 
-    showAlert('registerAlert', 'Compte créé ! En attente d\'activation.', 'success');
-    setTimeout(() => {
-      showPending();
-    }, 1500);
-
-    btn.disabled = false;
-    btn.textContent = 'Créer mon compte';
+    showPending();
   }
 
-  async function handleSignOut() {
-    await sb.auth.signOut();
-    document.getElementById('pendingCard').style.display = 'none';
-    document.getElementById('authCard').style.display = 'block';
-    switchTab('login');
-  }
-
-  // Écouter Enter sur les champs
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const loginTab = document.getElementById('loginTab');
-      const registerTab = document.getElementById('registerTab');
-      if (loginTab.classList.contains('active')) handleLogin();
-      else if (registerTab.classList.contains('active')) handleRegister();
+  // ---- Auto-login if already authenticated ----
+  (async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session?.user) {
+      await redirectBasedOnProfile(session.user);
     }
-  });
+  })();
 </script>
 </body>
 </html>
