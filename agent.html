@@ -330,16 +330,21 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 /* ── FOUILLER ── */
 .fouiller-section{padding:16px 20px;display:flex;flex-direction:column;gap:12px;}
 .fouiller-card {
-  background:#fff;border:1px solid var(--border);border-radius:14px;
-  padding:14px 16px;box-shadow:var(--shadow);
+  background:#fff;border:1px solid var(--border);border-radius:16px;
+  padding:16px;box-shadow:var(--shadow);
+  border-left:4px solid var(--red);
 }
-.fouiller-addr{font-weight:600;font-size:14px;margin-bottom:4px;}
-.fouiller-meta{font-size:11px;color:var(--muted);margin-bottom:4px;}
-.fouiller-actions{display:flex;gap:8px;margin-top:10px;}
-.btn-fouille{flex:1;padding:10px;border-radius:9px;border:none;cursor:pointer;font-weight:700;font-size:12px;letter-spacing:0.5px;}
-.btn-fouille-ok{background:var(--green-light);color:var(--green);}
-.btn-fouille-absent{background:var(--orange-light);color:var(--orange);}
-.btn-fouille:active{opacity:0.7;}
+.fouiller-addr{font-weight:800;font-size:15px;color:var(--navy);margin-bottom:4px;letter-spacing:-0.3px;}
+.fouiller-meta{font-size:11px;color:var(--muted);margin-bottom:2px;}
+.fouiller-actions{display:flex;gap:8px;margin-top:14px;}
+.btn-fouille{
+  flex:1;padding:12px 8px;border-radius:11px;border:none;cursor:pointer;
+  font-weight:800;font-size:13px;letter-spacing:0.2px;
+  font-family:'DM Sans',sans-serif;transition:opacity .15s;
+}
+.btn-fouille-ok{background:var(--green);color:#fff;}
+.btn-fouille-absent{background:#F59E0B;color:#fff;}
+.btn-fouille:active{opacity:0.75;transform:scale(0.98);}
 .maps-link {
   display:flex;align-items:center;justify-content:center;gap:7px;
   width:100%;margin-top:8px;padding:10px;
@@ -350,14 +355,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   text-align:center;padding:40px 20px;color:var(--muted);font-size:14px;
 }
 .confirm-box {
-  display:none;margin-top:10px;padding:12px;
-  background:rgba(196,98,90,0.07);
-  border:1px solid rgba(196,98,90,0.25);border-radius:10px;
+  display:none;margin-top:12px;padding:14px 12px;
+  background:linear-gradient(135deg,rgba(196,98,90,0.08),rgba(196,98,90,0.04));
+  border:1.5px solid rgba(196,98,90,0.3);border-radius:12px;
 }
-.confirm-title{font-size:13px;font-weight:700;color:var(--red);text-align:center;margin-bottom:8px;}
+.confirm-box.open{display:block;}
+.confirm-title{font-size:14px;font-weight:800;color:var(--red);text-align:center;margin-bottom:12px;letter-spacing:-0.3px;}
 .confirm-actions{display:flex;gap:8px;}
-.btn-confirm{flex:1;padding:10px;border-radius:8px;border:none;cursor:pointer;font-weight:700;font-size:13px;}
+.btn-confirm{flex:1;padding:12px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:13px;font-family:'DM Sans',sans-serif;}
 .btn-confirm-ok{background:var(--green);color:#fff;}
+/* Modal dépôts */
+.depot-modal-overlay{display:none;position:fixed;inset:0;background:rgba(25,36,56,0.55);z-index:500;align-items:flex-end;justify-content:center;}
+.depot-modal-overlay.open{display:flex;}
 .btn-confirm-cancel{background:var(--cream2);color:var(--muted);border:1px solid var(--border);}
 
 /* ── MISSIONS ── */
@@ -710,23 +719,27 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 
   <!-- MODAL AJOUT DÉPÔT -->
-  <div id="depotModal" style="display:none;position:fixed;inset:0;background:rgba(25,36,56,0.5);z-index:500;align-items:flex-end;justify-content:center;">
+  <div id="depotModal" class="depot-modal-overlay" onclick="if(event.target===this)closeDepotModal()">
     <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);">
-      <div style="font-size:17px;font-weight:800;color:var(--navy);margin-bottom:18px;text-align:center;">📍 Ajouter un dépôt fouillé</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+        <div style="font-size:17px;font-weight:800;color:var(--navy);">📍 Ajouter un dépôt fouillé</div>
+        <button onclick="closeDepotModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:0 4px;">✕</button>
+      </div>
       <button onclick="geolocDepot()" id="btnGeoDepot"
-        style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--navy);cursor:pointer;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
+        style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
         📡 Utiliser ma position GPS
       </button>
-      <div id="geoDepotStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:6px;min-height:16px;"></div>
-      <input id="depotAddrInput" type="text" placeholder="Ou tapez l'adresse manuellement…"
-        style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:16px;">
+      <div id="geoDepotStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px;min-height:16px;"></div>
+      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Ou tapez l'adresse</div>
+      <input id="depotAddrInput" type="text" placeholder="Ex: Rue de la Clef 12, Tournai"
+        style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:16px;">
       <div style="display:flex;gap:10px;">
         <button onclick="closeDepotModal()"
           style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
           Annuler
         </button>
         <button onclick="saveDepot()"
-          style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#B83232,#8B1A1A);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">
+          style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--red),#8B1A1A);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">
           ✅ Enregistrer
         </button>
       </div>
@@ -1473,13 +1486,20 @@ function renderFouillerList(){
     return;
   }
   el.innerHTML=[...pending].reverse().map(s=>{
-    const descHtml=s.desc?`<div class="fouiller-meta">💬 ${s.desc}</div>`:'';
-    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:140px;object-fit:cover">`:'';
+    const descHtml=s.desc?`<div class="fouiller-meta" style="margin-top:6px;font-size:12px;color:#555;">💬 ${s.desc}</div>`:'';
+    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:160px;object-fit:cover">`:'';
     const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
     return `<div class="fouiller-card" id="fc_${s.id}">
-      <div class="fouiller-addr">📍 ${s.addr}</div>
-      <div class="fouiller-meta">⏱ ${s.heure||''} — 👤 ${s.agentNom||'?'}</div>
-      ${descHtml}${photoHtml}
+      <div style="display:flex;align-items:flex-start;gap:10px;">
+        <div style="font-size:28px;line-height:1;flex-shrink:0;">📍</div>
+        <div style="flex:1;min-width:0;">
+          <div class="fouiller-addr">${s.addr}</div>
+          <div class="fouiller-meta">⏱ ${s.heure||'—'} &nbsp;·&nbsp; 👤 ${s.agentNom||'?'}</div>
+          ${descHtml}
+        </div>
+      </div>
+      ${photoHtml}
+      <a class="maps-link" href="${mapsUrl}" target="_blank" style="margin-top:12px;">🧭 Itinéraire Google Maps</a>
       <div class="fouiller-actions">
         <button class="btn-fouille btn-fouille-ok" onclick="demanderConfirm('${s.id}','fouille')">✅ Fouillé</button>
         <button class="btn-fouille btn-fouille-absent" onclick="demanderConfirm('${s.id}','absent')">🚫 Absent</button>
@@ -1491,7 +1511,6 @@ function renderFouillerList(){
           <button class="btn-confirm btn-confirm-cancel" onclick="annulerConfirm('${s.id}')">↩ Annuler</button>
         </div>
       </div>
-      <a class="maps-link" href="${mapsUrl}" target="_blank">🧭 Ouvrir dans Google Maps</a>
     </div>`;
   }).join('');
 }
@@ -1502,13 +1521,13 @@ function demanderConfirm(id,statut){
   const box=document.getElementById('confirm_'+id);
   const lbl=document.getElementById('confirm_label_'+id);
   if(box){
-    box.style.display='block';
+    box.classList.add('open');
     lbl.textContent=statut==='fouille'?'✅ Marquer comme fouillé ?':'🚫 Marquer comme absent ?';
   }
 }
 function annulerConfirm(id){
   const box=document.getElementById('confirm_'+id);
-  if(box)box.style.display='none';
+  if(box)box.classList.remove('open');
   delete _pendingStatut[id];
 }
 async function confirmerStatut(id){
@@ -1543,12 +1562,13 @@ async function saveSignalements(targetKey){
 let depots = [];
 
 function openDepotModal(){
-  document.getElementById('depotModal').style.display='flex';
+  document.getElementById('depotModal').classList.add('open');
   document.getElementById('depotAddrInput').value='';
   document.getElementById('geoDepotStatus').textContent='';
+  setTimeout(()=>document.getElementById('depotAddrInput').focus(),100);
 }
 function closeDepotModal(){
-  document.getElementById('depotModal').style.display='none';
+  document.getElementById('depotModal').classList.remove('open');
 }
 
 async function geolocDepot(){
