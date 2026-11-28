@@ -220,11 +220,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <thead>
           <tr>
             <th>DATE</th>
-            <th>SAC C</th>
-            <th>DOC C</th>
-            <th>SAC NC</th>
-            <th>DOC NC</th>
-            <th>TOTAL</th>
+            <th>BINÔMES</th>
+            <th>AGENTS</th>
+            <th>DÉPÔTS</th>
+            <th></th>
+            <th></th>
           </tr>
         </thead>
         <tbody id="recapBody">
@@ -462,60 +462,72 @@ async function reinitDepots() {
 // ══════════════════════════════════════════
 async function loadRecap() {
   try {
-    // Charger toutes les sessions de constats depuis Supabase
-    // On agrège depuis la table 'sessions' ou 'constats' selon la structure
-    // Structure supposée : table 'sessions' avec colonnes date, sacsC, docsC, sacsNC, docsNC, agent_id
-    const { data, error } = await sb.from('sessions').select('date, sacsC, docsC, sacsNC, docsNC').order('date', {ascending:false});
-    if (error) throw error;
+    // sessions_journee : id, org_id, agent_id, agent_nom, partenaire_id, partenaire_nom, binome_key, day_key, created_at
+    // day_key format : YYYY-MM-DD (string)
+    const { data: sessions, error: sErr } = await sb.from('sessions_journee')
+      .select('agent_id, partenaire_id, binome_key, day_key')
+      .order('day_key', {ascending:false});
+    if (sErr) throw sErr;
 
-    if (!data || !data.length) {
-      document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Aucune donnée</td></tr>';
+    // dépôts pour cross-référence
+    const { data: depots } = await sb.from('depots').select('day_key');
+
+    // Agrégation par jour ou mois
+    const aggMap = {};
+    (sessions || []).forEach(r => {
+      const key = recapMode === 'mois'
+        ? (r.day_key||'').substring(0,7)
+        : (r.day_key||'').substring(0,10);
+      if (!key) return;
+      if (!aggMap[key]) aggMap[key] = {binomes: new Set(), agents: new Set(), depots: 0};
+      if (r.binome_key) aggMap[key].binomes.add(r.binome_key);
+      if (r.agent_id) aggMap[key].agents.add(r.agent_id);
+      if (r.partenaire_id) aggMap[key].agents.add(r.partenaire_id);
+    });
+    // Compter dépôts par jour/mois
+    (depots || []).forEach(d => {
+      const key = recapMode === 'mois'
+        ? (d.day_key||'').substring(0,7)
+        : (d.day_key||'').substring(0,10);
+      if (key && aggMap[key]) aggMap[key].depots++;
+    });
+
+    // Finaliser (Sets → counts)
+    const rows = Object.entries(aggMap)
+      .map(([k,v]) => [k, {binomes: v.binomes.size, agents: v.agents.size, depots: v.depots}])
+      .sort((a,b) => b[0].localeCompare(a[0]));
+
+    if (!rows.length) {
+      document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Aucune session enregistrée</td></tr>';
       document.getElementById('recapChart').innerHTML = '';
       return;
     }
 
-    // Agrégation
-    const aggMap = {};
-    data.forEach(r => {
-      const key = recapMode === 'mois'
-        ? r.date.substring(0,7)  // YYYY-MM
-        : r.date.substring(0,10); // YYYY-MM-DD
-      if (!aggMap[key]) aggMap[key] = {sacsC:0,docsC:0,sacsNC:0,docsNC:0};
-      aggMap[key].sacsC  += (r.sacsC  || 0);
-      aggMap[key].docsC  += (r.docsC  || 0);
-      aggMap[key].sacsNC += (r.sacsNC || 0);
-      aggMap[key].docsNC += (r.docsNC || 0);
-    });
-
-    const rows = Object.entries(aggMap).sort((a,b) => b[0].localeCompare(a[0]));
-
     // Tableau
     document.getElementById('recapBody').innerHTML = rows.map(([key, v]) => {
-      const total = v.sacsC + v.docsC + v.sacsNC + v.docsNC;
       const label = recapMode === 'mois'
         ? (() => { const [y,m] = key.split('-'); return `${m}/${y}`; })()
         : (() => { const [y,m,j] = key.split('-'); return `${j}/${m}/${y}`; })();
       return `<tr>
         <td>${label}</td>
-        <td class="td-c">${v.sacsC}</td>
-        <td class="td-c">${v.docsC}</td>
-        <td class="td-nc">${v.sacsNC}</td>
-        <td class="td-nc">${v.docsNC}</td>
-        <td class="td-tot">${total}</td>
+        <td class="td-c">${v.binomes}</td>
+        <td class="td-c">${v.agents}</td>
+        <td class="td-nc">${v.depots}</td>
+        <td></td>
+        <td></td>
       </tr>`;
     }).join('');
 
     // Graphique (30 derniers groupes max)
     const chartRows = rows.slice(0,30).reverse();
-    const maxVal = Math.max(...chartRows.map(([,v]) => Math.max(v.sacsC, v.sacsNC)), 1);
+    const maxVal = Math.max(...chartRows.map(([,v]) => v.binomes), 1);
     document.getElementById('recapChart').innerHTML = chartRows.map(([key, v]) => {
-      const hC  = Math.max(2, Math.round((v.sacsC  / maxVal) * 72));
-      const hNC = Math.max(2, Math.round((v.sacsNC / maxVal) * 72));
+      const h = Math.max(2, Math.round((v.binomes / maxVal) * 72));
       const lbl = recapMode === 'mois' ? key.substring(5) : key.substring(5).replace('-','/');
       return `<div class="bar-group">
         <div style="display:flex;align-items:flex-end;gap:1px;">
-          <div class="bar-c" style="height:${hC}px;" title="Sac C: ${v.sacsC}"></div>
-          <div class="bar-nc" style="height:${hNC}px;" title="Sac NC: ${v.sacsNC}"></div>
+          <div class="bar-c" style="height:${h}px;" title="Binômes: ${v.binomes}"></div>
+          <div class="bar-nc" style="height:4px;" title="Dépôts: ${v.depots}"></div>
         </div>
         <div class="bar-lbl">${lbl}</div>
       </div>`;
@@ -523,7 +535,7 @@ async function loadRecap() {
 
   } catch(e) {
     console.error(e);
-    document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">⚠️ Erreur</td></tr>';
+    document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">⚠️ Erreur: ' + (e.message||e) + '</td></tr>';
   }
 }
 
