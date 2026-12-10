@@ -95,5 +95,35 @@ window.AppDB = function(sb){
       },{onConflict:'mission_id,day_key,agent_nom'}));
     }
   };
-  return {ctx, sig, mis, dayKey:dk};
+
+  // ── CONFIG (planning / horaires) : table config(cle, valeur texte JSON, org_id) ──
+  const cfg = {
+    async get(cle){
+      const r = await sb.from('config').select('valeur').eq('cle',cle).order('updated_at',{ascending:false}).limit(1);
+      const rows = chk(r)||[];
+      if(!rows.length||!rows[0].valeur) return null;
+      try{ return JSON.parse(rows[0].valeur); }catch(e){ return {html:rows[0].valeur}; }
+    },
+    async set(cle, obj){
+      const c = await ctx();
+      const valeur = JSON.stringify(obj);
+      const ex = chk(await sb.from('config').select('cle').eq('cle',cle).limit(1))||[];
+      if(ex.length) chk(await sb.from('config').update({valeur,updated_at:new Date().toISOString()}).eq('cle',cle));
+      else chk(await sb.from('config').insert({cle,valeur,org_id:c.org,updated_at:new Date().toISOString()}));
+    }
+  };
+
+  // ── DÉPÔTS FOUILLÉS (table depots) ──
+  const depot = {
+    async add(it){
+      const c = await ctx();
+      const r = await sb.from('depots').insert({
+        org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom, binome_key:it.binome||it.agentNom,
+        day_key:dk(), adresse:it.addr, heure:it.heure, envoye:false
+      }).select('id').maybeSingle();
+      return chk(r) && r.data.id;
+    },
+    async remove(id){ chk(await sb.from('depots').delete().eq('id',id)); }
+  };
+  return {ctx, sig, mis, cfg, depot, dayKey:dk};
 };

@@ -1528,6 +1528,7 @@ async function syncToSupabase(){
       sacs_nc:state.sacsNC,
       docs_nc:state.docsNC,
       distance:Math.round(state.distance),
+      partenaire:(currentPartenaire&&currentPartenaire!=='seul')?currentPartenaire:null,
       date_key:dayKey,
       updated_at:new Date().toISOString()
     }));
@@ -1633,7 +1634,8 @@ async function listenSignalements(){
 
   // Realtime today
   const key=sigKey();
-  const channel=sb.channel('agent-sig-'+key)
+  if(window._sigChan){try{sb.removeChannel(window._sigChan);}catch(e){}}
+  const channel=window._sigChan=sb.channel('agent-sig-'+key)
     .on('postgres_changes',{event:'*',schema:'public',table:'signalements',filter:`day_key=eq.${key}`},async payload=>{
       let todayList; try{todayList=await DB.sig.load(key);}catch(e){return;}
       todayList.forEach(x=>{x._dayKey=key;});
@@ -1669,6 +1671,7 @@ function clearTabNotif(){
 function renderFouillerList(){
   const el=document.getElementById('fouillerList');
   const pending=signalements.filter(s=>s.statut==='en_attente');
+  const hf=document.getElementById('headFouiller'); if(hf) hf.textContent=pending.length;
   if(!pending.length){
     el.innerHTML='<div class="empty-fouiller"><div style="font-size:36px;margin-bottom:10px">👍</div>Aucun dépôt à fouiller</div>';
     return;
@@ -1811,7 +1814,11 @@ function saveDepot(){
   if(!addr){showToast('⚠️ Veuillez indiquer une adresse');return;}
   const now=new Date();
   const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  depots.push({addr, time:hm, id:Date.now()});
+  const dep={addr, time:hm, id:Date.now()};
+  depots.push(dep);
+  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm})
+    .then(id=>{dep.dbId=id;saveLocal();})
+    .catch(e=>showError('⚠️ Dépôt gardé sur ton téléphone mais NON envoyé au chef : '+(e.message||e)));
   saveLocal();
   renderDepots();
   closeDepotModal();
@@ -1821,6 +1828,8 @@ function saveDepot(){
 }
 
 function deleteDepot(id){
+  const gone=depots.find(d=>d.id===id);
+  if(gone&&gone.dbId) DB.depot.remove(gone.dbId).catch(()=>{});
   depots=depots.filter(d=>d.id!==id);
   saveLocal();
   renderDepots();
@@ -1850,43 +1859,26 @@ function renderDepots(){
 }
 
 // ── PLANNING & HORAIRES ──
-async function loadPlanning(){
-  const content=document.getElementById('planningContent');
-  const periode=document.getElementById('planningPeriode');
+function renderDoc(v){
+  if(v&&v.html) return v.html;
+  const src=v&&(v.url||v.b64);
+  if(!src) return null;
+  return `<a href="${src}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;background:var(--navy);color:#fff;border-radius:12px;font-weight:700;font-size:13px;text-decoration:none;margin-bottom:10px;">📄 Ouvrir le PDF en plein écran</a><iframe src="${src}" style="width:100%;height:70vh;border:none;border-radius:12px;background:#fff;"></iframe>`;
+}
+async function loadDoc(cle,contentId,labelId,emoji,vide,labelKey){
+  const content=document.getElementById(contentId), label=document.getElementById(labelId);
   if(!content)return;
   try{
-    const {data}=await sb.from('config').select('value').eq('key','planning').maybeSingle();
-    if(data&&data.value&&data.value.html){
-      content.innerHTML=data.value.html;
-      if(data.value.periode)periode.textContent=data.value.periode;
-      else periode.textContent='';
-    } else {
-      content.innerHTML='<div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;"><div style="font-size:36px;margin-bottom:10px">📅</div>Aucun planning disponible.<br>L\'administrateur peut en ajouter depuis l\'interface admin.</div>';
-      periode.textContent='';
-    }
+    const v=await withTimeout(DB.cfg.get(cle));
+    const html=renderDoc(v);
+    if(html){ content.innerHTML=html; label.textContent=(v&&v[labelKey])||(v&&v.uploadedAt?'Mis à jour le '+new Date(v.uploadedAt).toLocaleDateString('fr-FR'):''); }
+    else { content.innerHTML=`<div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;"><div style="font-size:36px;margin-bottom:10px">${emoji}</div>${vide}<br>Le chef peut en ajouter depuis son tableau de bord.</div>`; label.textContent=''; }
   }catch(e){
-    content.innerHTML='<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px;">Impossible de charger le planning.</div>';
+    content.innerHTML='<div style="text-align:center;padding:16px;color:var(--red);font-size:13px;">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>';
   }
 }
-
-async function loadHoraires(){
-  const content=document.getElementById('horairesContent');
-  const mois=document.getElementById('horairesMois');
-  if(!content)return;
-  try{
-    const {data}=await sb.from('config').select('value').eq('key','horaires').maybeSingle();
-    if(data&&data.value&&data.value.html){
-      content.innerHTML=data.value.html;
-      if(data.value.mois)mois.textContent=data.value.mois;
-      else mois.textContent='';
-    } else {
-      content.innerHTML='<div style="text-align:center;padding:28px;color:var(--muted);font-size:13px;"><div style="font-size:36px;margin-bottom:10px">🕐</div>Aucun horaire disponible.<br>L\'administrateur peut en ajouter depuis l\'interface admin.</div>';
-      mois.textContent='';
-    }
-  }catch(e){
-    content.innerHTML='<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px;">Impossible de charger les horaires.</div>';
-  }
-}
+function loadPlanning(){ return loadDoc('planning','planningContent','planningPeriode','📅','Aucun planning disponible.','periode'); }
+function loadHoraires(){ return loadDoc('horaires','horairesContent','horairesMois','🕐','Aucun horaire disponible.','mois'); }
 
 // ── MISSIONS ──
 async function loadMissions(){
@@ -2347,11 +2339,8 @@ async function checkPartenaireOverlay() {
   }
   // Charger la liste des agents de l'org pour proposer
   try {
-    const { data } = await sb.from('profiles')
-      .select('prenom, nom')
-      .eq('actif', true)
-      .in('role', ['agent','chef'])
-      .order('prenom');
+    const { data, error } = await sb.rpc('appsac_partenaires');
+    if (error) console.warn('partenaires', error);
     agentsList = (data || [])
       .map(a => [a.prenom, a.nom].filter(Boolean).join(' '))
       .filter(n => n && n !== agentName);
@@ -2398,18 +2387,7 @@ function updatePartenaireDisplay() {
   el.textContent = currentPartenaire === 'seul' ? '🧑‍💼 Solo' : currentPartenaire ? `👥 ${currentPartenaire}` : '👥 Équipe';
 }
 
-async function updateSessionPartenaire(nom) {
-  try {
-    const d = new Date();
-    const dateKey = `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
-    await sb.from('agent_sessions').upsert({
-      agent_id: currentUser.id,
-      agent_nom: agentName,
-      date_key: dateKey,
-      partenaire: nom === 'seul' ? null : nom
-    }, { onConflict: 'agent_id,date_key', ignoreDuplicates: false });
-  } catch(e) { console.warn('partenaire upsert:', e); }
-}
+async function updateSessionPartenaire(nom) { await syncToSupabase(); }
 
 function openChangePartenaire() {
   renderAgentsLists();

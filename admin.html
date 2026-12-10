@@ -815,7 +815,7 @@
   async function loadProfiles() {
     const { data, error } = await sb
       .from('profiles')
-      .select('id, prenom, nom, email, role, actif, created_at')
+      .select('id, prenom, nom, email, role, role_pref, actif, created_at')
       .order('created_at', { ascending: false });
 
     if (error) { showToast('Erreur lors du chargement.', 'error'); return; }
@@ -844,16 +844,13 @@
         <div class="pending-info">
           <div class="pending-name">${esc(fullName(u))}</div>
           <div class="pending-email">${esc(u.email || '—')}</div>
+          <div class="pending-email" style="color:#7A4F00;font-weight:600;">Demande : ${u.role_pref==='pool' ? '🏛 Pôle administratif' : u.role_pref==='agent' ? '🚗 Agent de terrain' : '—'}</div>
         </div>
         <div class="pending-date">${timeAgo(u.created_at)}</div>
         <div class="pending-actions">
           <button class="btn-reject" onclick="rejectUser('${u.id}')">Rejeter</button>
           <select class="role-select" id="role-${u.id}">
-            <option value="agent">Agent</option>
-            <option value="chef">Chef</option>
-            <option value="admin">Admin</option>
-            <option value="pool">Pool</option>
-            <option value="proprete">Propreté</option>
+            ${['agent','chef','admin','pool','proprete'].map(r => `<option value="${r}" ${(u.role_pref||'agent')===r?'selected':''}>${capitalize(r)}</option>`).join('')}
           </select>
           <button class="btn-approve" onclick="approveUser('${u.id}')">✓ Activer</button>
         </div>

@@ -451,6 +451,7 @@ async function loadSignalements() {
   // Deduplicate
   const seen = new Set();
   all = all.filter(s => { if (seen.has(String(s.id))) return false; seen.add(String(s.id)); return true; });
+  all = all.filter(s => s.agentNom === currentUserName);
   all.sort((a, b) => Number(b.id) - Number(a.id));
   mySignalements = all;
   renderSignalHistory();

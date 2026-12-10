@@ -353,7 +353,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 <script>
 const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
-const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmd25xdGp3cWNhc3FtcWljeGN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MzI1MTgsImV4cCI6MjExMTQwODUxOH0.MHuduc6yT4fwttdR4OtqN1J0KarTtj8k7BzZ4QB0yaM';
+const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 const DB = AppDB(sb);
 
@@ -757,24 +757,25 @@ async function uploadPDF(type, input) {
   const file = input.files[0]; if (!file) return;
   showToast('⏳ Upload en cours…');
   try {
-    const fileName = `${type}_${Date.now()}.pdf`;
-    const { error: upErr } = await sb.storage.from('documents').upload(fileName, file, { upsert: true });
-    if (upErr) throw upErr;
-    const { data: { publicUrl } } = sb.storage.from('documents').getPublicUrl(fileName);
-    // Sauvegarder l'URL dans config
-    await sb.from('config').upsert({ key: type, value: { url: publicUrl, uploadedAt: new Date().toISOString() } });
-    showToast('✅ PDF uploadé et diffusé aux agents !');
+    let obj;
+    try {
+      const fileName = `${type}_${Date.now()}.pdf`;
+      const { error: upErr } = await sb.storage.from('documents').upload(fileName, file, { upsert: true });
+      if (upErr) throw upErr;
+      const { data: { publicUrl } } = sb.storage.from('documents').getPublicUrl(fileName);
+      obj = { url: publicUrl, uploadedAt: new Date().toISOString() };
+    } catch(se) {
+      // stockage non configuré : le PDF est gardé directement dans la base
+      if (file.size > 3 * 1024 * 1024) throw new Error('PDF trop lourd (max 3 Mo sans stockage)');
+      const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+      obj = { b64, uploadedAt: new Date().toISOString() };
+    }
+    await DB.cfg.set(type, obj);
+    showToast('✅ PDF diffusé aux agents !');
     loadPDF(type);
   } catch(e) {
     console.error(e);
-    // Fallback : stocker en base64 dans config si storage non configuré
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      await sb.from('config').upsert({ key: type, value: { b64: ev.target.result, uploadedAt: new Date().toISOString() } });
-      showToast('✅ PDF sauvegardé !');
-      loadPDF(type);
-    };
-    reader.readAsDataURL(file);
+    showToast('⚠️ Non envoyé : ' + (e.message || e));
   }
   input.value = '';
 }
@@ -782,22 +783,16 @@ async function uploadPDF(type, input) {
 async function loadPDF(type) {
   const contentEl = document.getElementById(type+'Content');
   try {
-    const { data } = await sb.from('config').select('value').eq('key', type).maybeSingle();
-    if (!data?.value) {
+    const val = await DB.cfg.get(type);
+    if (!val) {
       contentEl.innerHTML = `<div class="pdf-empty">📄 Aucun ${type==='planning'?'planning':'horaire'}<br><span style="font-size:11px;">Uploadez un PDF pour le diffuser aux agents</span></div>`;
       return;
     }
-    const val = data.value;
-    if (val.url) {
-      contentEl.innerHTML = `<iframe src="${val.url}" class="pdf-frame"></iframe>`;
-    } else if (val.b64) {
-      contentEl.innerHTML = `<iframe src="${val.b64}" class="pdf-frame"></iframe>`;
-    } else if (val.html) {
-      // Compatibilité ancien format texte
-      contentEl.innerHTML = `<div style="padding:14px;">${val.html}</div>`;
-    }
+    const src = val.url || val.b64;
+    if (src) contentEl.innerHTML = `<iframe src="${src}" class="pdf-frame"></iframe>`;
+    else if (val.html) contentEl.innerHTML = `<div style="padding:14px;">${val.html}</div>`;
   } catch(e) {
-    contentEl.innerHTML = '<div class="pdf-empty">⚠️ Erreur de chargement</div>';
+    contentEl.innerHTML = '<div class="pdf-empty">⚠️ Erreur de chargement : ' + (e.message||'') + '</div>';
   }
 }
 
