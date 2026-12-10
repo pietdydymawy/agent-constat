@@ -595,7 +595,8 @@ async function saveEdit(id) {
 
 // ── MISSIONS ──
 async function loadAgentsList() {
-  const { data: profiles } = await sb.from('profiles').select('id, prenom, nom, role').eq('actif', true).neq('role', 'pool');
+  const { data: profiles, error: pErr } = await sb.rpc('appsac_partenaires');
+  if (pErr) showToast('⚠️ Liste des agents : ' + pErr.message);
   const sel = document.getElementById('missionAgent');
   if (profiles && profiles.length) {
     profiles.forEach(p => {

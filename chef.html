@@ -627,8 +627,9 @@ function exportSignaux() {
 async function loadAgents() {
   if (agentsList.length) { renderAgentsGrid(); return; }
   try {
-    const { data } = await sb.from('profiles').select('prenom, nom').eq('actif', true).not('role','in','("admin","chef","pool","proprete")');
-    agentsList = (data || []).map(p => [p.prenom, p.nom].filter(Boolean).join(' '));
+    const { data, error } = await sb.rpc('appsac_partenaires');
+    if (error) throw error;
+    agentsList = (data || []).filter(p => p.role === 'agent').map(p => [p.prenom, p.nom].filter(Boolean).join(' '));
     renderAgentsGrid();
   } catch(e) { console.error(e); }
 }
