@@ -197,6 +197,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <button class="chef-tab" onclick="showChefTab('horaires')">
     <span class="chef-tab-icon">🕐</span>Horaires
   </button>
+  <button class="chef-tab" onclick="showChefTab('suivi')">
+    <span class="chef-tab-icon">🚲</span>Suivi
+  </button>
 </div>
 
 <!-- ═══ POINTS NOIRS ═══ -->
@@ -349,6 +352,24 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 </div>
 
+<!-- ═══ SUIVI VÉLOS / ENCOMBRANTS ═══ -->
+<div class="chef-pane" id="pane-suivi">
+  <div style="background:#fff;border-radius:16px;padding:14px;box-shadow:var(--shadow);">
+    <div style="font-weight:800;font-size:15px;color:var(--navy);margin-bottom:10px;">🚲🛋️ Historique vélos &amp; encombrants</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <select id="suiviType" onchange="renderSuivi()" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;"><option value="all">Vélos + encombrants</option><option value="velo">🚲 Vélos</option><option value="enc">🛋️ Encombrants</option></select>
+      <select id="suiviStatut" onchange="renderSuivi()" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;"><option value="all">Tous statuts</option><option value="actif">En cours</option><option value="cloture">Clôturés</option></select>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <input type="date" id="suiviDu" onchange="renderSuivi()" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;">
+      <input type="date" id="suiviAu" onchange="renderSuivi()" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;">
+    </div>
+    <button onclick="exportSuivi()" style="width:100%;padding:12px;border-radius:12px;border:none;background:var(--navy);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">⬇️ Exporter en CSV (ouvrable dans Excel)</button>
+    <div id="suiviCount" style="font-size:11px;color:var(--muted);margin-top:8px;"></div>
+  </div>
+  <div id="suiviList"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -400,7 +421,7 @@ function showChefTab(name) {
   document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-'+name).classList.add('active');
-  const idx = {points:0,recap:1,signaux:2,missions:3,planning:4,horaires:5}[name];
+  const idx = {points:0,recap:1,signaux:2,missions:3,planning:4,horaires:5,suivi:6}[name];
   document.querySelectorAll('.chef-tab')[idx].classList.add('active');
 
   if (name==='points') loadPointsNoirs();
@@ -409,6 +430,7 @@ function showChefTab(name) {
   if (name==='missions') { loadMissionsActives(); loadAgents(); }
   if (name==='planning') loadPDF('planning');
   if (name==='horaires') loadPDF('horaires');
+  if (name==='suivi') loadSuivi();
 }
 
 // ══════════════════════════════════════════
@@ -608,6 +630,79 @@ async function viderSignaux() {
   } catch(e) { console.error(e); showToast('⚠️ ' + (e.message || 'Erreur')); }
 }
 
+// ══════════════════════════════════════════
+// SUIVI VÉLOS / ENCOMBRANTS
+// ══════════════════════════════════════════
+let suiviData = [];
+function escS(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function loadSuivi() {
+  const el = document.getElementById('suiviList');
+  el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">⏳ Chargement…</div>';
+  try {
+    const [v, e, k] = await Promise.all([
+      sb.from('velos_abandonnes').select('*').order('date_etiquette',{ascending:false}),
+      sb.from('encombrants').select('*').order('date_courrier',{ascending:false}),
+      sb.from('suivi_verifications').select('*').order('created_at',{ascending:true})
+    ]);
+    if (v.error) throw v.error; if (e.error) throw e.error;
+    const verifs = {}; // SQL-28 pas encore lancé => on continue sans
+    (k.data||[]).forEach(x => { (verifs[x.type+'_'+x.objet_id] = verifs[x.type+'_'+x.objet_id] || []).push(x); });
+    suiviData = [
+      ...(v.data||[]).map(x => ({type:'velo', id:x.id, agent:x.agent_nom, adresse:x.adresse, desc:x.description, photo:x.photo, date:x.date_etiquette, rappel:x.date_rappel, statut:x.statut, verifs:verifs['velo_'+x.id]||[]})),
+      ...(e.data||[]).map(x => ({type:'enc',  id:x.id, agent:x.agent_nom, adresse:x.adresse, desc:x.description, photo:x.photo, date:x.date_courrier,  rappel:x.date_rappel, statut:x.statut, verifs:verifs['enc_'+x.id]||[]}))
+    ].sort((a,b) => new Date(b.date) - new Date(a.date));
+    renderSuivi();
+  } catch(err) { el.innerHTML = '<div style="padding:20px;color:#E74C3C;font-size:12px;">⚠️ '+escS(err.message||err)+'</div>'; }
+}
+function suiviFiltre() {
+  const t = document.getElementById('suiviType').value, s = document.getElementById('suiviStatut').value;
+  const du = document.getElementById('suiviDu').value, au = document.getElementById('suiviAu').value;
+  return suiviData.filter(x => {
+    if (t!=='all' && x.type!==t) return false;
+    if (s!=='all' && x.statut!==s) return false;
+    const d = new Date(x.date);
+    if (du && d < new Date(du+'T00:00:00')) return false;
+    if (au && d > new Date(au+'T23:59:59')) return false;
+    return true;
+  });
+}
+const fdt = d => new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function renderSuivi() {
+  const list = suiviFiltre();
+  document.getElementById('suiviCount').textContent = list.length + ' dossier(s)';
+  const el = document.getElementById('suiviList');
+  if (!list.length) { el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted);font-size:13px;">Aucun dossier</div>'; return; }
+  el.innerHTML = list.map(x => {
+    const ico = x.type==='velo' ? '🚲' : '🛋️';
+    const ver = x.verifs.map(v => {
+      const col = v.resultat==='present' ? '#E74C3C' : '#27AE60';
+      return '<div style="font-size:12px;margin-top:6px;padding-left:8px;border-left:3px solid '+col+'"><b style="color:'+col+'">'+(v.resultat==='present'?'Toujours là':'Plus là')+'</b> · '+fdt(v.created_at)+' · '+escS(v.agent_nom||'')+'<div style="color:var(--muted)">'+escS(v.commentaire||'')+'</div>'+(v.photo?'<img src="'+v.photo+'" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-top:4px;">':'')+'</div>';
+    }).join('');
+    return '<div style="background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px;">'+
+      '<div style="font-weight:800;font-size:13px;color:var(--navy);">'+ico+' '+escS(x.adresse)+'</div>'+
+      (x.desc?'<div style="font-size:12px;color:var(--muted);margin-top:2px;">'+escS(x.desc)+'</div>':'')+
+      '<div style="font-size:11px;color:var(--muted);margin-top:4px;">'+(x.type==='velo'?'🏷️ Étiquette':'📮 Courrier')+' le '+fdt(x.date)+' · '+escS(x.agent||'')+' · rappel '+new Date(x.rappel).toLocaleDateString('fr-FR')+'</div>'+
+      '<div style="font-size:11px;font-weight:700;margin-top:4px;color:'+(x.statut==='actif'?'#E67E22':'#27AE60')+'">'+(x.statut==='actif'?'⏳ En cours':'✅ Clôturé')+'</div>'+
+      (x.photo?'<img src="'+x.photo+'" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-top:6px;">':'')+ver+'</div>';
+  }).join('');
+}
+function exportSuivi() {
+  const list = suiviFiltre();
+  if (!list.length) { showToast('Rien à exporter'); return; }
+  const q = s => '"' + String(s==null?'':s).replace(/"/g,'""').replace(/\r?\n/g,' ') + '"';
+  const lines = ['Type;Adresse;Description;Agent;Date étiquette/courrier;Date rappel;Statut;N° vérification;Date vérification;Agent vérificateur;Résultat;Commentaire'];
+  list.forEach(x => {
+    const base = [x.type==='velo'?'Vélo':'Encombrant', x.adresse, x.desc, x.agent, fdt(x.date), new Date(x.rappel).toLocaleDateString('fr-FR'), x.statut==='actif'?'En cours':'Clôturé'].map(q);
+    if (!x.verifs.length) lines.push(base.concat(['','','','','']).join(';'));
+    else x.verifs.forEach((v,i) => lines.push(base.concat([q(i+1), q(fdt(v.created_at)), q(v.agent_nom), q(v.resultat==='present'?'Toujours là':'Plus là'), q(v.commentaire)]).join(';')));
+  });
+  const blob = new Blob(['\ufeff'+lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'suivi_velos_encombrants_'+new Date().toISOString().split('T')[0]+'.csv';
+  a.click();
+}
+
 function exportSignaux() {
   if (!allSignaux.length) { showToast('Aucun signalement à exporter'); return; }
   const lines = ['Heure,Agent,Adresse,Description,Statut'];
@@ -629,9 +724,13 @@ async function loadAgents() {
   try {
     const { data, error } = await sb.rpc('appsac_partenaires');
     if (error) throw error;
-    agentsList = (data || []).filter(p => p.role === 'agent').map(p => [p.prenom, p.nom].filter(Boolean).join(' '));
+    const all = data || [];
+    let sel = all.filter(p => p.role === 'agent');
+    if (!sel.length) sel = all;   // aucun profil « agent » : on propose tous les comptes actifs
+    agentsList = sel.map(p => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean);
+    if (!agentsList.length) showToast('⚠️ Aucun agent trouvé (SQL-26 lancé ? comptes validés ?)');
     renderAgentsGrid();
-  } catch(e) { console.error(e); }
+  } catch(e) { console.error(e); showToast('⚠️ Liste des agents : ' + (e.message || e)); }
 }
 
 function renderAgentsGrid() {

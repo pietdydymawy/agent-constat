@@ -369,10 +369,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <label class="form-label">Description</label>
     <textarea class="form-textarea" id="missionDesc" placeholder="Instructions, objectifs…"></textarea>
 
-    <label class="form-label">Agent cible</label>
-    <select class="form-select" id="missionAgent">
-      <option value="">— Choisir un agent —</option>
-    </select>
+    <label class="form-label">Assignée à (un ou plusieurs agents)</label>
+    <div id="missionAgentGrid" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
 
     <label class="form-label">Date limite (optionnel)</label>
     <input class="form-input" type="date" id="missionDateFin">
@@ -666,27 +664,37 @@ async function saveEdit(id) {
 }
 
 // ── MISSIONS ──
+let poolAgents = [], poolSel = new Set();
 async function loadAgentsList() {
   const { data: profiles, error: pErr } = await sb.rpc('appsac_partenaires');
   if (pErr) showToast('⚠️ Liste des agents : ' + pErr.message);
-  const sel = document.getElementById('missionAgent');
-  if (profiles && profiles.length) {
-    profiles.forEach(p => {
-      const name = [p.prenom, p.nom].filter(Boolean).join(' ') || 'Agent';
-      const opt = document.createElement('option');
-      opt.value = name; opt.textContent = name;
-      sel.appendChild(opt);
-    });
-  }
+  const all = profiles || [];
+  let sel = all.filter(p => p.role === 'agent');
+  if (!sel.length) sel = all;
+  poolAgents = sel.map(p => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean);
+  renderPoolAgents();
+}
+function renderPoolAgents() {
+  const g = document.getElementById('missionAgentGrid'); if (!g) return;
+  const chip = (name, label) => {
+    const on = poolSel.has(name);
+    return '<button type="button" data-n="' + name.replace(/"/g,'&quot;') + '" onclick="togglePoolAgent(this.dataset.n)" style="padding:8px 12px;border-radius:9px;border:1.5px solid #192438;background:' + (on?'#192438':'#fff') + ';color:' + (on?'#fff':'#192438') + ';font-weight:600;font-size:12px;cursor:pointer">' + label + '</button>';
+  };
+  g.innerHTML = chip('tous','👥 Tous') + poolAgents.map(n => chip(n, n.replace(/</g,'&lt;'))).join('');
+}
+function togglePoolAgent(n) {
+  if (n === 'tous') { poolSel.clear(); poolSel.add('tous'); }
+  else { poolSel.delete('tous'); if (poolSel.has(n)) poolSel.delete(n); else poolSel.add(n); }
+  renderPoolAgents();
 }
 
 async function envoyerMission() {
   const titre = document.getElementById('missionTitre').value.trim();
   const desc   = document.getElementById('missionDesc').value.trim();
-  const agent  = document.getElementById('missionAgent').value;
   const dateFin= document.getElementById('missionDateFin').value;
   if (!titre) { showToast('Entrez un titre pour la mission'); return; }
-  if (!agent)  { showToast('Choisissez un agent'); return; }
+  if (!poolSel.size) { showToast('Choisissez au moins un agent (ou Tous)'); return; }
+  const agent = poolSel.has('tous') ? 'tous' : [...poolSel].join(', ');
 
   const btn = document.querySelector('[onclick="envoyerMission()"]');
   btn.textContent = '⏳ Envoi…'; btn.disabled = true;
@@ -696,10 +704,10 @@ async function envoyerMission() {
 
     document.getElementById('missionTitre').value = '';
     document.getElementById('missionDesc').value = '';
-    document.getElementById('missionAgent').value = '';
+    poolSel.clear(); renderPoolAgents();
     document.getElementById('missionDateFin').value = '';
 
-    showToast(`✅ Mission envoyée à ${agent} !`);
+    showToast(`✅ Mission envoyée à ${agent === 'tous' ? 'tous les agents' : agent} !`);
     loadMissionHisto();
   } catch(e) {
     console.error(e);

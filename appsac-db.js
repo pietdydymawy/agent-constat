@@ -31,6 +31,7 @@ window.AppDB = function(sb){
     async add(dayKey, it){
       const c = await ctx();
       const r = await sb.from('signalements').insert({
+        id: it.id || (Date.now()*1000 + Math.floor(Math.random()*1000)),
         org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom||'?', day_key:dayKey,
         date_label:it.dateLabel||'', heure:it.heure||'', adresse:it.addr,
         description:it.desc||'', photo_url:it.photo||null, statut:it.statut||'en_attente',
