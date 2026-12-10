@@ -293,8 +293,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <div class="hero-card">
     <div class="hero-icon">♻️</div>
     <div class="hero-title">Collectes Ipalle</div>
-    <div class="hero-sub">Tape une rue ou une commune pour connaître la zone et les prochaines collectes PMC et papiers-cartons (Tournai 2026).</div>
+    <div class="hero-sub">Collectes PMC et papiers-cartons de Tournai (calendriers 2026 et 2027).</div>
   </div>
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <button type="button" id="ipSubBtn_verif" onclick="ipSub('verif')" style="flex:1;padding:11px 6px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;border:1.5px solid #192438">📝 Vérification constat</button>
+    <button type="button" id="ipSubBtn_terrain" onclick="ipSub('terrain')" style="flex:1;padding:11px 6px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;border:1.5px solid #192438">📍 Prochaines collectes</button>
+  </div>
+  <div id="ipSub_verif">
+    <div class="form-card">
+      <div style="font-size:12px;color:#5D6D7E;margin-bottom:10px">Pour rédiger ou vérifier un constat : indique la rue, la date des faits et le type de collecte, tu vois les passages avant et après.</div>
+      <div id="ipVerifForm"></div>
+    </div>
+  </div>
+  <div id="ipSub_terrain" style="display:none">
   <div class="form-card">
     <label class="form-label">Rue ou commune</label>
     <input class="form-input" type="search" id="ipSearch" placeholder="Ex. Rue Saint-Jacques, Kain, Froyennes…" autocomplete="off" oninput="ipSearch(this.value)">
@@ -304,6 +315,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <label class="form-label">Calendrier complet d'une zone</label>
     <div id="ipZoneBtns" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
     <div id="ipZoneDetail"></div>
+  </div>
   </div>
 </div>
 
@@ -432,7 +444,16 @@ function ipSearch(v){
   const el=document.getElementById('ipResult');
   el.innerHTML = (v && v.trim().length>=3) ? ipalleFicheHTML(v) : '';
 }
+function ipSub(w){
+  ['verif','terrain'].forEach(v=>{
+    document.getElementById('ipSub_'+v).style.display=v===w?'':'none';
+    const b=document.getElementById('ipSubBtn_'+v); const on=v===w;
+    b.style.background=on?'#192438':'#fff'; b.style.color=on?'#fff':'#192438';
+  });
+}
 function ipInit(){
+  const f=document.getElementById('ipVerifForm');
+  if(f&&!f.children.length){ f.innerHTML=ipalleVerifFormHTML(); ipalleVerifType('cart'); ipSub('verif'); }
   const b=document.getElementById('ipZoneBtns'); if(b.children.length) return;
   b.innerHTML=Object.keys(IPALLE).map(id=>{const z=IPALLE[id];return `<button onclick="ipZone('${id}')" id="ipzb${id}" style="padding:7px 12px;border-radius:10px;border:1.5px solid ${z.c};background:#fff;color:#1A2332;font-weight:700;font-size:12px;cursor:pointer">${z.nom}</button>`;}).join('');
 }

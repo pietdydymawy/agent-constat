@@ -6463,7 +6463,7 @@ Object.values(IPALLE).forEach(z=>{z.pmc=z.cal[IPALLE_ANNEE].pmc;z.cart=z.cal[IPA
 function ipDates(z,type){const out=[];for(const y of IPALLE_ANNEES){const c=IPALLE[z].cal[y];if(c)c[type].forEach(s=>out.push(ipDate(s,y)));}return out.sort((a,b)=>a-b);}
 // La zone a-t-elle une collecte de ce type (pmc|cart) à cette date ?
 function ipHas(z,type,date){const c=IPALLE[z].cal[date.getFullYear()];if(!c)return false;const k=String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0');return c[type].includes(k);}
-function ipNorm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’`]/g,"'").replace(/œ/g,'oe').replace(/\s+/g,' ').trim();}
+function ipNorm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’`'\-]/g,' ').replace(/œ/g,'oe').replace(/\s+/g,' ').trim();}
 function ipDate(str,year){const [d,m]=str.split('/').map(Number);return new Date(year||IPALLE_ANNEE,m-1,d);}
 // Recherche une rue ou une commune. Renvoie [{id,commune,rue,note}]
 function ipalleChercher(q){
@@ -6501,4 +6501,58 @@ function ipalleFicheHTML(q){
       '<div style="font-size:15px;font-weight:800;color:#192438">'+z.nom+'</div><div style="margin-top:6px">'+chips+'</div>'+partiel+
       lignes('PMC','🟢',id,'pmc')+lignes('Papiers-cartons','🟤',id,'cart')+'</div>';
   }).join('');
+}
+
+// ── VÉRIFICATION D'UN CONSTAT : collectes autour d'une date, pour une rue et un type ──
+// Formulaire partagé (agent + pool). Un seul formulaire par page (ids ipv*).
+function ipalleVerifFormHTML(){
+  const st='width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #D9D2C3;border-radius:10px;font-size:15px;background:#fff;margin-bottom:10px';
+  const lb='display:block;font-size:12px;font-weight:700;color:#192438;margin:0 0 4px';
+  const bt=(v,t)=>'<button type="button" id="ipvT_'+v+'" onclick="ipalleVerifType(\''+v+'\')" style="flex:1;padding:11px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;border:1.5px solid #192438;background:#fff;color:#192438">'+t+'</button>';
+  return '<label style="'+lb+'">Rue (ou commune)</label>'+
+    '<input type="search" id="ipvRue" placeholder="Ex. Grand Place" autocomplete="off" oninput="ipalleVerifRun()" style="'+st+'">'+
+    '<label style="'+lb+'">Date des faits</label>'+
+    '<input type="date" id="ipvDate" onchange="ipalleVerifRun()" oninput="ipalleVerifRun()" style="'+st+'">'+
+    '<label style="'+lb+'">Type de collecte</label>'+
+    '<div style="display:flex;gap:8px;margin-bottom:12px">'+bt('pmc','🟢 PMC')+bt('cart','🟤 Cartons')+'</div>'+
+    '<div id="ipvResult"></div>';
+}
+let ipvType='cart';
+function ipalleVerifType(t){
+  ipvType=t;
+  ['pmc','cart'].forEach(v=>{const b=document.getElementById('ipvT_'+v);if(!b)return;const on=v===t;b.style.background=on?'#192438':'#fff';b.style.color=on?'#fff':'#192438';});
+  ipalleVerifRun();
+}
+function ipalleVerifRun(){
+  const el=document.getElementById('ipvResult'); if(!el) return;
+  const q=(document.getElementById('ipvRue').value||'').trim();
+  const ds=document.getElementById('ipvDate').value;
+  el.innerHTML=ipalleVerifHTML(q,ds,ipvType);
+}
+function ipalleVerifHTML(q,ds,type){
+  if(q.length<3||!ds) return '<div style="font-size:12px;color:#9B8E7A">Renseigne la rue, la date et le type de collecte.</div>';
+  const res=ipalleChercher(q);
+  if(!res.length) return '<div style="color:#C0392B;font-size:13px">❌ Rue ou commune introuvable dans le calendrier Ipalle de Tournai</div>';
+  const [Y,M,D]=ds.split('-').map(Number); const t0=new Date(Y,M-1,D);
+  const fmt=d=>d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const ecart=d=>{const n=Math.round((d-t0)/864e5);return n===0?'le jour même':(n<0?'il y a '+(-n)+' j':'+'+n+' j')+' ';};
+  const lib=type==='pmc'?'PMC':'Papiers-cartons';
+  const byZone={}; res.forEach(r=>{(byZone[r.id]=byZone[r.id]||[]).push(r);});
+  const li=(d,c)=>'<div style="font-size:13px;padding:3px 0 3px 8px;border-left:3px solid '+c+';margin:3px 0;text-transform:capitalize">'+fmt(d)+' <span style="color:#9B8E7A;text-transform:none;font-size:11px">('+ecart(d)+')</span></div>';
+  return Object.keys(byZone).sort((a,b)=>a-b).map(id=>{
+    const z=IPALLE[id]; const m=byZone[id];
+    const all=ipDates(id,type);
+    const hors=Y<IPALLE_ANNEES[0]||Y>IPALLE_ANNEES[IPALLE_ANNEES.length-1];
+    const avant=all.filter(d=>d<t0).slice(-2), meme=all.filter(d=>+d===+t0), apres=all.filter(d=>d>t0).slice(0,2);
+    const noms=m.slice(0,4).map(r=>ipEsc(r.rue||('Commune : '+r.commune))+(r.rue?' ('+ipEsc(r.commune)+')':'')).join(', ')+(m.length>4?'…':'');
+    let corps;
+    if(hors) corps='<div style="font-size:12px;color:#B9770E">⚠️ Calendrier non disponible pour '+Y+' (années disponibles : '+IPALLE_ANNEES.join(', ')+').</div>';
+    else corps=
+      '<div style="font-size:12px;font-weight:800;color:#192438;margin-top:8px">'+(type==='pmc'?'🟢':'🟤')+' '+lib+' — collectes autour du '+fmt(t0)+'</div>'+
+      (meme.length?'<div style="background:#FDEDEC;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;font-weight:800;color:#C0392B">⚠️ Collecte '+lib+' ce jour-là</div>':'<div style="font-size:12px;color:#5D6D7E;margin:6px 0">Pas de collecte '+lib+' ce jour-là.</div>')+
+      '<div style="font-size:11px;font-weight:700;color:#9B8E7A;margin-top:4px">Avant</div>'+(avant.length?avant.map(d=>li(d,z.c)).join(''):'<div style="font-size:12px;color:#9B8E7A;padding-left:8px">— aucune dans le calendrier</div>')+
+      '<div style="font-size:11px;font-weight:700;color:#9B8E7A;margin-top:6px">Après</div>'+(apres.length?apres.map(d=>li(d,z.c)).join(''):'<div style="font-size:12px;color:#9B8E7A;padding-left:8px">— aucune dans le calendrier</div>');
+    return '<div style="border:1.5px solid '+z.c+'66;border-left:6px solid '+z.c+';border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff">'+
+      '<div style="font-size:15px;font-weight:800;color:#192438">'+z.nom+'</div><div style="font-size:11px;color:#9B8E7A;margin-top:2px">'+noms+'</div>'+corps+'</div>';
+  }).join('')+'<div style="font-size:10.5px;color:#9B8E7A">Hors collectes recyparc. Source : calendriers officiels Ipalle.</div>';
 }
