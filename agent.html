@@ -1529,7 +1529,9 @@ function showTab(name){
   if(btns[idx])btns[idx].classList.add('active');
   // Carte toujours visible — invalider la taille au changement d'onglet
   setTimeout(()=>{if(map)map.invalidateSize();},100);
-  if(name==='fouiller') clearTabNotif();
+  // La pastille « À fouiller » reste tant qu'il reste des dépôts en attente (elle ne disparaît plus à l'ouverture de l'onglet)
+  { const p=(signalements||[]).filter(s=>s.statut==='en_attente').length; if(p) showTabNotif(p); else clearTabNotif(); }
+  if(name!=='missions' && agentName) loadMissions();
   if(name==='depots') renderDepots();
   if(name==='missions'){loadMissions();renderPM();}
   if(name==='suivi'){showSuiviTab('encombrants');}
