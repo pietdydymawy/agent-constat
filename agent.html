@@ -183,10 +183,18 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .tab-badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E74C3C;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px #fff;}
 .tab-t.active {background:var(--navy);color:rgba(255,255,255,0.8);}
 .tab-notif {
-  position:absolute;top:3px;right:50%;transform:translateX(80%);
-  background:var(--red);color:#fff;border-radius:10px;
-  font-size:9px;font-weight:700;padding:1px 5px;
+  position:absolute;top:2px;right:calc(50% - 22px);
+  min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+  background:#E74C3C;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;
+  box-shadow:0 0 0 2px #fff;
 }
+/* cartes « À fouiller » compactes */
+.fouiller-card{padding:10px 12px !important;border-radius:12px !important;margin-bottom:8px;}
+.fouiller-card .fouiller-addr{font-size:14px;margin-bottom:1px;}
+.fouiller-card .maps-link{padding:7px !important;margin-top:6px !important;font-size:11px !important;}
+.fouiller-card .fouiller-actions{margin-top:8px;}
+.fouiller-card .btn-fouille{padding:9px 6px !important;font-size:13px !important;}
+.fouiller-comment{width:100%;box-sizing:border-box;min-height:44px;margin-bottom:8px;padding:8px 10px;border:1.5px solid var(--border);border-radius:9px;font-family:inherit;font-size:13px;resize:vertical;}
 
 /* CARTE PERMANENTE */
 .map-permanent {
@@ -1740,6 +1748,7 @@ function clearTabNotif(){
 function renderFouillerList(){
   const el=document.getElementById('fouillerList');
   const pending=signalements.filter(s=>s.statut==='en_attente');
+  if(pending.length) showTabNotif(pending.length); else clearTabNotif();
   const hf=document.getElementById('headFouiller'); if(hf) hf.textContent=pending.length;
   if(!pending.length){
     el.innerHTML='<div class="empty-fouiller"><div style="font-size:36px;margin-bottom:10px">👍</div>Aucun dépôt à fouiller</div>';
@@ -1747,11 +1756,11 @@ function renderFouillerList(){
   }
   el.innerHTML=[...pending].reverse().map(s=>{
     const descHtml=s.desc?`<div class="fouiller-meta" style="margin-top:6px;font-size:12px;color:#555;">💬 ${s.desc}</div>`:'';
-    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:160px;object-fit:cover">`:'';
+    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:'';
     const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
     return `<div class="fouiller-card" id="fc_${s.id}">
       <div style="display:flex;align-items:flex-start;gap:10px;">
-        <div style="font-size:28px;line-height:1;flex-shrink:0;">📍</div>
+        <div style="font-size:22px;line-height:1;flex-shrink:0;">📍</div>
         <div style="flex:1;min-width:0;">
           <div class="fouiller-addr">${s.addr}</div>
           <div class="fouiller-meta">⏱ ${s.heure||'—'} &nbsp;·&nbsp; 👤 ${s.agentNom||'?'}</div>
@@ -1766,6 +1775,7 @@ function renderFouillerList(){
       </div>
       <div class="confirm-box" id="confirm_${s.id}">
         <div class="confirm-title" id="confirm_label_${s.id}">⚠️ Confirmer ?</div>
+        <textarea class="fouiller-comment" id="confirm_comment_${s.id}" placeholder="Commentaire (optionnel)…"></textarea>
         <div class="confirm-actions">
           <button class="btn-confirm btn-confirm-ok" onclick="confirmerStatut('${s.id}')">✅ Confirmer</button>
           <button class="btn-confirm btn-confirm-cancel" onclick="annulerConfirm('${s.id}')">↩ Annuler</button>
@@ -1800,6 +1810,7 @@ async function confirmerStatut(id){
   s.fouillePar=agentName;
   s.fouilleHeure=nowHM();
   s.fouilleDate=nowLabel();
+  s.fouilleCommentaire=((document.getElementById('confirm_comment_'+id)||{}).value||'').trim();
   s.photo=null;
   await saveSignalements(s._dayKey||sigKey());
   renderFouillerList();
@@ -1810,7 +1821,7 @@ async function saveSignalements(targetKey){
   try{
     for(const m of signalements.filter(x=>(x._dayKey||sigKey())===(targetKey||sigKey()))){
       if(m.statut!=='en_attente'){
-        await DB.sig.patch(m.id,{statut:m.statut,fouillePar:m.fouillePar,fouilleHeure:m.fouilleHeure,fouilleDate:m.fouilleDate,photo:null});
+        await DB.sig.patch(m.id,{statut:m.statut,fouillePar:m.fouillePar,fouilleHeure:m.fouilleHeure,fouilleDate:m.fouilleDate,fouilleCommentaire:m.fouilleCommentaire||'',photo:null});
       }
     }
   }catch(e){console.error('saveSignalements',e);showError('⚠️ Statut non enregistré : '+(e.message||e));}
@@ -2147,6 +2158,7 @@ function renderMySignalements(){
         <span class="sig-status ${stClass}">${stLabel}</span>
       </div>
       ${s.desc?`<div style="font-size:11px;color:var(--muted);margin-top:3px">💬 ${s.desc}</div>`:''}
+      ${s.fouilleCommentaire?`<div style="font-size:11px;color:var(--navy);margin-top:3px">📝 ${escH(s.fouilleCommentaire)}</div>`:''}
     </div>`;
   }).join('');
 }

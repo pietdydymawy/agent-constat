@@ -563,7 +563,8 @@ function renderSignalHistory() {
                   : s.statut === 'absent'  ? `🚫 Absent — ${s.fouillePar}${s.fouilleHeure ? ' · ' + s.fouilleHeure : ''}`
                   : '⏳ En attente';
     const descHtml = s.desc ? `<div style="font-size:11px;color:var(--muted);margin:3px 0">💬 ${s.desc}</div>` : '';
-    const photoHtml = s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover">` : '';
+    const comHtml = s.fouilleCommentaire ? `<div style="font-size:11px;color:#192438;margin:3px 0">📝 ${String(s.fouilleCommentaire).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</div>` : '';
+    const photoHtml = (s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover">` : '') + comHtml;
     const isOwn = s.agentNom === currentUserName;
     const actHtml = (s.statut === 'en_attente' && isOwn)
       ? `<div class="hist-actions">

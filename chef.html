@@ -599,7 +599,7 @@ async function loadSignaux() {
     allSignaux = (await DB.sig.load(todayKey())).map(x => ({
       id: x.id, agent_nom: x.agentNom, heure: x.heure, adresse: x.addr,
       description: x.desc, photo_url: x.photo, statut: x.statut, source: x.source,
-      fouille_par: x.fouillePar, fouille_heure: x.fouilleHeure
+      fouille_par: x.fouillePar, fouille_heure: x.fouilleHeure, fouille_commentaire: x.fouilleCommentaire
     })).sort((p, q) => (p.heure || '').localeCompare(q.heure || ''));
     renderSignaux();
   } catch(e) {
@@ -621,6 +621,7 @@ function renderSignaux() {
       (s.description ? '<div style="font-size:12px;color:var(--muted);margin-top:2px">💬 ' + escS(s.description) + '</div>' : '') +
       '<div style="font-size:11px;color:var(--muted);margin-top:4px">' + (s.source==='chef' ? '⚡ Chef' : '👤 ' + escS(s.agent_nom||'')) + ' · ' + escS(s.heure||'') + '</div>' +
       '<div style="font-size:12px;margin-top:4px">' + st + '</div>' +
+      (s.fouille_commentaire ? '<div style="font-size:12px;color:var(--navy);margin-top:2px">📝 ' + escS(s.fouille_commentaire) + '</div>' : '') +
       (s.photo_url ? '<img src="' + s.photo_url + '" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:6px">' : '') +
       '</div>';
   }).join('');
@@ -742,9 +743,9 @@ function exportSignaux() {
   exportChoix({
     titre: 'Signalements du ' + d,
     fichier: 'signalements_' + new Date().toISOString().split('T')[0],
-    colonnes: ['Heure','Origine','Agent','Adresse','Description','Statut','Fouillé par','Heure fouille'],
+    colonnes: ['Heure','Origine','Agent','Adresse','Description','Statut','Fouillé par','Heure fouille','Commentaire fouille'],
     lignes: allSignaux.map(s => [s.heure, s.source==='chef' ? 'Chef' : 'Agent', s.agent_nom, s.adresse, s.description,
-      s.statut==='fouille' ? 'Fouillé' : s.statut==='absent' ? 'Absent' : 'En attente', s.fouille_par, s.fouille_heure])
+      s.statut==='fouille' ? 'Fouillé' : s.statut==='absent' ? 'Absent' : 'En attente', s.fouille_par, s.fouille_heure, s.fouille_commentaire])
   });
 }
 

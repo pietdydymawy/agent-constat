@@ -20,7 +20,7 @@ window.AppDB = function(sb){
     id:r.id, addr:r.adresse||'', desc:r.description||'', photo:r.photo_url||null,
     agentNom:r.agent_nom||'', heure:r.heure||'', dateLabel:r.date_label||'',
     statut:r.statut||'en_attente', fouillePar:r.fouille_par||null,
-    fouilleHeure:r.fouille_heure||null, fouilleDate:r.fouille_date||null,
+    fouilleHeure:r.fouille_heure||null, fouilleDate:r.fouille_date||null, fouilleCommentaire:r.fouille_commentaire||'',
     source:r.source||'', _dayKey:r.day_key
   });
   const sig = {
@@ -48,7 +48,14 @@ window.AppDB = function(sb){
       if('fouilleHeure' in f) u.fouille_heure=f.fouilleHeure;
       if('fouilleDate' in f) u.fouille_date=f.fouilleDate;
       if('photo' in f) u.photo_url=f.photo;
-      chk(await sb.from('signalements').update(u).eq('id',id));
+      if('fouilleCommentaire' in f) u.fouille_commentaire=f.fouilleCommentaire||null;
+      const r1 = await sb.from('signalements').update(u).eq('id',id);
+      if(r1.error && 'fouille_commentaire' in u && /column|schema cache/i.test(r1.error.message||'')){
+        delete u.fouille_commentaire;   // SQL-31 pas encore lancé : on enregistre le statut sans commentaire
+        chk(await sb.from('signalements').update(u).eq('id',id));
+        return;
+      }
+      chk(r1);
     },
     async remove(id){ chk(await sb.from('signalements').delete().eq('id',id)); },
     async removeChefDay(dayKey){ chk(await sb.from('signalements').delete().eq('day_key',dayKey).eq('source','chef')); }
