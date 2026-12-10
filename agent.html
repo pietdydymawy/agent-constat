@@ -1166,10 +1166,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
           <div style="font-size:11px;color:#9B8E7A;">Journée en solo</div>
         </div>
       </button>
-      <div id="agentsPartenaireList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <select id="partSel" onchange="onPartSel(this)" style="width:100%;padding:13px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:#192438;outline:none;">
+        <option value="">Choisir un collègue…</option>
+      </select>
     </div>
     <div style="display:flex;gap:8px;">
-      <input type="text" id="partenaireCustomInput" placeholder="Autre personne..." style="flex:1;padding:11px 14px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
+      <input type="text" id="partenaireCustomInput" placeholder="Autre personne (hors liste)…" style="flex:1;padding:11px 14px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
       <button onclick="setPartenaireCustom()" style="padding:11px 16px;background:#192438;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">OK</button>
     </div>
   </div>
@@ -1187,10 +1189,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <span style="font-size:18px;">🧑‍💼</span>
         <div style="font-weight:700;font-size:13px;color:#192438;">Seul(e)</div>
       </button>
-      <div id="agentsPartenaireList2" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <select id="partSel2" onchange="onPartSel(this)" style="width:100%;padding:13px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:#192438;outline:none;">
+        <option value="">Choisir un collègue…</option>
+      </select>
     </div>
     <div style="display:flex;gap:8px;">
-      <input type="text" id="partenaireCustomInput2" placeholder="Autre personne..." style="flex:1;padding:10px 12px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
+      <input type="text" id="partenaireCustomInput2" placeholder="Autre personne (hors liste)…" style="flex:1;padding:10px 12px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
       <button onclick="setPartenaireCustom2()" style="padding:10px 14px;background:#192438;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">OK</button>
     </div>
   </div>
@@ -1702,6 +1706,15 @@ async function loadHistorique(){
     if(r.partenaire) d.p.add(r.partenaire);
     d.sc+=r.sacs_c||0; d.sn+=r.sacs_nc||0; d.dc+=r.docs_c||0; d.dn+=r.docs_nc||0; d.dist+=r.distance||0;
   });
+  // journées déclarées par un collègue qui m'a choisi comme partenaire
+  try{
+    const lr=await sb.rpc('appsac_sessions_liees');
+    if(!lr.error) (lr.data||[]).forEach(x=>{
+      const own=days[x.date_key];
+      if(own){ own.p.add(x.agent_nom); }
+      else{ days[x.date_key]={p:new Set([x.agent_nom]),sc:x.sacs_c||0,sn:x.sacs_nc||0,dc:x.docs_c||0,dn:x.docs_nc||0,dist:x.distance||0,lie:x.agent_nom}; }
+    });
+  }catch(e){}
   const keys=Object.keys(days).sort().reverse();
   if(!keys.length){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucune journée enregistrée</div>'; return; }
   box.innerHTML=keys.map(k=>{
@@ -1712,6 +1725,7 @@ async function loadHistorique(){
       <div style="font-weight:800;font-size:13px;color:var(--navy);text-transform:capitalize;">${lib}</div>
       <div style="font-size:13px;margin-top:4px;">👥 ${col}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn} · ${formatDist(d.dist)}</div>
+      ${d.lie?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">Journée saisie par ${d.lie} — chiffres de ${d.lie}</div>`:''}
     </div>`;
   }).join('');
 }
@@ -2637,20 +2651,33 @@ async function checkPartenaireOverlay() {
     updatePartenaireDisplay();
     return;
   }
-  // Charger la liste des agents de l'org pour proposer
-  try {
-    const { data, error } = await sb.rpc('appsac_partenaires');
-    if (error) console.warn('partenaires', error);
-    agentsList = (data || [])
-      .map(a => [a.prenom, a.nom].filter(Boolean).join(' '))
-      .filter(n => n && n !== agentName);
-  } catch(e) {}
+  await loadAgentsList();
   renderAgentsLists();
   document.getElementById('partOverlayName').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
   document.getElementById('partenaireOverlay').style.display = 'flex';
 }
 
+async function loadAgentsList() {
+  if (agentsList.length) return;
+  try {
+    const { data, error } = await sb.rpc('appsac_partenaires');
+    if (error) { console.warn('partenaires', error); showToast('Liste des collègues indisponible : ' + (error.message||'')); }
+    agentsList = (data || [])
+      .map(a => [a.prenom, a.nom].filter(Boolean).join(' '))
+      .filter(n => n && n.toLowerCase() !== (agentName||'').toLowerCase());
+  } catch(e) { console.warn(e); }
+}
+
+function onPartSel(sel) { if (sel.value) setPartenaire(sel.value); }
+
 function renderAgentsLists() {
+  ['partSel','partSel2'].forEach(id => {
+    const el = document.getElementById(id); if (!el) return;
+    el.innerHTML = '<option value="">' + (agentsList.length ? 'Choisir un collègue…' : 'Aucun collègue trouvé') + '</option>' +
+      agentsList.map(n => '<option value="' + n.replace(/"/g,'&quot;') + '"' + (n === currentPartenaire ? ' selected' : '') + '>' + n + '</option>').join('');
+  });
+}
+function renderAgentsListsOld() {
   const html = agentsList.map(n => `
     <button onclick="setPartenaire('${n.replace(/'/g,"\\'")}',this)" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;width:100%;transition:all .15s;" onmouseover="this.style.borderColor='#192438'" onmouseout="this.style.borderColor='#E0D9CE'">
       <span style="font-size:18px;">👤</span>
@@ -2690,7 +2717,8 @@ function updatePartenaireDisplay() {
 
 async function updateSessionPartenaire(nom) { await syncToSupabase(); }
 
-function openChangePartenaire() {
+async function openChangePartenaire() {
+  await loadAgentsList();
   renderAgentsLists();
   document.getElementById('changePartenaireOverlay').style.display = 'flex';
 }
