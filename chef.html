@@ -157,51 +157,131 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   .card-header{padding:9px 14px 7px;}
   .tab-content,.pane{padding-top:10px;}
 }
+
+/* ══════════ REFONTE PRO ══════════ */
+:root{--line:#E3DED3;--ink2:#5F6B7A;--ok:#157347;--bad:#B42318;--warn:#B54708;
+  --shadow:0 1px 2px rgba(25,36,56,.06),0 4px 14px rgba(25,36,56,.05);}
+body{max-width:none;margin:0;display:grid;min-height:100vh;
+  grid-template-columns:248px minmax(0,1fr);grid-template-rows:auto auto 1fr;
+  grid-template-areas:"head head" "nav kpi" "nav main";background:#F4F2EC;column-gap:0;}
+.chef-header{grid-area:head;display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  background:var(--navy);border-bottom:3px solid var(--gold-dark);padding:12px 28px !important;margin:0;}
+.chef-brand{display:flex;align-items:center;gap:12px;}
+.chef-logo{width:40px;height:40px;}
+.chef-brand-name{font-size:17px;font-weight:800;letter-spacing:-.2px;}
+.chef-brand-sub{font-size:10px;letter-spacing:.8px;color:#C9B27A;font-weight:600;text-transform:none;}
+.chef-right{display:flex;align-items:center;gap:18px;}
+.chef-clockbox{text-align:right;line-height:1.15;}
+.chef-clock{font-size:20px;font-variant-numeric:tabular-nums;color:#fff;font-weight:700;letter-spacing:0;}
+.chef-date{font-size:11px;color:#AEB9CC;}
+.btn-back{padding:8px 14px;font-size:12px;border-radius:8px;}
+.btn-back:hover{background:rgba(255,255,255,.2);color:#fff;}
+
+/* navigation latérale */
+.chef-tabs{grid-area:nav;position:sticky;top:0;align-self:start;height:calc(100vh - 66px);overflow-y:auto;
+  background:#fff;border-right:1px solid var(--line);border-bottom:none;display:flex;flex-direction:column;gap:2px;padding:14px 12px;z-index:10;}
+.nav-group{font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);padding:14px 10px 6px;}
+.nav-group:first-child{padding-top:4px;}
+.chef-tab{flex-direction:row !important;align-items:center;gap:11px !important;width:100%;text-align:left;padding:10px 12px !important;
+  border:none;border-left:3px solid transparent;border-radius:8px;margin:0 !important;
+  font-size:13.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink2);}
+.chef-tab-icon{font-size:17px;width:22px;text-align:center;}
+.chef-tab:hover{background:#F4F2EC;color:var(--navy);}
+.chef-tab.active{background:#EEF1F7;color:var(--navy);font-weight:700;border-left-color:var(--navy2);border-bottom-color:transparent !important;}
+
+/* indicateurs */
+.kpi-row{grid-area:kpi;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:22px 28px 6px;max-width:1100px;width:100%;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);}
+.kpi-lbl{font-size:11px;font-weight:600;color:var(--ink2);letter-spacing:.2px;}
+.kpi-val{font-size:30px;font-weight:800;color:var(--navy);line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums;}
+.kpi-val.kpi-alert{color:var(--bad);}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* zone principale */
+.chef-pane{grid-area:main;padding:16px 28px 48px;max-width:1100px;width:100%;gap:16px;}
+.card,.chart-wrap,.mission-form,.pdf-zone,.mission-item,.signal-item{border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);}
+.card-title,.chart-title,.pdf-title,.mission-form-title{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--navy);}
+.section-label{font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--navy);}
+.badge-count{background:var(--navy2);}
+.mission-form-title{color:var(--navy);}
+
+/* boutons : une seule hiérarchie */
+.btn-send,.btn-create-mission,.btn-export,.btn-upload{background:var(--navy);color:#fff;border:none;border-radius:10px;font-weight:700;letter-spacing:.2px;}
+.btn-create-mission{background:var(--navy2);color:#fff;}
+.btn-send:hover,.btn-create-mission:hover,.btn-export:hover,.btn-upload:hover{background:#0F1828;}
+.btn-vider,.btn-reset{border-radius:10px;color:var(--bad);border:1.5px solid #E7B5AF;background:#fff;}
+.btn-retirer{border-radius:8px;}
+.toggle-row,.sub-tabs{background:#E9E5DB;border-radius:10px;box-shadow:none;max-width:460px;}
+.toggle-btn.active{background:#fff;color:var(--navy);box-shadow:var(--shadow);}
+.form-input,.form-textarea,.form-select{border-radius:10px;border:1.5px solid var(--line);}
+.form-input:focus{border-color:var(--navy2);box-shadow:0 0 0 3px rgba(30,52,96,.12);}
+.agent-check.selected{background:var(--navy2);border-color:var(--navy2);}
+
+/* tableaux & listes */
+.recap-table th{background:#F7F5F0;font-size:10.5px;color:var(--ink2);padding:10px 12px;}
+.recap-table td{padding:11px 12px;}
+.recap-table tbody tr:hover{background:#FAF8F3;}
+.pn-item{padding:14px 18px;}
+.pn-addr{font-size:14.5px;}
+.mission-item,.signal-item{padding:14px 18px;}
+.signal-item{border-left:4px solid var(--navy2);}
+.empty-state{color:var(--muted);}
+.pdf-frame{height:72vh;}
+
+/* tablette / téléphone : navigation horizontale compacte, sans défilement caché */
+@media (max-width:860px){
+  body{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "nav" "kpi" "main";}
+  .chef-header{padding:10px 14px !important;}
+  .chef-brand-sub,.chef-date{display:none;}
+  .chef-tabs{position:static;height:auto;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px 12px;border-right:none;border-bottom:1px solid var(--line);}
+  .nav-group{display:none;}
+  .chef-tab{width:auto;flex:1 1 calc(33.333% - 6px);justify-content:center;flex-direction:column !important;gap:3px !important;padding:8px 4px !important;font-size:11px;text-align:center;border-left:none;border-bottom:3px solid transparent;border-radius:8px;}
+  .chef-tab.active{border-left:none;border-bottom-color:var(--gold-dark) !important;}
+  .chef-tab-lbl{line-height:1.15;}
+  .kpi-row{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 12px 0;gap:10px;}
+  .kpi-val{font-size:24px;}
+  .chef-pane{padding:14px 12px 40px;}
+}
 </style>
 </head>
 <body>
 
 <!-- HEADER -->
-<div class="chef-header">
-  <div class="chef-header-top">
-    <div class="chef-brand">
-      <img src="appsac-logo.png" class="chef-logo" alt="AppSac">
-      <div class="chef-title-block">
-        <div class="chef-brand-name">Chef d'équipe</div>
-        <div class="chef-brand-sub">Tableau de bord</div>
-      </div>
-    </div>
-    <div class="chef-right">
-      <div class="chef-clock" id="chefClock">--:--:--</div>
-      <button class="btn-back" onclick="window.location.href='auth.html'">← Retour</button>
+<header class="chef-header">
+  <div class="chef-brand">
+    <img src="appsac-logo.png" class="chef-logo" alt="AppSac">
+    <div>
+      <div class="chef-brand-name">Chef d'équipe</div>
+      <div class="chef-brand-sub">Service des Sanctions Administratives · Tournai</div>
     </div>
   </div>
-</div>
+  <div class="chef-right">
+    <div class="chef-clockbox"><div class="chef-clock" id="chefClock">--:--:--</div><div class="chef-date" id="chefDate"></div></div>
+    <button class="btn-back" onclick="window.location.href='auth.html'">← Retour</button>
+  </div>
+</header>
 
-<!-- TABS -->
-<div class="chef-tabs">
-  <button class="chef-tab active" onclick="showChefTab('points')">
-    <span class="chef-tab-icon">📍</span>Points noirs
-  </button>
-  <button class="chef-tab" onclick="showChefTab('recap')">
-    <span class="chef-tab-icon">📊</span>Récap
-  </button>
-  <button class="chef-tab" onclick="showChefTab('signaux')">
-    <span class="chef-tab-icon">📣</span>Signaux
-  </button>
-  <button class="chef-tab" onclick="showChefTab('missions')">
-    <span class="chef-tab-icon">🎯</span>Missions
-  </button>
-  <button class="chef-tab" onclick="showChefTab('planning')">
-    <span class="chef-tab-icon">📅</span>Planning
-  </button>
-  <button class="chef-tab" onclick="showChefTab('horaires')">
-    <span class="chef-tab-icon">🕐</span>Horaires
-  </button>
-  <button class="chef-tab" onclick="showChefTab('suivi')">
-    <span class="chef-tab-icon">🚲</span>Suivi
-  </button>
-</div>
+<!-- NAVIGATION -->
+<nav class="chef-tabs">
+  <div class="nav-group">Terrain</div>
+  <button class="chef-tab active" data-tab="points" onclick="showChefTab('points')"><span class="chef-tab-icon">📍</span><span class="chef-tab-lbl">Points noirs</span></button>
+  <button class="chef-tab" data-tab="signaux" onclick="showChefTab('signaux')"><span class="chef-tab-icon">📣</span><span class="chef-tab-lbl">Signaux</span></button>
+  <button class="chef-tab" data-tab="suivi" onclick="showChefTab('suivi')"><span class="chef-tab-icon">🚲</span><span class="chef-tab-lbl">Encombrants &amp; vélos</span></button>
+  <div class="nav-group">Pilotage</div>
+  <button class="chef-tab" data-tab="missions" onclick="showChefTab('missions')"><span class="chef-tab-icon">🎯</span><span class="chef-tab-lbl">Missions</span></button>
+  <button class="chef-tab" data-tab="recap" onclick="showChefTab('recap')"><span class="chef-tab-icon">📊</span><span class="chef-tab-lbl">Récap</span></button>
+  <div class="nav-group">Documents</div>
+  <button class="chef-tab" data-tab="planning" onclick="showChefTab('planning')"><span class="chef-tab-icon">📅</span><span class="chef-tab-lbl">Planning</span></button>
+  <button class="chef-tab" data-tab="horaires" onclick="showChefTab('horaires')"><span class="chef-tab-icon">🕐</span><span class="chef-tab-lbl">Horaires</span></button>
+</nav>
+
+<!-- VUE D'ENSEMBLE -->
+<section class="kpi-row" id="kpiRow">
+  <div class="kpi"><div class="kpi-lbl">Sacs aujourd'hui</div><div class="kpi-val" id="kpiSacs">–</div><div class="kpi-sub" id="kpiSacsSub">&nbsp;</div></div>
+  <div class="kpi"><div class="kpi-lbl">Dépôts à fouiller</div><div class="kpi-val" id="kpiSig">–</div><div class="kpi-sub" id="kpiSigSub">&nbsp;</div></div>
+  <div class="kpi"><div class="kpi-lbl">Missions en cours</div><div class="kpi-val" id="kpiMis">–</div><div class="kpi-sub" id="kpiMisSub">&nbsp;</div></div>
+  <div class="kpi"><div class="kpi-lbl">Vélos &amp; encombrants</div><div class="kpi-val" id="kpiSuivi">–</div><div class="kpi-sub" id="kpiSuiviSub">&nbsp;</div></div>
+</section>
 
 <!-- ═══ POINTS NOIRS ═══ -->
 <div class="chef-pane active" id="pane-points">
@@ -417,14 +497,44 @@ function tickClock() {
     String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
 }
 setInterval(tickClock, 1000); tickClock();
+(function(){ const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); const el=document.getElementById('chefDate'); if(el) el.textContent=d.charAt(0).toUpperCase()+d.slice(1); })();
+
+// ── VUE D'ENSEMBLE (4 indicateurs) ──
+async function loadKpis() {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
+  const d = new Date(); const dk = d.getFullYear()+'_'+String(d.getMonth()+1).padStart(2,'0')+'_'+String(d.getDate()).padStart(2,'0');
+  try {
+    const r = await sb.from('agent_sessions').select('sacs_c, sacs_nc').eq('date_key', dk);
+    if (!r.error) {
+      const c = (r.data||[]).reduce((s,x)=>s+(x.sacs_c||0),0), nc = (r.data||[]).reduce((s,x)=>s+(x.sacs_nc||0),0), t = c+nc;
+      set('kpiSacs', t); set('kpiSacsSub', t ? Math.round(c*100/t)+' % conformes · '+nc+' NC' : 'aucun relevé');
+    }
+  } catch(e) {}
+  try {
+    const l = await DB.sig.load(todayKey()); const p = l.filter(x => x.statut==='en_attente').length;
+    set('kpiSig', p); set('kpiSigSub', l.length+' signalé(s) aujourd\'hui');
+    document.getElementById('kpiSig').classList.toggle('kpi-alert', p>0);
+  } catch(e) {}
+  try {
+    const m = await DB.mis.list(); const dkk = dk;
+    const faites = m.filter(x => x.validations && x.validations[dkk] && Object.keys(x.validations[dkk]).length).length;
+    set('kpiMis', m.length); set('kpiMisSub', faites+' validée(s) aujourd\'hui');
+  } catch(e) {}
+  try {
+    const a = await sb.from('velos_abandonnes').select('id',{count:'exact',head:true}).eq('statut','actif');
+    const b = await sb.from('encombrants').select('id',{count:'exact',head:true}).eq('statut','actif');
+    if (!a.error && !b.error) { set('kpiSuivi', (a.count||0)+(b.count||0)); set('kpiSuiviSub', (b.count||0)+' encombrant(s) · '+(a.count||0)+' vélo(s)'); }
+  } catch(e) {}
+}
+setInterval(() => { if (!document.hidden) loadKpis(); }, 60000);
 
 // ── TABS ──
 function showChefTab(name) {
   document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-'+name).classList.add('active');
-  const idx = {points:0,recap:1,signaux:2,missions:3,planning:4,horaires:5,suivi:6}[name];
-  document.querySelectorAll('.chef-tab')[idx].classList.add('active');
+  const tb = document.querySelector('.chef-tab[data-tab="'+name+'"]'); if (tb) tb.classList.add('active');
+  window.scrollTo({top:0});
 
   if (name==='points') loadPointsNoirs();
   if (name==='recap') loadRecap();
@@ -990,6 +1100,7 @@ async function loadPDF(type) {
 
   // Charger l'onglet initial
   loadPointsNoirs();
+  loadKpis();
 })();
 </script>
 </body>
