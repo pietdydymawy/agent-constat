@@ -2233,7 +2233,9 @@ function showSuiviTab(tab) {
 // ─── VÉRIFICATION AU RAPPEL (historique conservé) ───
 let _verif=null, _verifPhotoB64=null;
 function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function openVerifModal(type,id,adresse){
+const _adrV={};
+function openVerifModal(type,id){
+  const adresse=_adrV[type+id]||'';
   _verif={type,id,res:null}; _verifPhotoB64=null;
   document.getElementById('verifTitre').textContent=(type==='velo'?'🚲 Vélo — ':'🛋️ Encombrant — ')+adresse;
   document.getElementById('verifComment').value='';
@@ -2386,7 +2388,7 @@ async function loadVelos() {
 }
 
 function renderVelos(list, verifs) {
-  verifs=verifs||{};
+  verifs=verifs||{}; list.forEach(v=>{_adrV['velo'+v.id]=v.adresse;});
   const el=document.getElementById('velosList');
   if(!list.length){
     el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🚲 Aucun vélo enregistré</div>';
@@ -2412,7 +2414,7 @@ function renderVelos(list, verifs) {
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📅 Rappel le ${dateRappelStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
-          ${v.statut==='actif'?`<button onclick="openVerifModal('velo',${v.id},'${escH(v.adresse).replace(/'/g,"&#39;")}')" style="padding:6px 12px;border-radius:8px;border:none;background:${expire?'#E74C3C':'var(--navy)'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerVelo(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
+          ${v.statut==='actif'?`<button onclick="openVerifModal('velo',${v.id})" style="padding:6px 12px;border-radius:8px;border:none;background:${expire?'#E74C3C':'var(--navy)'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerVelo(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
         </div>
       </div>
     </div>`;
@@ -2506,7 +2508,7 @@ async function loadEncombrants() {
 }
 
 function renderEncombrants(list, verifs) {
-  verifs=verifs||{};
+  verifs=verifs||{}; list.forEach(v=>{_adrV['enc'+v.id]=v.adresse;});
   const el=document.getElementById('encombrantsList');
   if(!list.length){
     el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🛋️ Aucun encombrant enregistré</div>';
@@ -2530,7 +2532,7 @@ function renderEncombrants(list, verifs) {
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📮 Courrier déposé le ${dateCourStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
-          ${v.statut==='actif'?`<button onclick="openVerifModal('enc',${v.id},'${escH(v.adresse).replace(/'/g,"&#39;")}')" style="padding:6px 12px;border-radius:8px;border:none;background:${urgent?'#E74C3C':'#7B3FA0'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerEncombrant(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
+          ${v.statut==='actif'?`<button onclick="openVerifModal('enc',${v.id})" style="padding:6px 12px;border-radius:8px;border:none;background:${urgent?'#E74C3C':'#7B3FA0'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerEncombrant(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
         </div>
       </div>
     </div>`;
