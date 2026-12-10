@@ -532,6 +532,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div class="header-right">
       <div class="gps-dot" id="gpsDot" style="display:none"></div>
       <div class="mode-badge" id="modeBadge"></div>
+      <button class="btn-logout" id="btnRetourMenu" onclick="window.location.href='auth.html'" style="display:none">← Retour</button>
       <button class="btn-logout" onclick="deconnexion()">Déco</button>
     </div>
   </div>
@@ -2606,6 +2607,7 @@ async function deconnexion(){
   }
 
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
+  if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
   loadMissions(); setInterval(()=>{ if(!document.hidden) loadMissions(); },60000);
