@@ -592,6 +592,24 @@ async function loadSignaux() {
     showToast('⚠️ Signaux : ' + (e.message || 'erreur'));
   }
 }
+function renderSignaux() {
+  const el = document.getElementById('signauxList');
+  const cnt = document.getElementById('signalCount');
+  if (cnt) cnt.textContent = allSignaux.length;
+  if (!allSignaux.length) { el.innerHTML = '<div class="empty-state">Aucun signalement pour aujourd\'hui</div>'; return; }
+  el.innerHTML = allSignaux.map(s => {
+    const st = s.statut === 'fouille' ? '<span style="color:#27AE60;font-weight:700">✅ Fouillé par ' + escS(s.fouille_par||'') + (s.fouille_heure ? ' · ' + escS(s.fouille_heure) : '') + '</span>'
+             : s.statut === 'absent' ? '<span style="color:#E67E22;font-weight:700">🚫 Absent — ' + escS(s.fouille_par||'') + (s.fouille_heure ? ' · ' + escS(s.fouille_heure) : '') + '</span>'
+             : '<span style="color:#E74C3C;font-weight:700">⏳ En attente</span>';
+    return '<div class="signal-item">' +
+      '<div style="font-weight:800;font-size:13px;color:var(--navy)">📍 ' + escS(s.adresse) + '</div>' +
+      (s.description ? '<div style="font-size:12px;color:var(--muted);margin-top:2px">💬 ' + escS(s.description) + '</div>' : '') +
+      '<div style="font-size:11px;color:var(--muted);margin-top:4px">' + (s.source==='chef' ? '⚡ Chef' : '👤 ' + escS(s.agent_nom||'')) + ' · ' + escS(s.heure||'') + '</div>' +
+      '<div style="font-size:12px;margin-top:4px">' + st + '</div>' +
+      (s.photo_url ? '<img src="' + s.photo_url + '" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:6px">' : '') +
+      '</div>';
+  }).join('');
+}
 async function envoyerSignalUrgent() {
   const addr = document.getElementById('signalAddr').value.trim();
   const desc = document.getElementById('signalDesc').value.trim();
