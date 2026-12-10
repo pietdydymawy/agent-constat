@@ -532,7 +532,7 @@ async function envoyerSignalement() {
     const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
     const list = (existing && existing.list) ? [...existing.list, newItem] : [newItem];
 
-    await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() });
+    {const _r=await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() }); if(_r.error) throw _r.error;}
 
     document.getElementById('signalAddr').value = '';
     document.getElementById('signalDesc').value = '';
@@ -540,7 +540,7 @@ async function envoyerSignalement() {
     showToast('📣 Signalement envoyé !');
   } catch (e) {
     console.error(e);
-    showToast('⚠️ Erreur lors de l\'envoi');
+    showToast('⚠️ Non envoyé : ' + (e.message || e));
   } finally {
     btn.textContent = '📣 Envoyer le signalement'; btn.disabled = false;
   }
@@ -553,7 +553,7 @@ async function deleteSignal(id) {
     const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
     if (!existing) return;
     const newList = (existing.list || []).filter(s => String(s.id) !== String(id));
-    await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() });
+    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() }); if(_r.error) throw _r.error;}
     showToast('🗑 Signalement annulé');
   } catch(e) { showToast('⚠️ Erreur'); }
 }
@@ -593,7 +593,7 @@ async function saveEdit(id) {
     const newList = (existing.list||[]).map(s =>
       String(s.id) === String(id) ? {...s, addr: addr.trim(), desc: desc.trim()} : s
     );
-    await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() });
+    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() }); if(_r.error) throw _r.error;}
     showToast('✅ Modifié');
   } catch(e) { showToast('⚠️ Erreur'); }
 }
@@ -638,13 +638,13 @@ async function envoyerMission() {
     };
     list.push(newMission);
 
-    await sb.from('missions').upsert({ id: 'active', list });
+    {const _r=await sb.from('missions').upsert({ id: 'active', list }); if(_r.error) throw _r.error;}
 
     // Historique pool
     const { data: histo } = await sb.from('pool_missions_histo').select('list').eq('id', 'list').maybeSingle();
     const hList = (histo && histo.list) ? histo.list : [];
     hList.push({ ...newMission, envoyeLe: new Date().toISOString() });
-    await sb.from('pool_missions_histo').upsert({ id: 'list', list: hList });
+    {const _r=await sb.from('pool_missions_histo').upsert({ id: 'list', list: hList }); if(_r.error) throw _r.error;}
 
     document.getElementById('missionTitre').value = '';
     document.getElementById('missionDesc').value = '';
@@ -655,7 +655,7 @@ async function envoyerMission() {
     loadMissionHisto();
   } catch(e) {
     console.error(e);
-    showToast('⚠️ Erreur lors de l\'envoi');
+    showToast('⚠️ Non envoyé : ' + (e.message || e));
   } finally {
     btn.textContent = '🎯 Envoyer la mission'; btn.disabled = false;
   }

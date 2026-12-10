@@ -550,60 +550,30 @@ function setRecapMode(mode) {
 // ══════════════════════════════════════════
 async function loadSignaux() {
   try {
-    const key = todayKey(); // YYYY-MM-DD
     const { data, error } = await sb.from('signalements')
-      .select('id, agent_nom, heure, adresse, description, photo_url, statut, source, fouille_par, fouille_heure')
-      .eq('day_key', key)
-      .order('heure', {ascending: true});
+      .select('list')
+      .eq('jour_key', todayKey())
+      .maybeSingle();
     if (error) throw error;
-    allSignaux = data || [];
+    // la liste du jour est stockée en JSON : on la convertit au format attendu par l'affichage
+    allSignaux = ((data && data.list) || []).map(x => ({
+      id: x.id,
+      agent_nom: x.agentNom || '',
+      heure: x.heure || '',
+      adresse: x.addr || '',
+      description: x.desc || '',
+      photo_url: x.photo || null,
+      statut: x.statut || 'en_attente',
+      source: x.source || '',
+      fouille_par: x.fouillePar || null,
+      fouille_heure: x.fouilleHeure || null
+    })).sort((p, q) => (p.heure || '').localeCompare(q.heure || ''));
     renderSignaux();
-  } catch(e) { console.error(e); }
-}
-
-function renderSignaux() {
-  const el = document.getElementById('signauxList');
-  document.getElementById('signalCount').textContent = allSignaux.length;
-  if (!allSignaux.length) {
-    el.innerHTML = '<div class="empty-state">Aucun signalement pour aujourd\'hui</div>';
-    return;
+  } catch(e) {
+    console.error(e);
+    showToast('⚠️ Signaux : ' + (e.message || 'erreur'));
   }
-  el.innerHTML = allSignaux.map(s => {
-    const isUrgent = s.source === 'chef';
-    return `<div class="signal-item ${isUrgent ? 'signal-urgent' : ''}">
-      <div class="signal-addr">📍 ${s.adresse || ''}</div>
-      ${s.description ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">💬 ${s.description}</div>` : ''}
-      <div class="signal-meta">👤 ${s.agent_nom || 'Chef'} · ${s.heure || ''} ${isUrgent ? '· ⚡ Urgent' : ''} ${s.statut === 'fouille' ? '· ✅ Fouillé par ' + (s.fouille_par||'') : ''}</div>
-      ${s.photo_url ? `<img src="${s.photo_url}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover;">` : ''}
-    </div>`;
-  }).join('');
 }
-
-function previewSignalPhoto(input) {
-  const file = input.files[0]; if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const MAX = 600, w = img.width, h = img.height;
-      const scale = Math.min(1, MAX/Math.max(w,h));
-      canvas.width = w*scale; canvas.height = h*scale;
-      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-      _signalPhotoB64 = canvas.toDataURL('image/jpeg',0.6);
-      document.getElementById('signalPhotoImg').src = _signalPhotoB64;
-      document.getElementById('signalPhotoPreview').style.display = 'block';
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-function clearSignalPhoto() {
-  _signalPhotoB64 = null;
-  document.getElementById('signalPhoto').value = '';
-  document.getElementById('signalPhotoPreview').style.display = 'none';
-}
-
 async function envoyerSignalUrgent() {
   const addr = document.getElementById('signalAddr').value.trim();
   const desc = document.getElementById('signalDesc').value.trim();
@@ -611,38 +581,43 @@ async function envoyerSignalUrgent() {
   try {
     const key = todayKey();
     const d = new Date();
-    const dateLabel = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
-    const { error } = await sb.from('signalements').insert({
-      org_id: currentOrgId,
-      agent_id: currentUserId,
-      agent_nom: currentUserName,
-      day_key: key,
-      date_label: dateLabel,
+    const dateLabel = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
+    const newItem = {
+      id: Date.now(),
+      addr, desc,
+      photo: _signalPhotoB64 || null,
+      agentNom: currentUserName,
       heure: nowHM(),
-      adresse: addr,
-      description: desc || null,
-      photo_url: _signalPhotoB64 || null,
+      dateLabel,
       statut: 'en_attente',
+      fouillePar: null, fouilleHeure: null,
       source: 'chef'
-    });
+    };
+    const { data: existing, error: e1 } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    if (e1) throw e1;
+    const list = (existing && existing.list) ? [...existing.list, newItem] : [newItem];
+    const { error } = await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() });
     if (error) throw error;
     document.getElementById('signalAddr').value = '';
     document.getElementById('signalDesc').value = '';
     clearSignalPhoto();
     showToast('⚡ Signalement urgent envoyé !');
     await loadSignaux();
-  } catch(e) { console.error(e); showToast('⚠️ Erreur'); }
+  } catch(e) { console.error(e); showToast('⚠️ ' + (e.message || 'Erreur')); }
 }
 
 async function viderSignaux() {
-  if (!confirm('Vider tous les signalements du jour ?')) return;
+  if (!confirm('Vider les signalements du chef pour aujourd\'hui ?')) return;
   try {
     const key = todayKey();
-    const { error } = await sb.from('signalements').delete().eq('day_key', key).eq('source', 'chef');
+    const { data: existing, error: e1 } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
+    if (e1) throw e1;
+    const list = ((existing && existing.list) || []).filter(x => x.source !== 'chef');
+    const { error } = await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() });
     if (error) throw error;
     showToast('🗑 Signalements vidés');
     await loadSignaux();
-  } catch(e) { showToast('⚠️ Erreur'); }
+  } catch(e) { console.error(e); showToast('⚠️ ' + (e.message || 'Erreur')); }
 }
 
 function exportSignaux() {
@@ -720,7 +695,8 @@ async function creerMission() {
       creePar: currentUserName,
       source: 'chef'
     });
-    await sb.from('missions').upsert({ id: 'active', list });
+    const { error: mErr } = await sb.from('missions').upsert({ id: 'active', list });
+    if (mErr) throw mErr;
     document.getElementById('missionTitre').value = '';
     document.getElementById('missionDesc').value = '';
     document.getElementById('missionDateFin').value = '';
@@ -728,7 +704,7 @@ async function creerMission() {
     renderAgentsGrid();
     showToast('✅ Mission créée !');
     loadMissionsActives();
-  } catch(e) { console.error(e); showToast('⚠️ Erreur'); }
+  } catch(e) { console.error(e); showToast('⚠️ ' + (e.message || 'Erreur')); }
 }
 
 async function loadMissionsActives() {

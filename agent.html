@@ -1292,6 +1292,21 @@ function showToast(msg){
   t.textContent=msg;t.classList.add('show');
   clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2500);
 }
+// Message d'erreur long (reste affiché 7 s)
+function showError(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),7000);
+}
+// Aucune requête ne doit attendre indéfiniment
+function withTimeout(p,ms=10000){
+  return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('délai dépassé (connexion lente)')),ms))]);
+}
+async function fetchJSON(url,ms=6000){
+  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{signal:c.signal});return await r.json();}
+  finally{clearTimeout(t);}
+}
 
 // ── LOCAL STORAGE ──
 function saveLocal(){
@@ -1320,7 +1335,18 @@ function loadLocal(){
 }
 
 // ── MODE SELECTION ──
-function startMode(mode){
+// Le bouton Retour du navigateur / téléphone ramène au menu des modes (Terrain, Signalement, Ipalle…)
+function startMode(mode, fromPop){
+  if(!fromPop){
+    if(mode){ history.pushState({mode},''); }
+    else if(history.state && history.state.mode){ history.back(); return; }
+  }
+  _startMode(mode);
+}
+window.addEventListener('popstate',e=>{ startMode((e.state&&e.state.mode)||null,true); });
+try{ history.replaceState({mode:null},''); }catch(e){}
+
+function _startMode(mode){
   agentMode=mode;
   ['modeScreen','appTerrain','appSignalement','appIpalle','appPlanning','appHoraire'].forEach(id=>{
     const el=document.getElementById(id); if(el)el.style.display='none';
@@ -1464,7 +1490,7 @@ async function syncToSupabase(){
   try{
     const d=new Date();
     const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
-    await sb.from('agent_sessions').upsert({
+    const {error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert({
       id:`${deviceId}_${dayKey}`,
       agent_id:currentUser.id,
       agent_nom:agentName,
@@ -1475,8 +1501,12 @@ async function syncToSupabase(){
       distance:Math.round(state.distance),
       date_key:dayKey,
       updated_at:new Date().toISOString()
-    });
-  }catch(e){console.error('sync err',e);}
+    }));
+    if(syncErr) throw syncErr;
+  }catch(e){
+    console.error('sync err',e);
+    showError('⚠️ Compteurs NON envoyés au serveur : '+(e.message||e));
+  }
 }
 
 // ── GPS ──
@@ -1683,7 +1713,7 @@ async function saveSignalements(targetKey){
       const mine=signalements.find(s=>String(s.id)===String(e.id));
       return mine?{...e,statut:mine.statut,fouillePar:mine.fouillePar,fouilleHeure:mine.fouilleHeure,fouilleDate:mine.fouilleDate,photo:null}:e;
     });
-    await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()});
+    {const _r=await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()}); if(_r.error) throw _r.error;}
   }catch(e){console.error('saveSignalements',e);}
 }
 
@@ -1713,9 +1743,8 @@ async function geolocDepot(){
     const {latitude:lat,longitude:lon}=pos.coords;
     status.textContent='🔍 Recherche de l\'adresse…';
     try{
-      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr`);
-      const d=await r.json();
-      const addr=d.address;
+      const d=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr`);
+      const addr=d.address||{};
       const rue=(addr.road||addr.pedestrian||addr.path||'');
       const num=(addr.house_number?addr.house_number+' ':'');
       const full=(num+rue).trim()||d.display_name||`${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -1817,11 +1846,20 @@ async function loadHoraires(){
 // ── MISSIONS ──
 async function loadMissions(){
   try{
-    const {data}=await sb.from('missions').select('list').eq('id','active').maybeSingle();
+    const {data,error}=await withTimeout(sb.from('missions').select('list').eq('id','active').maybeSingle());
+    if(error) throw error;
     const list=(data&&data.list)?data.list:[];
-    const myMissions=list.filter(m=>!m.cible||m.cible===agentName);
+    const myMissions=list.filter(m=>{
+      const c=(m.cible||'').trim();
+      if(!c||c.toLowerCase()==='tous') return true;
+      return c.split(',').map(x=>x.trim().toLowerCase()).includes((agentName||'').trim().toLowerCase());
+    });
     renderMissions(myMissions);
-  }catch(e){console.error(e);}
+  }catch(e){
+    console.error(e);
+    const el=document.getElementById('missionsList');
+    if(el) el.innerHTML='<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px;">Aucune mission en cours<div style="font-size:11px;margin-top:6px;opacity:.7">(impossible de vérifier : '+(e.message||'erreur')+')</div></div>';
+  }
 }
 function renderMissions(missions){
   const el=document.getElementById('missionsList');
@@ -1867,7 +1905,7 @@ async function validerMission(id){
       if(comment.trim())c[agentName]=comment.trim();
       return{...m,validations:v,comments:c};
     });
-    await sb.from('missions').upsert({id:'active',list:updated});
+    {const _r=await sb.from('missions').upsert({id:'active',list:updated}); if(_r.error) throw _r.error;}
     showToast('✅ Mission validée !');
     loadMissions();
   }catch(e){
@@ -1999,7 +2037,7 @@ async function envoyerSignalement(){
     };
     const {data:existing}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
     const list=(existing&&existing.list)?[...existing.list,newItem]:[newItem];
-    await sb.from('signalements').upsert({jour_key:key,list,updated_at:new Date().toISOString()});
+    {const _r=await sb.from('signalements').upsert({jour_key:key,list,updated_at:new Date().toISOString()}); if(_r.error) throw _r.error;}
     document.getElementById('signalAddr').value='';
     document.getElementById('signalDesc').value='';
     _signalPhotoB64=null;
@@ -2008,7 +2046,7 @@ async function envoyerSignalement(){
     const inp=document.getElementById('signalPhoto');if(inp)inp.value='';
     showToast('📣 Signalement envoyé !');
   }catch(e){
-    console.error(e);showToast('⚠️ Erreur lors de l\'envoi');
+    console.error(e);showError('⚠️ Non envoyé : ' + (e.message || e));
   }finally{
     btn.textContent='📣 Envoyer le signalement';btn.disabled=false;
   }
@@ -2048,8 +2086,7 @@ function geolocVelo() {
   st.textContent='⏳ Localisation…';
   navigator.geolocation.getCurrentPosition(async pos=>{
     try{
-      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
-      const j=await r.json();
+      const j=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&accept-language=fr`);
       document.getElementById('veloAddr').value=j.display_name||`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
       st.textContent='✅ Position récupérée';
     }catch(e){
@@ -2088,7 +2125,7 @@ async function saveVelo() {
   try{
     const dateEtiquette=new Date().toISOString();
     const rappel=new Date(); rappel.setDate(rappel.getDate()+30);
-    await sb.from('velos_abandonnes').insert({
+    const {error:insErr}=await withTimeout(sb.from('velos_abandonnes').insert({
       agent_id: currentUser.id,
       agent_nom: agentName,
       adresse: addr,
@@ -2097,12 +2134,13 @@ async function saveVelo() {
       date_etiquette: dateEtiquette,
       date_rappel: rappel.toISOString(),
       statut: 'actif'
-    });
+    }),20000);
+    if(insErr) throw insErr;
     closeVeloModal();
     showToast('🚲 Vélo enregistré — rappel J+30 !');
     loadVelos();
   }catch(e){
-    console.error(e); showToast('⚠️ Erreur lors de l\'enregistrement');
+    console.error(e); showError('⚠️ Non enregistré : '+(e.message||e));
   }finally{
     btn.textContent='✅ Enregistrer'; btn.disabled=false;
   }
@@ -2112,12 +2150,13 @@ async function loadVelos() {
   const el=document.getElementById('velosList');
   el.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">⏳ Chargement…</div>';
   try{
-    const {data}=await sb.from('velos_abandonnes')
+    const {data,error}=await withTimeout(sb.from('velos_abandonnes')
       .select('*')
       .eq('agent_id',currentUser.id)
-      .order('date_etiquette',{ascending:false});
+      .order('date_etiquette',{ascending:false}));
+    if(error) throw error;
     renderVelos(data||[]);
-  }catch(e){ el.innerHTML='<div style="padding:20px;text-align:center;color:var(--red);">⚠️ Erreur de chargement</div>'; }
+  }catch(e){ el.innerHTML='<div style="padding:20px;text-align:center;color:var(--red);font-size:12px;">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>'; }
 }
 
 function renderVelos(list) {
@@ -2155,7 +2194,7 @@ function renderVelos(list) {
 
 async function cloturerVelo(id) {
   if(!confirm('Marquer ce vélo comme retiré ?')) return;
-  await sb.from('velos_abandonnes').update({statut:'cloture'}).eq('id',id);
+  {const _r=await sb.from('velos_abandonnes').update({statut:'cloture'}).eq('id',id); if(_r.error){showError('⚠️ '+_r.error.message);return;}}
   showToast('✅ Vélo clôturé');
   loadVelos();
 }
@@ -2179,8 +2218,7 @@ function geolocEncombrant() {
   st.textContent='⏳ Localisation…';
   navigator.geolocation.getCurrentPosition(async pos=>{
     try{
-      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
-      const j=await r.json();
+      const j=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&accept-language=fr`);
       document.getElementById('encAddr').value=j.display_name||`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
       st.textContent='✅ Position récupérée';
     }catch(e){
@@ -2219,7 +2257,7 @@ async function saveEncombrant() {
   try{
     const dateCourrier=new Date().toISOString();
     const rappel=new Date(); rappel.setDate(rappel.getDate()+1);
-    await sb.from('encombrants').insert({
+    const {error:insErr}=await withTimeout(sb.from('encombrants').insert({
       agent_id: currentUser.id,
       agent_nom: agentName,
       adresse: addr,
@@ -2228,12 +2266,13 @@ async function saveEncombrant() {
       date_courrier: dateCourrier,
       date_rappel: rappel.toISOString(),
       statut: 'actif'
-    });
+    }),20000);
+    if(insErr) throw insErr;
     closeEncombrantModal();
     showToast('🛋️ Encombrant enregistré — rappel J+1 !');
     loadEncombrants();
   }catch(e){
-    console.error(e); showToast('⚠️ Erreur lors de l\'enregistrement');
+    console.error(e); showError('⚠️ Non enregistré : '+(e.message||e));
   }finally{
     btn.textContent='✅ Enregistrer'; btn.disabled=false;
   }
@@ -2243,12 +2282,13 @@ async function loadEncombrants() {
   const el=document.getElementById('encombrantsList');
   el.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">⏳ Chargement…</div>';
   try{
-    const {data}=await sb.from('encombrants')
+    const {data,error}=await withTimeout(sb.from('encombrants')
       .select('*')
       .eq('agent_id',currentUser.id)
-      .order('date_courrier',{ascending:false});
+      .order('date_courrier',{ascending:false}));
+    if(error) throw error;
     renderEncombrants(data||[]);
-  }catch(e){ el.innerHTML='<div style="padding:20px;text-align:center;color:var(--red);">⚠️ Erreur de chargement</div>'; }
+  }catch(e){ el.innerHTML='<div style="padding:20px;text-align:center;color:var(--red);font-size:12px;">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>'; }
 }
 
 function renderEncombrants(list) {
@@ -2284,7 +2324,7 @@ function renderEncombrants(list) {
 
 async function cloturerEncombrant(id) {
   if(!confirm('Encombrant retiré par le citoyen ?')) return;
-  await sb.from('encombrants').update({statut:'cloture'}).eq('id',id);
+  {const _r=await sb.from('encombrants').update({statut:'cloture'}).eq('id',id); if(_r.error){showError('⚠️ '+_r.error.message);return;}}
   showToast('✅ Encombrant clôturé');
   loadEncombrants();
 }

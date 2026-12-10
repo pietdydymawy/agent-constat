@@ -394,54 +394,40 @@
   }
 
   function showRoleMenu(role, profile) {
-    // Fond crème + menu d'accueil à 4 grosses cartes (comme l'ancienne version)
+    // Menu d'accueil compact : une ligne par interface
     document.body.style.background = 'linear-gradient(180deg,#FFF8E7 0%,#FDEBC8 100%)';
     document.body.style.alignItems = 'flex-start';
     const c = document.querySelector('.container');
-    c.style.maxWidth = '520px';
-    const card = 'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;min-height:230px;padding:26px 16px;border-radius:30px;text-decoration:none;color:#fff;box-shadow:0 10px 30px rgba(120,90,20,0.18);';
-    const ttl = 'font-weight:500;font-size:26px;letter-spacing:5px;text-transform:uppercase;margin-top:6px;';
-    const sub = 'font-size:15px;opacity:.78;';
-    const adminCard = role === 'admin' ? `
-      <a href="admin.html" style="${card}min-height:150px;background:linear-gradient(135deg,#1A2332,#2D4A6B);">
-        <div style="font-size:42px;">⚙️</div>
-        <div style="${ttl}font-size:22px;">Administration</div>
-        <div style="${sub}">Agents · Statistiques</div>
-      </a>` : '';
+    c.style.maxWidth = '460px';
+    const card = 'display:flex;align-items:center;gap:16px;padding:12px 18px;border-radius:20px;text-decoration:none;color:#fff;box-shadow:0 6px 18px rgba(120,90,20,0.16);text-align:left;';
+    const ico = 'width:64px;flex:0 0 64px;display:flex;align-items:center;justify-content:center;font-size:38px;line-height:1;';
+    const ttl = 'font-weight:600;font-size:17px;letter-spacing:2.5px;text-transform:uppercase;';
+    const sub = 'font-size:13px;opacity:.78;margin-top:3px;';
+    const row = (href, bg, icon, title, subtitle) => `
+      <a href="${href}" style="${card}background:${bg};">
+        <div style="${ico}">${icon}</div>
+        <div><div style="${ttl}">${title}</div><div style="${sub}">${subtitle}</div></div>
+      </a>`;
+    const adminCard = role === 'admin'
+      ? row('admin.html','linear-gradient(135deg,#1A2332,#2D4A6B)','⚙️','Administration','Agents · Statistiques') : '';
     c.innerHTML = `
-      <div style="width:100%;display:flex;flex-direction:column;align-items:center;padding:8px 0 24px;">
-        <img src="appsac-logo.png" alt="AppSac" style="width:136px;height:136px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 10px rgba(255,255,255,0.6),0 8px 24px rgba(120,90,20,0.2);margin:14px 0 28px;">
-        <div style="font-size:30px;font-weight:500;letter-spacing:6px;text-transform:uppercase;color:#1F2933;text-align:center;">Département Constat</div>
-        <div style="font-size:15px;letter-spacing:5px;text-transform:uppercase;color:#9A7B1E;margin:10px 0 32px;text-align:center;">Agents constatateurs</div>
+      <div style="width:100%;display:flex;flex-direction:column;align-items:center;padding:4px 0 16px;">
+        <img src="appsac-logo.png" alt="AppSac" style="width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 6px rgba(255,255,255,0.6),0 6px 16px rgba(120,90,20,0.2);margin:4px 0 14px;">
+        <div style="font-size:21px;font-weight:500;letter-spacing:4px;text-transform:uppercase;color:#1F2933;text-align:center;">Département Constat</div>
+        <div style="font-size:12px;letter-spacing:3.5px;text-transform:uppercase;color:#9A7B1E;margin:6px 0 18px;text-align:center;">Agents constatateurs</div>
 
-        <div style="width:100%;display:flex;flex-direction:column;gap:22px;">
-          <a href="agent.html" style="${card}background:linear-gradient(135deg,#1F4E79,#2B87C4);">
-            <img src="badge-agent.png" alt="" style="width:150px;height:auto;">
-            <div style="${ttl}">App Agent</div>
-            <div style="${sub}">Terrain · Signalement · GPS</div>
-          </a>
-          <a href="chef.html" style="${card}background:linear-gradient(135deg,#8A6508,#B8860B);">
-            <img src="badge-chef.png" alt="" style="width:150px;height:auto;">
-            <div style="${ttl}">Dashboard Chef</div>
-            <div style="${sub}">Tableau de bord équipe</div>
-          </a>
-          <a href="pool.html" style="${card}background:linear-gradient(135deg,#4A1A7A,#7B2FBE);">
-            <div style="font-size:64px;line-height:1;">🏢</div>
-            <div style="${ttl}">Pool administratif</div>
-            <div style="${sub}">Signaler un dépôt · Bureau</div>
-          </a>
-          <a href="proprete.html" style="${card}background:linear-gradient(135deg,#1B5230,#27AE60);">
-            <div style="font-size:64px;line-height:1;">🌿</div>
-            <div style="${ttl}">Service propreté</div>
-            <div style="${sub}">Dépôts du jour · Temps réel</div>
-          </a>
+        <div style="width:100%;display:flex;flex-direction:column;gap:11px;">
+          ${row('agent.html','linear-gradient(135deg,#1F4E79,#2B87C4)','<img src="badge-agent.png" alt="" style="width:64px;height:auto;">','App Agent','Terrain · Signalement · GPS')}
+          ${row('chef.html','linear-gradient(135deg,#8A6508,#B8860B)','<img src="badge-chef.png" alt="" style="width:64px;height:auto;">','Dashboard Chef','Tableau de bord équipe')}
+          ${row('pool.html','linear-gradient(135deg,#4A1A7A,#7B2FBE)','🏢','Pool administratif','Signaler un dépôt · Bureau')}
+          ${row('proprete.html','linear-gradient(135deg,#1B5230,#27AE60)','🌿','Service propreté','Dépôts du jour · Temps réel')}
           ${adminCard}
         </div>
 
-        <div style="margin-top:28px;font-size:14px;color:#9A7B1E;text-align:center;line-height:1.6;">
-          💡 Pour un raccourci : <b>3 points ⋮ → Ajouter à l'écran d'accueil</b>
+        <div style="margin-top:16px;font-size:12px;color:#9A7B1E;text-align:center;line-height:1.5;">
+          💡 Raccourci : <b>3 points ⋮ → Ajouter à l'écran d'accueil</b>
         </div>
-        <button onclick="decoAdmin()" style="margin-top:18px;padding:11px 26px;background:transparent;border:1px solid rgba(154,123,30,0.45);border-radius:10px;color:#9A7B1E;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">
+        <button onclick="decoAdmin()" style="margin-top:12px;padding:9px 22px;background:transparent;border:1px solid rgba(154,123,30,0.45);border-radius:10px;color:#9A7B1E;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;">
           Se déconnecter
         </button>
       </div>`;
