@@ -11,6 +11,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
+<script src="ipalle-data.js"></script>
 <style>
 :root {
   --cream: #F5F3EF;
@@ -634,6 +635,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon">📋</span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions</button>
     <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon">🔔</span>Suivi</button>
+    <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon">🗓</span>Historique</button>
   </div>
 
   <!-- TAB: SACS -->
@@ -737,6 +739,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <div class="depots-count" id="depotsCount">0</div>
       </div>
       <button class="btn-add-depot" onclick="openDepotModal()">＋ Ajouter un dépôt fouillé</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button onclick="copierDepots()" style="padding:12px;border-radius:12px;border:none;background:var(--navy);color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">📋 Copier la liste</button>
+        <button onclick="viderDepots()" style="padding:12px;border-radius:12px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">🗑 Vider la liste</button>
+      </div>
+      <button onclick="mailDepots()" style="width:100%;padding:11px;border-radius:12px;border:1.5px solid var(--border);background:#fff;color:var(--navy);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">✉️ Ouvrir dans ma messagerie</button>
       <div id="depotsList">
         <div class="empty-depots">Aucun dépôt enregistré</div>
       </div>
@@ -756,6 +763,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 
   <!-- TAB: SUIVI (Vélos + Encombrants) -->
+  <div class="tab-content hidden" id="tab-histo">
+    <div style="padding:14px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Mes journées de travail</div>
+      <div id="histoList"><div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Chargement…</div></div>
+    </div>
+  </div>
+
   <div class="tab-content hidden" id="tab-suivi">
     <div style="padding:14px 14px 0;">
 
@@ -881,7 +895,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div class="hero-card" style="background:linear-gradient(135deg,#2D7A4F,#3DAA6F);">
       <div class="hero-icon">♻️</div>
       <div class="hero-title">Calendrier Ipalle</div>
-      <div class="hero-sub">Collectes PMC et carton — Tournai 2025</div>
+      <div class="hero-sub">Collectes PMC et carton — Tournai 2026</div>
     </div>
 
     <!-- Recherche de rue -->
@@ -918,6 +932,11 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <button onclick="showZone('3')" id="zbtn3" class="zone-btn" style="border-color:#00AA00;color:#00AA00">Zone 3</button>
       <button onclick="showZone('4')" id="zbtn4" class="zone-btn" style="border-color:#9B59B6;color:#9B59B6">Zone 4</button>
       <button onclick="showZone('5')" id="zbtn5" class="zone-btn" style="border-color:#E74C3C;color:#E74C3C">Zone 5</button>
+      <button onclick="showZone('6')" id="zbtn6" class="zone-btn" style="border-color:#E8836A;color:#E8836A">Zone 6</button>
+      <button onclick="showZone('7')" id="zbtn7" class="zone-btn" style="border-color:#4A9CC9;color:#4A9CC9">Zone 7</button>
+      <button onclick="showZone('8')" id="zbtn8" class="zone-btn" style="border-color:#8E7CC3;color:#8E7CC3">Zone 8</button>
+      <button onclick="showZone('9')" id="zbtn9" class="zone-btn" style="border-color:#6FA33A;color:#6FA33A">Zone 9</button>
+      <button onclick="showZone('10')" id="zbtn10" class="zone-btn" style="border-color:#D98660;color:#D98660">Zone 10</button>
     </div>
     <div id="zoneContent"></div>
   </div>
@@ -1042,44 +1061,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 <div class="toast" id="toast"></div>
 
 <script>
-// ── IPALLE DATA ──
-const IPALLE = {
-  "1": { nom:"Zone 1", c:"#D4AC0D",
-    pmc:  ["13/01","27/01","10/02","24/02","10/03","24/03","07/04","21/04","05/05","19/05","02/06","16/06","30/06","14/07","28/07","11/08","25/08","08/09","22/09","06/10","20/10","03/11","17/11","01/12","15/12","19/12"],
-    cart: ["05/01","02/02","02/03","30/03","27/04","30/05","22/06","20/07","17/08","14/09","12/10","09/11","07/12"],
-    rues: ["Chemin 34","Chaussée d'Audenarde","Rue Guillaume Charlier","Carrière du Crampon","Rue du Crampon","Avenue Elisabeth","Chemin de l'Etat","Rue Hautem","Rue de la Marnière","Rue Montifaut","Rue des Trois Coins","Rue de l'Union","Rue du Viaduc","Rue Abbé Dropsy","Rue Albert","Avenue des Alliés","Avenue d'Audenarde","Chemin des Bannis","Rue du Beau Site","Rue Botte d'Asperges","Rue des Bouvreuils","Rivage du Bruille","Rue de la Bruyère","Place de la Chapelle","Clos du Château Pellé","Clos des Chaumières","Rue du Chemin de Fer","Rue de la Cheminée","Rue des Combattants de Kain","Rue de Constantin","Rue Edmond Courault","Rue Grégoire Decorte","Rue Edmond Defroyennes","Chaussée Delannoy","Rue Albert Delcambre","Place Emile Delepierre","Rue des Déportés de Kain","Rue de l'Ecluse","Rue des Ecoles","Rue de l'Eglise Notre-Dame de la Tombe","Clos de l'Epinette","Clos de l'Evêché","Rue des Fauvettes","Rue du Froment","Rue Joseph Gorin","Résidence du Grand Colombier","Rue Gualbert","Carrière Hautem","Rue des Herses","Place de Kain","Chemin des Maures","Rue des Mésanges","Rue du Mont d'Or","Rue Montgomery","Rue du Mont-Saint-Aubert","Rue du Moulin à Vapeur","Rue de Mourcourt","Rue d'Omerie","Rue d'Ormont","Rue du Pavé d'Ormont","Rue Fernand Pennequin","Rue Pierre","Chemin des Pilotes","Rue des Pinsons","Rue du Pont Bolus","Rue Joseph Poutrain","Rue des Primeurs","Rue des Radis","Chaussée de Renaix","Place du Renard","Résidence du Renard","Rue de la Résistance","Val de la Résistance","Rue du Rivage","Chemin du Ruisseau","Rue du Ruisseau","Rue Sainte-Aldegonde","Rue du Saulchoir","Rue de la Scierie","Rue du Square Pelle","Rue Stade Communal","Rue des Thermes","Rue Alfred Thiebaut","Place de la Tombe","Résidence de la Touille","Rue du Troisième Âge","Rue de l'Union","Rue Raoul Van Spitael","Résidence du Vert Lion","Rue Vert Lion","Résidence du Vert Marais","Val du Vert Marais","Rue de la Victoire","Rue de la Folie"]
-  },
-  "2": { nom:"Zone 2", c:"#E91E8C",
-    pmc:  ["12/01","26/01","09/02","23/02","09/03","23/03","11/04","20/04","04/05","18/05","01/06","15/06","19/06","13/07","27/07","10/08","24/08","07/09","21/09","05/10","19/10","02/11","16/11","30/11","14/12","28/12"],
-    cart: ["05/01","02/02","02/03","30/03","27/04","30/05","22/06","20/07","17/08","14/09","12/10","09/11","07/12"],
-    rues: ["Rue des Alouettes","Rue de l'Arsenal","Rue de l'Athénée","Rue Barre Saint-Brice","Rue du Becquerelle","Rue Beyaert","Rue des Bouchers Saint-Brice","Rue des Brasseurs","Chemin de Breuze","Rue des Campeaux","Rue Robert Campin","Place Victor Carbonnelle","Rue Catrice","Rue des Champs","Rue du Château","Rue Childéric","Place Clovis","Rue des Colibris","Rue de Cordes","Place Crombez","Rue du Curé du Château","Ruelle Dalluin","Avenue Delmée","Boulevard Delwart","Boulevard des Déportés","Rue du Désert","Quai Dumon","Boulevard Eisenhower","Rue de l'Epinette","Rue du Follet","Avenue des Frères Haeghe","Rue des Grillons","Chemin du Gros Dorain","Rue des Hirondelles","Rue Joseph Hoyois","Rue des Jardins","Rue Jeanne d'Arc","Avenue Leray","Rue du Limousin","Rue des Magasins","Rue des Mazinques","Rue de Monnel","Rue Morel","Carrière du Moulin des Pierres","Boulevard des Nerviens","Rue du Nord","Avenue Henri Paris","Rue de la Planche","Rue du Pont","Rue de Rasse","Rue du Rempart","Chaussée de Renaix","Rue Royale","Quai Saint-Brice","Rue Saint-Bruno","Avenue Résidence Saint-Marcq","Clos Saint-Marcq","Quai Andreï Sakharov","Rue du Sondart","Avenue Van Cutsem","Place Verte","Quai des Vicinaux","Rue du Vingt-Quatre Août","Rue des Volontaires","Avenue Wimbaut","Chemin 38","Rue Bob Morane","Rue de Breuze","Rue du Follet","Chaussée de Renaix (numéros pairs)"]
-  },
-  "3": { nom:"Zone 3", c:"#00AA00",
-    pmc:  ["05/01","19/01","02/02","16/02","02/03","16/03","30/03","13/04","27/04","11/05","30/05","08/06","06/07","20/07","03/08","31/08","14/09","28/09","12/10","26/10","09/11","23/11","21/12"],
-    cart: ["05/01","02/02","30/03","27/04","30/05","22/06","20/07","17/08","14/09","12/10","09/11","07/12"],
-    rues: ["Rue d'Amour","Chemin de la Barque","Rue Bas Follet","Rue Basse Couture","Rue des Bastions","Avenue Bozière","Chaussée de Bruxelles","Rue Pierre Caille","Rue Cambron","Résidence Chaufours","Rue Clercamps","Rue Léonard Colmant","Boulevard des Combattants","Résidence des Croisiers","Rue des Croisiers","Avenue Decraene","Avenue commandant Delahaye","Rue Germaine Devalet","Avenue Hélène Dutrieu","Rue Fleurie","Chemin du Four l'Estienne","Rue Galterie Saint-Jean","Rue du Glategnies","Allée des Groseilliers","Rue Haigne","Chemin Joseph Lacasse","Rue de Leuze","Quai du Luchet d'Antoing","Rue de la Lys","Rue de Marvis","Rue Jean-Baptiste Moens","Chemin Montagne","Imp. de la rue des Moulins","Rue des Moulins","Rue du Moulin de Marvis","Allée des Mûriers","Rue de l'Orient","Rue de la Paix","Rue Paul Pastur","Rue du Pâturage","Quai du Pays Blanc","Place Gabrielle Petit","Place Herman Planque","Résidence Pont de l'Arche","Allée des Princes D'Allain","Rue du Quesnoy","Rue du 1er Régiment de Chasseurs à Cheval","Rue Rifflée","Chemin de Ronde","Rue Saint-Brice","Rue Saint-Jean","Rue du Sceau","Rue des Six Filles","Rue des Sœurs de Charité","Vieux Chemin de Saint-Amand","Quai Vifquin","Boulevard Walter de Marvis","Rue de Warchin","Rue 11e d'Artillerie","Chemin 55","Chemin 94","Voie des Baudets","Résidence Alfred Bausier","Rue Boucher","Logis Paul Carette","Place René Desclée","Place Jean-Baptiste Glorieux","Rue de l'Hôpital","Clos Edmond Leclercq","Rue Docteur Emmanuel Lecocq","Rue des Propriétaires","Couture des Trois Oignons","Vieux Chemin d'Ath","Rue Jean Winance"]
-  },
-  "4": { nom:"Zone 4", c:"#9B59B6",
-    pmc:  ["03/01","15/01","29/01","12/02","26/02","12/03","26/03","09/04","23/04","07/05","21/05","04/06","18/06","02/07","30/07","13/08","27/08","10/09","24/09","08/10","22/10","05/11","19/11","03/12","31/12"],
-    cart: ["22/01","19/02","19/03","16/04","16/05","11/06","09/07","06/08","03/09","01/10","29/10","26/11","24/12"],
-    rues: ["Rue Albert Asou","Rue Allard l'Olivier","Rue As pois","Rue des Aveugles","Rue du Ballon","Boulevard Bara","Rue de Barges","Rue des Bergers","Rue de Bève","Allée P. Bonduelle","Rue H. Boulenger","Piésinte du Bomart","Rue des Carliers","Rue du Chambge","Rue du Chantier","Av. du 3e Chasseurs à Pied","Rue du Château l'Abbaye","Rue Chercquefosse","Rue de la Citadelle","Rue des Clairisses","Rue Cottrel","Rue Despars","Rue Dewasmes","Réduit des Dominicains","Rue Dorez","Rue Duwez","Rue de l'Enclos St-Martin","Rue d'Espinoy","Rue de l'Esplanade","Avenue des Etats-Unis","Rue Fauquez","Rue des Filles-Dieu","Rue Fontenoy","Rue des Fougères","Rue de France","Rue Garnier","Grand Place","Grand'Place","Drève du Génie","Rue A. Hennebicq","Rue des Ingers","Rue des Jésuites","Rue de la Justice","Boulevard Lalaing","Rue Octave Leduc","Place de Lille","Rue de la Loucherie","Rue Madame","Rue Massenet","Rue des Maux","Rue Jean de Mesgrigny","Ruelle des Moines","Avenue Montgomery","Drève Albert Moulin","Place de Nédonchel","Rue Jean Note","Place du Palais de Justice","Rue des Paniers","Rue du Parc","Place Roger de le Pasture","Rue des Patriotes Fusillés","Rue des Petits Récollets","Rue Général Piron","Quai des Poissonsceaux","Rue Primetier","Rue de la Prison","Rue des Procureurs","Rue des Puits l'Eau","Rue des Récollets","Cul-de-sac rue des Récollets","Place Reine Astrid","Rue Roc Saint-Nicaise","Rue Rogier","Boulevard du Roi Albert","Rue Roquette Saint-Nicaise","Rue Général Ruquoy","Chaussée de Saint-Amand","Rue Sainte-Catherine","Rue Saint-Georges","Rue Saint-Martin","Rue de Saint-Maur","Rue Saint-Piat","Réduit des Sions","Rue des Sports","Quai Taille-Pierres","Rue de la Tête d'Or","Rue Tour Canteraine","Rue de la Ture","Rue Vauban","Vieux Marché au Beurre","Rue de la Wallonie"]
-  },
-  "5": { nom:"Zone 5", c:"#E74C3C",
-    pmc:  ["03/01","15/01","29/01","12/02","26/02","12/03","26/03","09/04","23/04","07/05","21/05","04/06","18/06","02/07","16/07","30/07","13/08","27/08","10/09","24/09","08/10","22/10","05/11","19/11","03/12","17/12","31/12"],
-    cart: ["03/01","26/02","26/03","23/04","21/05","18/06","16/07","13/08","10/09","08/10","05/11","03/12"],
-    rues: ["Impasse de l'Abbaye des Prés","Rue A. Allard","Rue de l'Arbalète","Rue des Augustins","Rue Bas Quartier","Enclos du Béguinage","Rue Blandinoise","Rue Bonne Maison","Rue des Bouchers Saint-Jacques","Avenue des Bouleaux","Rue du Bourdon Saint-Jacques","Rue des Carmes","Rue des Chapeliers","Rue du Chevet Saint-Pierre","Rue des Choraux","Rue Claquedent","Rue des Cloches","Rue de la Construction","Rue de la Cordonnerie","Rue Courte Madeleine","Place du Château de la Madeleine","Rue du Demi Lune","Place du Grand Marché","Rue des Jardins Saint-Jacques","Rue du Lombard","Rue de la Madeleine","Rue des Maux","Rue Mère Térèse","Rue des Nappes","Place de Lille (côté pairs)","Rue Pied d'Argent","Rue du Port","Rue des Réaux","Rue Saint-Jacques","Place Saint-Pierre","Rue Saint-Piat","Rue Tabora","Rue Toison d'Or","Rue Villiers de l'Isle-Adam","Rue de Vieux Marché au Beurre","Rue des Wetz","Rue Childéric"]
-  }
-};
-
+// ── IPALLE DATA : voir ipalle-data.js (calendrier 2026) ──
 function parseDate(str, year){
   const [d,m]=str.split('/').map(Number);
-  return new Date(year||new Date().getFullYear(),m-1,d);
+  return new Date(year||IPALLE_ANNEE,m-1,d);
 }
 function diffDays(a,b){return Math.round((a-b)/(1000*60*60*24));}
 function getNextDate(dates, year){
   const now=new Date(); now.setHours(0,0,0,0);
   for(const s of dates){
-    const d=parseDate(s,year||now.getFullYear());
+    const d=parseDate(s,year||IPALLE_ANNEE);
     if(d>=now) return {str:s,d};
   }
   return null;
@@ -1096,7 +1087,7 @@ function showZone(id){
   if(btn) btn.classList.add('zone-active');
   const z=IPALLE[id]; if(!z) return;
   const now=new Date(); now.setHours(0,0,0,0);
-  const yr=now.getFullYear();
+  const yr=IPALLE_ANNEE;
 
   // Build merged sorted list
   const all=[];
@@ -1139,6 +1130,52 @@ function showZone(id){
         <span class="collecte-type ${e.types.includes('pmc')&&e.types.includes('cart')?'ct-both':e.types.includes('pmc')?'ct-pmc':'ct-cart'}">${e.types.includes('pmc')&&e.types.includes('cart')?'PMC+Carton':e.types.includes('pmc')?'PMC':'Carton'}</span>
       </div>`).join('')}`:''}
     </div>`;
+}
+
+// ── INFO COLLECTES DU JOUR (centre-ville : zones 1 à 5) ──
+const IPALLE_REPERES = {
+  "1":["Place de Kain","Rue des Ecoles"],
+  "2":["Place Crombez","Boulevard Delwart"],
+  "3":["Chaussée de Bruxelles","Rue Saint-Brice"],
+  "4":["Grand'Place","Rue Saint-Martin"],
+  "5":["Place Saint-Pierre","Rue Saint-Jacques"]
+};
+function collectesDuJour(date){
+  const k=String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0');
+  const out=[];
+  for(const id of ['1','2','3','4','5']){
+    const z=IPALLE[id]; const types=[];
+    if(z.pmc.includes(k)) types.push('PMC');
+    if(z.cart.includes(k)) types.push('Cartons');
+    if(types.length) out.push({id,z,types});
+  }
+  return out;
+}
+function showIpalleDaily(){
+  try{
+    const d=new Date(); const ack='ipalle_ack_'+d.getFullYear()+'_'+(d.getMonth()+1)+'_'+d.getDate();
+    if(localStorage.getItem(ack)) return;
+    const dem=new Date(d); dem.setDate(d.getDate()+1);
+    const bloc=(titre,date)=>{
+      const c=collectesDuJour(date);
+      const lib=date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+      const lignes=c.length?c.map(x=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #EEE9DF;">
+          <div style="width:12px;height:12px;border-radius:50%;background:${x.z.c};margin-top:4px;flex-shrink:0;"></div>
+          <div><div style="font-weight:800;font-size:13px;color:#192438;">${x.z.nom} — ${x.types.map(t=>t==='PMC'?'🟢 PMC':'🟤 Cartons').join(' + ')}</div>
+          <div style="font-size:11px;color:#9B8E7A;margin-top:2px;">ex. ${IPALLE_REPERES[x.id].join(', ')}</div></div></div>`).join('')
+        :'<div style="font-size:12px;color:#9B8E7A;padding:8px 0;">Aucune collecte en centre-ville</div>';
+      return `<div style="margin-bottom:14px;"><div style="font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#9B8E7A;">${titre}</div><div style="font-size:13px;font-weight:700;color:#192438;text-transform:capitalize;margin:2px 0 4px;">${lib}</div>${lignes}</div>`;
+    };
+    const ov=document.createElement('div');
+    ov.id='ipalleDailyOverlay';
+    ov.style.cssText='position:fixed;inset:0;z-index:9997;background:rgba(25,36,56,0.88);display:flex;align-items:center;justify-content:center;padding:20px;';
+    ov.innerHTML=`<div style="background:#fff;border-radius:22px;padding:22px 20px;width:100%;max-width:400px;max-height:88vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.3);">
+      <div style="text-align:center;margin-bottom:14px;"><div style="font-size:30px;">♻️</div><div style="font-size:17px;font-weight:800;color:#192438;">Collectes Ipalle</div></div>
+      ${bloc("Aujourd'hui",d)}${bloc('Demain',dem)}
+      <button onclick="localStorage.setItem('${ack}','1');document.getElementById('ipalleDailyOverlay').remove();" style="width:100%;padding:14px;background:#192438;color:#fff;border:none;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;font-family:'DM Sans',sans-serif;">OK</button>
+    </div>`;
+    document.body.appendChild(ov);
+  }catch(e){console.warn('ipalle daily',e);}
 }
 
 // ── RUE ACTUELLE (onglet Sacs) ──
@@ -1256,44 +1293,11 @@ async function geolocIpalle(){
 function searchIpalleRue(val){
   const el=document.getElementById('ipalleSearchResult');
   const nextCard=document.getElementById('ipalleNextCard');
-  if(!val||val.length<3){el.innerHTML='';nextCard.style.display='none';return;}
-  const q=val.toLowerCase();
-  const found=[];
-  for(const [id,z] of Object.entries(IPALLE)){
-    if(z.rues.some(r=>r.toLowerCase().includes(q))){
-      found.push({id,z});
-    }
-  }
-  if(!found.length){
-    el.innerHTML='<div style="color:var(--red);font-size:12px">❌ Rue non trouvée dans les zones Ipalle</div>';
-    nextCard.style.display='none';
-    return;
-  }
-  const now=new Date();now.setHours(0,0,0,0);
-  // Trouver les rues qui matchent exactement pour les afficher
-  const {id,z}=found[0];
-  const matchedRues = z.rues.filter(r=>r.toLowerCase().includes(val.toLowerCase()));
-  el.innerHTML=`
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-      <div style="width:12px;height:12px;border-radius:50%;background:${z.c};flex-shrink:0"></div>
-      <span style="font-weight:700;font-size:13px;color:var(--navy)">${z.nom}</span>
-    </div>
-    ${matchedRues.length?`<div style="display:flex;flex-wrap:wrap;gap:5px">${matchedRues.map(r=>`<span style="background:${z.c}22;border:1px solid ${z.c}66;border-radius:8px;padding:3px 9px;font-size:11px;color:var(--navy);font-weight:600">${r}</span>`).join('')}</div>`:''}
-  `;
-  const nextPmc=getNextDate(z.pmc);
-  const nextCart=getNextDate(z.cart);
-  let html='';
-  if(nextPmc){
-    const delta=diffDays(nextPmc.d,now);
-    html+=`<div class="next-pill next-pill-pmc"><span style="font-size:18px">🟢</span><div><div class="next-pill-label">PMC</div><div class="next-pill-date">${nextPmc.str}</div></div><div class="next-pill-delta">${deltLabel(delta)}</div></div>`;
-  }
-  if(nextCart){
-    const delta=diffDays(nextCart.d,now);
-    html+=`<div class="next-pill next-pill-cart"><span style="font-size:18px">🟤</span><div><div class="next-pill-label">Carton</div><div class="next-pill-date">${nextCart.str}</div></div><div class="next-pill-delta">${deltLabel(delta)}</div></div>`;
-  }
-  document.getElementById('ipalleNextContent').innerHTML=html;
-  nextCard.style.display='block';
-  showZone(id);
+  nextCard.style.display='none';
+  if(!val||val.length<3){el.innerHTML='';return;}
+  el.innerHTML=ipalleFicheHTML(val);
+  const f=ipalleChercher(val);
+  if(f.length) showZone(f[0].id);
 }
 
 const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
@@ -1473,7 +1477,7 @@ function showTab(name){
   document.querySelectorAll('.tab-t').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('tab-'+name);
   if(el){el.classList.remove('hidden');}
-  const idx={sacs:0,fouiller:1,depots:2,missions:3,suivi:4}[name];
+  const idx={sacs:0,fouiller:1,depots:2,missions:3,suivi:4,histo:5}[name];
   const btns=document.querySelectorAll('.tab-t');
   if(btns[idx])btns[idx].classList.add('active');
   // Carte toujours visible — invalider la taille au changement d'onglet
@@ -1482,6 +1486,7 @@ function showTab(name){
   if(name==='depots') renderDepots();
   if(name==='missions'){loadMissions();renderPM();}
   if(name==='suivi'){showSuiviTab('velos');}
+  if(name==='histo') loadHistorique();
 }
 
 // ── COUNTERS ──
@@ -1537,6 +1542,31 @@ async function syncToSupabase(){
     console.error('sync err',e);
     showError('⚠️ Compteurs NON envoyés au serveur : '+(e.message||e));
   }
+}
+
+// ── HISTORIQUE (mes journées + collègue) ──
+async function loadHistorique(){
+  const box=document.getElementById('histoList'); if(!box||!currentUser) return;
+  const {data,error}=await sb.from('agent_sessions').select('date_key,partenaire,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400);
+  if(error){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--red);font-size:12px">Erreur : '+(error.message||error)+'</div>'; return; }
+  const days={};
+  (data||[]).forEach(r=>{
+    const d=days[r.date_key]||(days[r.date_key]={p:new Set(),sc:0,sn:0,dc:0,dn:0,dist:0});
+    if(r.partenaire) d.p.add(r.partenaire);
+    d.sc+=r.sacs_c||0; d.sn+=r.sacs_nc||0; d.dc+=r.docs_c||0; d.dn+=r.docs_nc||0; d.dist+=r.distance||0;
+  });
+  const keys=Object.keys(days).sort().reverse();
+  if(!keys.length){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucune journée enregistrée</div>'; return; }
+  box.innerHTML=keys.map(k=>{
+    const [y,m,dd]=k.split('_').map(Number); const d=days[k];
+    const lib=new Date(y,m-1,dd).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    const col=d.p.size?[...d.p].join(' + '):'Seul';
+    return `<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
+      <div style="font-weight:800;font-size:13px;color:var(--navy);text-transform:capitalize;">${lib}</div>
+      <div style="font-size:13px;margin-top:4px;">👥 ${col}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn} · ${formatDist(d.dist)}</div>
+    </div>`;
+  }).join('');
 }
 
 // ── GPS ──
@@ -1835,6 +1865,40 @@ function deleteDepot(id){
   renderDepots();
   document.getElementById('headSignalements').textContent=depots.length;
   showToast('🗑️ Dépôt supprimé');
+}
+
+function texteDepots(){
+  const d=new Date();
+  const jour=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const lignes=depots.map(x=>'- '+x.addr).join('\n');
+  return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
+}
+async function copierDepots(){
+  if(!depots.length){showToast('⚠️ La liste est vide');return;}
+  const t=texteDepots();
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){
+    const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e2){ showError('⚠️ Copie impossible'); ta.remove(); return; }
+    ta.remove();
+  }
+  showToast('📋 Liste copiée — colle-la dans ton mail');
+}
+function mailDepots(){
+  if(!depots.length){showToast('⚠️ La liste est vide');return;}
+  const jour=new Date().toLocaleDateString('fr-FR');
+  location.href='mailto:?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
+}
+function viderDepots(){
+  if(!depots.length){showToast('La liste est déjà vide');return;}
+  if(!confirm('Vider toute la liste des dépôts ? (pense à la copier avant)')) return;
+  depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
+  depots=[];
+  saveLocal();
+  renderDepots();
+  document.getElementById('headSignalements').textContent=0;
+  showToast('🗑️ Liste vidée');
 }
 
 function renderDepots(){
@@ -2369,6 +2433,7 @@ function setPartenaire(nom) {
   document.getElementById('changePartenaireOverlay').style.display = 'none';
   updatePartenaireDisplay();
   updateSessionPartenaire(nom);
+  showIpalleDaily();
   showToast(nom === 'seul' ? '🧑‍💼 Journée en solo' : `👥 Avec ${nom}`);
 }
 
@@ -2420,6 +2485,7 @@ async function deconnexion(){
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
+  if(document.getElementById('partenaireOverlay').style.display!=='flex') showIpalleDaily();
 
   // Date en français : "Sam. 28 novembre 2026"
   const now = new Date();

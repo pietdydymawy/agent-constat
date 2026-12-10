@@ -561,6 +561,25 @@
       font-size: 13px;
     }
 
+
+    /* ===== Téléphone ===== */
+    @media (max-width: 700px) {
+      body { flex-direction: column; }
+      .sidebar { position: static; width: 100%; min-height: 0; }
+      .sidebar-nav { flex-direction: row; flex-wrap: wrap; padding: 10px 12px; gap: 4px; }
+      .sidebar-nav .nav-item { width: auto; padding: 8px 10px; font-size: 12px; }
+      .sidebar-nav > div { display: none; }
+      .sidebar-user { display: none; }
+      .main { margin-left: 0; }
+      .topbar { position: static; padding: 14px 16px; }
+      .content { padding: 16px; gap: 18px; }
+      .table-head { display: none; }
+      .table-row { grid-template-columns: 1fr; gap: 6px; }
+      .pending-card { flex-wrap: wrap; }
+      .pending-actions { width: 100%; justify-content: flex-end; }
+      .modal { width: 92vw; }
+      #section-stats, #section-params { padding: 18px 16px !important; }
+    }
     /* Loading */
     .loading { opacity: 0.5; pointer-events: none; }
   </style>
@@ -782,6 +801,7 @@
   let currentUser = null;
   let selectedProfileId = null;
   let currentEditRole = null;
+  let adminOrgId = null;
 
   // ---- Init ----
   async function init() {
@@ -792,7 +812,7 @@
     // Check access
     const { data: profile } = await sb
       .from('profiles')
-      .select('role, prenom, nom, actif')
+      .select('role, prenom, nom, actif, org_id')
       .eq('id', currentUser.id)
       .maybeSingle();
 
@@ -800,6 +820,8 @@
       window.location.href = 'auth.html';
       return;
     }
+
+    adminOrgId = profile.org_id || null;
 
     // Sidebar
     const name = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email;
@@ -910,11 +932,11 @@
 
     const { error } = await sb
       .from('profiles')
-      .update({ actif: true, role })
+      .update(adminOrgId ? { actif: true, role, org_id: adminOrgId } : { actif: true, role })
       .eq('id', id);
 
     if (error) {
-      showToast('Erreur lors de l\'activation.', 'error');
+      showToast('Activation impossible : ' + error.message, 'error'); console.error(error);
       if (btn) { btn.disabled = false; btn.textContent = '✓ Activer'; }
     } else {
       showToast('Compte activé avec succès.', 'success');
