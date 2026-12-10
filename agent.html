@@ -524,6 +524,68 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   .back-btn{padding:9px 18px;}
   .tab-content{padding-bottom:20px;}
 }
+
+/* ══════════ REFONTE PRO — AGENT ══════════ */
+.ic{width:1em;height:1em;display:block;flex-shrink:0;}
+.app-header{position:static !important;padding:12px 16px 14px;border-bottom:2px solid var(--gold-dark);}
+.header-top-row{margin-bottom:10px;}
+.header-logo-img{width:38px;height:38px;border:2px solid rgba(255,213,128,.5);}
+.header-brand-name{font-size:17px;letter-spacing:-.3px;}
+.header-brand-sub{font-size:9.5px;letter-spacing:1.2px;}
+.header-right{gap:6px;}
+.mode-badge{font-size:11px;font-weight:700;padding:5px 11px;border-radius:999px;letter-spacing:.2px;}
+.btn-logout{padding:7px 11px;border-radius:9px;font-size:12px;font-weight:600;color:rgba(255,255,255,.8);}
+.header-id{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:9px;}
+.header-name{font-size:21px;letter-spacing:-.5px;}
+.header-date{font-size:12px;color:rgba(255,255,255,.55);margin:0;text-align:right;}
+.gps-dot{width:9px;height:9px;}
+
+/* terrain */
+.back-btn{background:var(--navy2);color:rgba(255,255,255,.85);padding:9px 16px;font-size:12.5px;font-weight:600;letter-spacing:0;gap:4px;border-bottom:1px solid rgba(255,255,255,.08);}
+.back-btn .ic{width:16px;height:16px;}
+.terrain-head{background:var(--navy);padding:12px 16px 14px;}
+.terrain-head > div:first-child{margin-bottom:10px !important;}
+.partner-chip{font-size:12.5px;font-weight:700;color:#fff;display:inline-flex;align-items:center;gap:7px;}
+.partner-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gold);}
+.btn-chg{background:transparent;border:1px solid rgba(255,255,255,.28);color:rgba(255,255,255,.85);border-radius:8px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.terrain-info{gap:8px;}
+.terrain-stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:9px 6px 8px;text-align:left;padding-left:11px;position:relative;overflow:hidden;}
+.terrain-stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#fff;opacity:.5;}
+.terrain-stat.st-c::before{background:#34D399;opacity:1}
+.terrain-stat.st-nc::before{background:#F87171;opacity:1}
+.terrain-stat.st-dep::before{background:var(--gold);opacity:1}
+.terrain-stat.st-fou::before{background:#93C5FD;opacity:1}
+.terrain-stat-val{font-size:22px;letter-spacing:-.5px;font-variant-numeric:tabular-nums;}
+.terrain-stat-lbl{font-size:10px;color:rgba(255,255,255,.6);text-transform:none;letter-spacing:.1px;margin-top:3px;font-weight:500;}
+
+/* carte */
+.map-permanent{height:200px;}
+.map-perm-bar{background:var(--navy);padding:7px 12px;gap:10px;}
+.btn-map-sm{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:600;}
+.btn-map-sm .ic{width:15px;height:15px;}
+
+/* onglets */
+.tabs-terrain{top:0 !important;padding:6px 8px 8px;gap:2px;border-top:none;border-bottom:1px solid var(--border);box-shadow:0 2px 8px rgba(25,36,56,.06);}
+.tab-t{padding:7px 2px 6px;font-size:10px;font-weight:600;letter-spacing:0;text-transform:none;gap:3px;border-radius:10px;color:var(--muted);}
+.tab-t-icon{width:22px;height:22px;font-size:22px;display:flex;}
+.tab-t.active{background:var(--navy);color:#fff;}
+.tab-t.active .tab-t-icon{color:var(--gold);}
+.tab-badge,.tab-notif{top:0;right:calc(50% - 20px);}
+
+/* compteurs */
+.sacs-section{padding:14px 14px;gap:10px;}
+.session-card{border-radius:12px;padding:12px 16px;box-shadow:none;background:var(--navy);}
+.session-label{letter-spacing:.8px;font-size:10px;}
+.counter-row{border-radius:12px;border:1px solid var(--border);box-shadow:none;}
+.counter-accent{width:4px;}
+.counter-inner{padding:12px 14px;gap:12px;}
+.cico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.cico-c{background:var(--green-light);color:var(--green);}
+.cico-nc{background:var(--red-light);color:var(--red);}
+.counter-label{font-size:14px;font-weight:700;color:var(--navy);}
+.btn-counter{width:42px;height:42px;border-radius:10px;}
+.counter-val{font-size:28px;min-width:38px;font-variant-numeric:tabular-nums;}
+.depots-section,.fouiller-section{padding-left:14px;padding-right:14px;}
 </style>
 </head>
 <body>
@@ -544,8 +606,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <button class="btn-logout" onclick="deconnexion()">Déco</button>
     </div>
   </div>
-  <div class="header-name" id="agentNameDisplay">Bonjour</div>
-  <div class="header-date" id="headerDate"></div>
+  <div class="header-id"><div class="header-name" id="agentNameDisplay">Bonjour</div><div class="header-date" id="headerDate"></div></div>
 </div>
 
 <!-- ── ÉCRAN CHOIX MODE ── -->
@@ -595,29 +656,29 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
 <!-- ── MODE TERRAIN ── -->
 <div id="appTerrain">
-  <button class="back-btn" onclick="startMode(null)">← Retour au menu</button>
+  <button class="back-btn" onclick="startMode(null)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Menu principal</button>
 
   <!-- Stats rapides -->
   <div class="terrain-head">
     <!-- Partenaire affiché + bouton changer -->
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <span id="partenaireDisplay" style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.7);">👥 Équipe</span>
-      <button onclick="openChangePartenaire()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);border-radius:8px;padding:4px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;">Changer</button>
+      <span id="partenaireDisplay" class="partner-chip">Équipe</span>
+      <button class="btn-chg" onclick="openChangePartenaire()">Changer</button>
     </div>
     <div class="terrain-info">
-      <div class="terrain-stat">
+      <div class="terrain-stat st-c">
         <div class="terrain-stat-val" id="headSacsC">0</div>
         <div class="terrain-stat-lbl">Sac C</div>
       </div>
-      <div class="terrain-stat">
+      <div class="terrain-stat st-nc">
         <div class="terrain-stat-val" id="headSacsNC">0</div>
         <div class="terrain-stat-lbl">Sac NC</div>
       </div>
-      <div class="terrain-stat">
+      <div class="terrain-stat st-dep">
         <div class="terrain-stat-val" id="headSignalements">0</div>
         <div class="terrain-stat-lbl">Dépôts</div>
       </div>
-      <div class="terrain-stat">
+      <div class="terrain-stat st-fou">
         <div class="terrain-stat-val" id="headFouiller">0</div>
         <div class="terrain-stat-lbl">À fouiller</div>
       </div>
@@ -633,19 +694,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <span style="font-size:9px;color:rgba(255,255,255,0.4);margin-left:2px;">parcouru</span>
       </div>
       <div class="coord-label" id="coordLabel" style="font-size:10px;color:rgba(255,255,255,0.5);flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">Position GPS en attente…</div>
-      <button class="btn-map-sm" id="btnFollow" onclick="toggleFollow()">🎯 Suivi</button>
-      <button class="btn-map-sm" onclick="clearTrack()" title="Effacer tracé">🗑</button>
+      <button class="btn-map-sm" id="btnFollow" onclick="toggleFollow()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4 M12 18v4 M2 12h4 M18 12h4"/></svg>Suivi</button>
+      <button class="btn-map-sm" onclick="clearTrack()" title="Effacer le tracé" aria-label="Effacer le tracé"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13"/></svg></button>
     </div>
   </div>
 
   <!-- Tabs (5 onglets) -->
   <div class="tabs-terrain">
-    <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
-    <button class="tab-t" id="tabBtnFouiller" onclick="showTab('fouiller')"><span class="tab-t-icon">📍</span>À fouiller</button>
-    <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon">📋</span>Dépôts</button>
-    <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
-    <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon">🔔</span>Suivi</button>
-    <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon">🗓</span>Historique</button>
+    <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8a3 3 0 016 0"/></svg></span>Sacs</button>
+    <button class="tab-t" id="tabBtnFouiller" onclick="showTab('fouiller')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>À fouiller</button>
+    <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z M9 12h6 M9 16h6"/></svg></span>Dépôts</button>
+    <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
+    <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2z"/><path d="M10 21h4"/></svg></span>Suivi</button>
+    <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16 M8 3v4 M16 3v4"/></svg></span>Historique</button>
   </div>
 
   <!-- TAB: SACS -->
@@ -666,7 +727,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <div class="counter-row counter-row-c">
         <div class="counter-accent"></div>
         <div class="counter-inner">
-          <div style="font-size:22px">🟢</div>
+          <div class="cico cico-c"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8a3 3 0 016 0"/></svg></div>
           <div class="counter-info">
             <div class="counter-label">Sac Conforme</div>
           </div>
@@ -682,7 +743,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <div class="counter-row counter-row-c">
         <div class="counter-accent"></div>
         <div class="counter-inner">
-          <div style="font-size:22px">📄</div>
+          <div class="cico cico-c"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4 M9.5 13h5 M9.5 17h5"/></svg></div>
           <div class="counter-info">
             <div class="counter-label">Document Conforme</div>
           </div>
@@ -698,7 +759,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <div class="counter-row counter-row-nc">
         <div class="counter-accent"></div>
         <div class="counter-inner">
-          <div style="font-size:22px">🔴</div>
+          <div class="cico cico-nc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8a3 3 0 016 0"/></svg></div>
           <div class="counter-info">
             <div class="counter-label">Sac Non Conforme</div>
           </div>
@@ -714,7 +775,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <div class="counter-row counter-row-nc">
         <div class="counter-accent"></div>
         <div class="counter-inner">
-          <div style="font-size:22px">⚠️</div>
+          <div class="cico cico-nc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4 M12 17.5v.01"/></svg></div>
           <div class="counter-info">
             <div class="counter-label">Document NC</div>
           </div>
@@ -1439,7 +1500,7 @@ function _startMode(mode){
     return;
   }
   if(mode==='terrain'){
-    document.getElementById('modeBadge').textContent='🚗 Terrain';
+    document.getElementById('modeBadge').textContent='Terrain';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('gpsDot').style.display='block';
     document.getElementById('appTerrain').style.display='flex';
@@ -1447,7 +1508,7 @@ function _startMode(mode){
     const hdr=document.getElementById('appHeader');
     if(hdr) document.documentElement.style.setProperty('--header-h', hdr.offsetHeight+'px');
     document.getElementById('sessionName').textContent=agentName;
-    document.getElementById('sessionDate').textContent='📅 '+todayLabel();
+    document.getElementById('sessionDate').textContent=''+todayLabel();
     initRueDatalist();
     const had=loadLocal();
     if(had){
@@ -1468,7 +1529,7 @@ function _startMode(mode){
       },500);
     }
   } else if(mode==='ipalle'){
-    document.getElementById('modeBadge').textContent='♻️ Ipalle';
+    document.getElementById('modeBadge').textContent='Ipalle';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('appIpalle').style.display='flex';
     ipSub('terrain');
@@ -1477,12 +1538,12 @@ function _startMode(mode){
     // Init default zone
     showZone('1');
   } else if(mode==='signalement'){
-    document.getElementById('modeBadge').textContent='📣 Signalement';
+    document.getElementById('modeBadge').textContent='Signalement';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('appSignalement').style.display='flex';
     loadMySignalements();
   } else if(mode==='missions'){
-    document.getElementById('modeBadge').textContent='🎯 Missions';
+    document.getElementById('modeBadge').textContent='Missions';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('appTerrain').style.display='flex';
     showTab('missions');
@@ -1491,13 +1552,13 @@ function _startMode(mode){
     loadMissions();
     renderPM();
   } else if(mode==='planning'){
-    document.getElementById('modeBadge').textContent='📅 Planning';
+    document.getElementById('modeBadge').textContent='Planning';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('appPlanning').style.display='flex';
     // Charger les données de planning depuis Supabase si dispo
     loadPlanning();
   } else if(mode==='horaire'){
-    document.getElementById('modeBadge').textContent='🕐 Horaires';
+    document.getElementById('modeBadge').textContent='Horaires';
     document.getElementById('modeBadge').style.display='inline-block';
     document.getElementById('appHoraire').style.display='flex';
     // Charger les horaires depuis Supabase si dispo
@@ -2214,7 +2275,7 @@ async function envoyerSignalement(){
   }catch(e){
     console.error(e);showError('⚠️ Non envoyé : ' + (e.message || e));
   }finally{
-    btn.textContent='📣 Envoyer le signalement';btn.disabled=false;
+    btn.textContent='Envoyer le signalement';btn.disabled=false;
   }
 }
 
@@ -2587,7 +2648,7 @@ function setPartenaireCustom2() {
 function updatePartenaireDisplay() {
   const el = document.getElementById('partenaireDisplay');
   if (!el) return;
-  el.textContent = currentPartenaire === 'seul' ? '🧑‍💼 Solo' : currentPartenaire ? `👥 ${currentPartenaire}` : '👥 Équipe';
+  el.textContent = currentPartenaire === 'seul' ? 'Solo' : currentPartenaire ? currentPartenaire : 'Équipe';
 }
 
 async function updateSessionPartenaire(nom) { await syncToSupabase(); }
