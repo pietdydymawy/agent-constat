@@ -486,6 +486,33 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   opacity:0;transition:opacity .3s;max-width:82%;text-align:center;pointer-events:none;
 }
 .toast.show{opacity:1;}
+
+/* ── Version ordinateur : écrans plus compacts ── */
+@media (min-width:700px){
+  .app-header{padding:10px 18px 10px;}
+  .header-top-row{margin-bottom:6px;}
+  .header-name{font-size:20px;}
+  .header-date{font-size:10px;margin-top:1px;}
+  .terrain-head{padding:8px 18px 10px;}
+  .terrain-stat-val{font-size:18px;}
+  .terrain-info{gap:5px;}
+  .map-permanent{height:170px !important;}
+  #map{min-height:170px;}
+  .tab-t{padding:5px 4px;}
+  .tab-t-icon{font-size:15px;}
+  .hero-card{padding:12px 18px;border-radius:14px;}
+  .hero-card .hero-icon{font-size:22px;margin-bottom:3px;}
+  .hero-card .hero-title{font-size:16px;margin-bottom:2px;}
+  .hero-card .hero-sub{font-size:12px;}
+  #appSignalement,#appIpalle>div,#appPlanning>div{padding-top:12px;gap:10px;}
+  .form-input{padding:8px 11px;font-size:14px;margin-bottom:8px;}
+  .form-textarea{min-height:52px;padding:8px 11px;margin-bottom:8px;}
+  .photo-label{padding:8px;margin-bottom:8px;}
+  .mode-btn{padding:12px 16px;}
+  .mode-btn-icon{width:40px;height:40px;font-size:22px;}
+  .back-btn{padding:9px 18px;}
+  .tab-content{padding-bottom:20px;}
+}
 </style>
 </head>
 <body>
@@ -1529,6 +1556,7 @@ function startGPS(){
   watchId=navigator.geolocation.watchPosition(pos=>{
     dot.className='gps-dot active';
     const lat=pos.coords.latitude,lng=pos.coords.longitude;
+    window._lastFix={lat,lon:lng,t:Date.now()};
     const acc=pos.coords.accuracy||99;
     if(acc>60) return;
     document.getElementById('coordLabel').textContent=lat.toFixed(5)+', '+lng.toFixed(5);
@@ -1713,7 +1741,7 @@ async function saveSignalements(targetKey){
       const mine=signalements.find(s=>String(s.id)===String(e.id));
       return mine?{...e,statut:mine.statut,fouillePar:mine.fouillePar,fouilleHeure:mine.fouilleHeure,fouilleDate:mine.fouilleDate,photo:null}:e;
     });
-    {const _r=await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()}); if(_r.error) throw _r.error;}
+    {const _r=await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()},{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
   }catch(e){console.error('saveSignalements',e);}
 }
 
@@ -1730,36 +1758,54 @@ function closeDepotModal(){
   document.getElementById('depotModal').classList.remove('open');
 }
 
-async function geolocDepot(){
-  const btn=document.getElementById('btnGeoDepot');
-  const status=document.getElementById('geoDepotStatus');
-  btn.disabled=true;
-  status.textContent='📡 Localisation…';
-  if(!navigator.geolocation){
-    status.textContent='⚠️ GPS non disponible';
-    btn.disabled=false; return;
-  }
-  navigator.geolocation.getCurrentPosition(async pos=>{
-    const {latitude:lat,longitude:lon}=pos.coords;
-    status.textContent='🔍 Recherche de l\'adresse…';
-    try{
-      const d=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr`);
-      const addr=d.address||{};
-      const rue=(addr.road||addr.pedestrian||addr.path||'');
-      const num=(addr.house_number?addr.house_number+' ':'');
-      const full=(num+rue).trim()||d.display_name||`${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-      document.getElementById('depotAddrInput').value=full;
-      status.textContent='✅ Position trouvée';
-    }catch(e){
-      document.getElementById('depotAddrInput').value=`${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-      status.textContent='✅ Coordonnées enregistrées';
-    }
-    btn.disabled=false;
-  }, err=>{
-    status.textContent='⚠️ Impossible d\'obtenir la position';
-    btn.disabled=false;
-  },{enableHighAccuracy:true,timeout:10000});
+// ── ADRESSE À PARTIR DU GPS (rapide : 2 services en parallèle, le plus rapide gagne) ──
+async function reverseGeocode(lat,lon){
+  const nom=(a)=>{
+    const rue=a.road||a.pedestrian||a.path||a.footway||'';
+    if(!rue) throw new Error('rue');
+    const ville=a.city||a.town||a.village||a.municipality||'';
+    return ((a.house_number?a.house_number+' ':'')+rue+(ville?', '+ville:'')).trim();
+  };
+  const photon=fetchJSON(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=fr&limit=1`,5000).then(j=>{
+    const p=j.features&&j.features[0]&&j.features[0].properties;
+    const rue=p&&(p.street||(p.type==='street'?p.name:''));
+    if(!rue) throw new Error('rue');
+    const ville=p.city||p.locality||p.district||'';
+    return ((p.housenumber?p.housenumber+' ':'')+rue+(ville?', '+ville:'')).trim();
+  });
+  const nomi=fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr&zoom=18`,5000).then(d=>nom(d.address||{}));
+  try{ return await Promise.any([photon,nomi]); }catch(e){ return null; }
 }
+function getFastPosition(){
+  return new Promise((resolve,reject)=>{
+    const f=window._lastFix;
+    if(f&&Date.now()-f.t<120000){ resolve({lat:f.lat,lon:f.lon}); return; }
+    if(!navigator.geolocation){ reject(new Error('GPS non disponible')); return; }
+    navigator.geolocation.getCurrentPosition(
+      p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),
+      ()=>reject(new Error('position introuvable')),
+      {enableHighAccuracy:false,timeout:8000,maximumAge:60000});
+  });
+}
+async function fillAddressFromGPS(inputId,statusId,btn){
+  const st=document.getElementById(statusId), inp=document.getElementById(inputId);
+  if(btn) btn.disabled=true;
+  st.textContent='📡 Position…';
+  try{
+    const {lat,lon}=await getFastPosition();
+    st.textContent='🔍 Recherche de l\'adresse…';
+    const addr=await reverseGeocode(lat,lon);
+    if(addr){ inp.value=addr; st.textContent='✅ Adresse trouvée'; }
+    else { inp.value=`${lat.toFixed(5)}, ${lon.toFixed(5)}`; st.textContent='✅ Position enregistrée (adresse introuvable : tu peux la corriger)'; }
+  }catch(e){
+    st.textContent='⚠️ '+(e.message||'GPS indisponible');
+  }
+  if(btn) btn.disabled=false;
+}
+function geolocDepot(){ fillAddressFromGPS('depotAddrInput','geoDepotStatus',document.getElementById('btnGeoDepot')); }
+function geolocVelo(){ fillAddressFromGPS('veloAddr','geoVeloStatus'); }
+function geolocEncombrant(){ fillAddressFromGPS('encAddr','geoEncStatus'); }
+
 
 function saveDepot(){
   const addr=document.getElementById('depotAddrInput').value.trim();
@@ -2037,7 +2083,7 @@ async function envoyerSignalement(){
     };
     const {data:existing}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
     const list=(existing&&existing.list)?[...existing.list,newItem]:[newItem];
-    {const _r=await sb.from('signalements').upsert({jour_key:key,list,updated_at:new Date().toISOString()}); if(_r.error) throw _r.error;}
+    {const _r=await sb.from('signalements').upsert({jour_key:key,list,updated_at:new Date().toISOString()},{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
     document.getElementById('signalAddr').value='';
     document.getElementById('signalDesc').value='';
     _signalPhotoB64=null;
@@ -2081,20 +2127,7 @@ function openVeloModal() {
 }
 function closeVeloModal() { document.getElementById('veloModal').style.display='none'; }
 
-function geolocVelo() {
-  const st=document.getElementById('geoVeloStatus');
-  st.textContent='⏳ Localisation…';
-  navigator.geolocation.getCurrentPosition(async pos=>{
-    try{
-      const j=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&accept-language=fr`);
-      document.getElementById('veloAddr').value=j.display_name||`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
-      st.textContent='✅ Position récupérée';
-    }catch(e){
-      document.getElementById('veloAddr').value=`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
-      st.textContent='✅ Coordonnées enregistrées';
-    }
-  }, err=>{ st.textContent='⚠️ GPS indisponible'; }, {timeout:10000});
-}
+
 
 function previewVeloPhoto(input) {
   const file=input.files[0]; if(!file) return;
@@ -2213,20 +2246,7 @@ function openEncombrantModal() {
 }
 function closeEncombrantModal() { document.getElementById('encombrantModal').style.display='none'; }
 
-function geolocEncombrant() {
-  const st=document.getElementById('geoEncStatus');
-  st.textContent='⏳ Localisation…';
-  navigator.geolocation.getCurrentPosition(async pos=>{
-    try{
-      const j=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json&accept-language=fr`);
-      document.getElementById('encAddr').value=j.display_name||`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
-      st.textContent='✅ Position récupérée';
-    }catch(e){
-      document.getElementById('encAddr').value=`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
-      st.textContent='✅ Coordonnées enregistrées';
-    }
-  }, err=>{ st.textContent='⚠️ GPS indisponible'; }, {timeout:10000});
-}
+
 
 function previewEncPhoto(input) {
   const file=input.files[0]; if(!file) return;

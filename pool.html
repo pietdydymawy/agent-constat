@@ -247,6 +247,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .empty-state {
   text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;
 }
+
+/* ── Version ordinateur : écrans plus compacts ── */
+@media (min-width:700px){
+  .app-header{padding:9px 18px;}
+  .header-title{font-size:16px;}
+  .tab-btn{padding:8px 6px;font-size:11px;}
+  .hero-card{padding:12px 18px;margin-bottom:12px;border-radius:14px;}
+  .hero-icon{font-size:22px;margin-bottom:3px;}
+  .hero-title{font-size:16px;margin-bottom:2px;}
+  .hero-sub{font-size:12px;}
+  .form-input{padding:8px 11px;margin-bottom:8px;}
+  .form-textarea{min-height:52px;margin-bottom:8px;}
+}
 </style>
 </head>
 <body>
@@ -532,7 +545,7 @@ async function envoyerSignalement() {
     const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
     const list = (existing && existing.list) ? [...existing.list, newItem] : [newItem];
 
-    {const _r=await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() }); if(_r.error) throw _r.error;}
+    {const _r=await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() },{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
 
     document.getElementById('signalAddr').value = '';
     document.getElementById('signalDesc').value = '';
@@ -553,7 +566,7 @@ async function deleteSignal(id) {
     const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
     if (!existing) return;
     const newList = (existing.list || []).filter(s => String(s.id) !== String(id));
-    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() }); if(_r.error) throw _r.error;}
+    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() },{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
     showToast('🗑 Signalement annulé');
   } catch(e) { showToast('⚠️ Erreur'); }
 }
@@ -593,7 +606,7 @@ async function saveEdit(id) {
     const newList = (existing.list||[]).map(s =>
       String(s.id) === String(id) ? {...s, addr: addr.trim(), desc: desc.trim()} : s
     );
-    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() }); if(_r.error) throw _r.error;}
+    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() },{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
     showToast('✅ Modifié');
   } catch(e) { showToast('⚠️ Erreur'); }
 }
