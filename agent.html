@@ -742,7 +742,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <button class="tab-t" id="tabBtnFouiller" onclick="showTab('fouiller')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>À fouiller</button>
     <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z M9 12h6 M9 16h6"/></svg></span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
-    <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2z"/><path d="M10 21h4"/></svg></span>Suivi</button>
+    <button class="tab-t" id="tabBtnSuivi" onclick="showTab('suivi')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2z"/><path d="M10 21h4"/></svg></span>Suivi</button>
     <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16 M8 3v4 M16 3v4"/></svg></span>Historique</button>
   </div>
 
@@ -1634,6 +1634,7 @@ function showTab(name){
   // La pastille « À fouiller » reste tant qu'il reste des dépôts en attente (elle ne disparaît plus à l'ouverture de l'onglet)
   { const p=(signalements||[]).filter(s=>s.statut==='en_attente').length; if(p) showTabNotif(p); else clearTabNotif(); }
   if(name!=='missions' && agentName) loadMissions();
+  if(agentName) majBadgeSuivi();
   if(name==='depots') renderDepots();
   if(name==='missions'){loadMissions();renderPM();}
   if(name==='suivi'){showSuiviTab('encombrants');}
@@ -2375,9 +2376,29 @@ async function saveVerif(res){
     const t=_verif.type; closeVerifModal();
     showToast(res==='absent'?'✅ Plus là — dossier clôturé':'✅ Toujours là — enregistré');
     if(t==='velo') loadVelos(); else loadEncombrants();
+    majBadgeSuivi();
   }catch(e){
     console.error(e); showError('⚠️ Non enregistré : '+(e.message||e));
   }finally{ bp.disabled=false; ba.disabled=false; }
+}
+// ── Pastille rouge sur « Suivi » : encombrants (J+1) et vélos (J+30) à vérifier ──
+async function majBadgeSuivi(){
+  const tab=document.getElementById('tabBtnSuivi'); if(!tab||!currentUser) return;
+  let n=0;
+  const fin=new Date(); fin.setHours(23,59,59,999);       // rappel échu dès le jour J (calendrier)
+  for(const [tbl,type] of [['encombrants','enc'],['velos_abandonnes','velo']]){
+    try{
+      const {data,error}=await sb.from(tbl).select('id,date_rappel').eq('agent_id',currentUser.id).eq('statut','actif').lte('date_rappel',fin.toISOString());
+      if(error||!data||!data.length) continue;
+      const v=await chargerVerifs(type,data);
+      data.forEach(o=>{ const rap=new Date(o.date_rappel); rap.setHours(0,0,0,0);
+        const faite=(v[o.id]||[]).some(x=>new Date(x.created_at)>=rap);
+        if(!faite) n++; });
+    }catch(e){ console.warn('badge suivi',e); }
+  }
+  let b=tab.querySelector('.tab-badge');
+  if(n>0){ if(!b){b=document.createElement('span');b.className='tab-badge';tab.appendChild(b);} b.textContent=n; b.style.display='block'; }
+  else if(b){ b.remove(); }
 }
 async function chargerVerifs(type,list){
   if(!list.length) return {};
@@ -2476,6 +2497,7 @@ async function loadVelos() {
 }
 
 function renderVelos(list, verifs) {
+  setTimeout(majBadgeSuivi,0);
   verifs=verifs||{}; list.forEach(v=>{_adrV['velo'+v.id]=v.adresse;});
   const el=document.getElementById('velosList');
   if(!list.length){
@@ -2596,6 +2618,7 @@ async function loadEncombrants() {
 }
 
 function renderEncombrants(list, verifs) {
+  setTimeout(majBadgeSuivi,0);
   verifs=verifs||{}; list.forEach(v=>{_adrV['enc'+v.id]=v.adresse;});
   const el=document.getElementById('encombrantsList');
   if(!list.length){
@@ -2750,7 +2773,7 @@ async function deconnexion(){
   if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
-  loadMissions(); setInterval(()=>{ if(!document.hidden) loadMissions(); },60000);
+  loadMissions(); majBadgeSuivi(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); } },60000);
   if(document.getElementById('partenaireOverlay').style.display!=='flex') showIpalleDaily();
 
   // Date en français : "Sam. 28 novembre 2026"
