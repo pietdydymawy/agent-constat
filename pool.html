@@ -436,23 +436,24 @@ function ipInit(){
   const b=document.getElementById('ipZoneBtns'); if(b.children.length) return;
   b.innerHTML=Object.keys(IPALLE).map(id=>{const z=IPALLE[id];return `<button onclick="ipZone('${id}')" id="ipzb${id}" style="padding:7px 12px;border-radius:10px;border:1.5px solid ${z.c};background:#fff;color:#1A2332;font-weight:700;font-size:12px;cursor:pointer">${z.nom}</button>`;}).join('');
 }
-function ipZone(id){
-  const z=IPALLE[id]; const now=new Date(); now.setHours(0,0,0,0);
+function ipZone(id,an){
+  an=an||IPALLE_ANNEE;
+  const z=IPALLE[id]; const cal=z.cal[an]; const now=new Date(); now.setHours(0,0,0,0);
   const mois=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
   const lines=[];
   for(let m=1;m<=12;m++){
     const mm=String(m).padStart(2,'0');
     const ev={};
-    z.pmc.filter(s=>s.endsWith('/'+mm)).forEach(s=>(ev[s]=ev[s]||[]).push('🟢 PMC'));
-    z.cart.filter(s=>s.endsWith('/'+mm)).forEach(s=>(ev[s]=ev[s]||[]).push('🟤 Cartons'));
+    cal.pmc.filter(s=>s.endsWith('/'+mm)).forEach(s=>(ev[s]=ev[s]||[]).push('🟢 PMC'));
+    cal.cart.filter(s=>s.endsWith('/'+mm)).forEach(s=>(ev[s]=ev[s]||[]).push('🟤 Cartons'));
     const days=Object.keys(ev).sort();
     if(!days.length) continue;
     lines.push('<div style="margin-top:10px"><div style="font-weight:800;font-size:12px;color:#1A2332">'+mois[m-1]+'</div>'+days.map(s=>{
-      const d=ipDate(s); const past=d<now;
+      const d=ipDate(s,an); const past=d<now;
       return '<div style="font-size:13px;padding:2px 0;'+(past?'opacity:.4':'')+'">'+d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})+' — '+ev[s].join(' + ')+'</div>';
     }).join('')+'</div>');
   }
-  document.getElementById('ipZoneDetail').innerHTML='<div style="border-left:6px solid '+z.c+';padding-left:10px"><div style="font-weight:800;font-size:15px">'+z.nom+'</div><div style="font-size:11px;color:#9B8E7A">'+z.communes.join(', ')+'</div>'+lines.join('')+'</div>';
+  document.getElementById('ipZoneDetail').innerHTML='<div style="border-left:6px solid '+z.c+';padding-left:10px"><div style="font-weight:800;font-size:15px">'+z.nom+'</div><div style="margin:6px 0">'+IPALLE_ANNEES.map(y=>'<button onclick="ipZone(\''+id+'\','+y+')" style="padding:5px 12px;margin-right:6px;border-radius:8px;border:1.5px solid '+(y===an?'#1A2332':'#ccc')+';background:'+(y===an?'#1A2332':'#fff')+';color:'+(y===an?'#fff':'#1A2332')+';font-weight:700;font-size:12px;cursor:pointer">'+y+'</button>').join('')+'</div><div style="font-size:11px;color:#9B8E7A">'+z.communes.join(', ')+'</div>'+lines.join('')+'</div>';
 }
 
 // ── PHOTO ──

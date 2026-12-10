@@ -1089,16 +1089,14 @@ function showZone(id){
   const now=new Date(); now.setHours(0,0,0,0);
   const yr=IPALLE_ANNEE;
 
-  // Build merged sorted list
-  const all=[];
-  z.pmc.forEach(s=>all.push({str:s,d:parseDate(s,yr),type:'pmc'}));
-  z.cart.forEach(s=>all.push({str:s,d:parseDate(s,yr),type:'cart'}));
-  all.sort((a,b)=>a.d-b.d);
-  // Merge same day
-  const merged=[]; const seen={};
-  all.forEach(e=>{const k=e.str;if(!seen[k])seen[k]={str:e.str,d:e.d,types:[]};seen[k].types.push(e.type);});
-  Object.values(seen).sort((a,b)=>a.d-b.d).forEach(e=>merged.push(e));
-
+  // Liste fusionnée triée (toutes les années disponibles : 2026, 2027…)
+  const mm={};
+  ['pmc','cart'].forEach(t=>ipDates(id,t).forEach(d=>{
+    const k=d.getTime();
+    const str=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+(d.getFullYear()!==now.getFullYear()?'/'+d.getFullYear():'');
+    (mm[k]=mm[k]||{str,d,types:[]}).types.push(t);
+  }));
+  const merged=Object.values(mm).sort((x,y)=>x.d-y.d);
   const upcoming=merged.filter(e=>e.d>=now).slice(0,16);
   const past=merged.filter(e=>e.d<now).slice(-3).reverse();
 
@@ -1141,12 +1139,11 @@ const IPALLE_REPERES = {
   "5":["Place Saint-Pierre","Rue Saint-Jacques"]
 };
 function collectesDuJour(date){
-  const k=String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0');
   const out=[];
   for(const id of ['1','2','3','4','5']){
     const z=IPALLE[id]; const types=[];
-    if(z.pmc.includes(k)) types.push('PMC');
-    if(z.cart.includes(k)) types.push('Cartons');
+    if(ipHas(id,'pmc',date)) types.push('PMC');
+    if(ipHas(id,'cart',date)) types.push('Cartons');
     if(types.length) out.push({id,z,types});
   }
   return out;
