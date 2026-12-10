@@ -596,12 +596,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     </div>
   </div>
 
-  <!-- Tabs (4 onglets, plus de Carte) -->
+  <!-- Tabs (5 onglets) -->
   <div class="tabs-terrain">
     <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
     <button class="tab-t" onclick="showTab('fouiller')"><span class="tab-t-icon">📍</span>À fouiller</button>
     <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon">📋</span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions</button>
+    <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon">🔔</span>Suivi</button>
   </div>
 
   <!-- TAB: SACS -->
@@ -720,6 +721,96 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <div id="missionsList">
         <div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">⏳ Chargement…</div>
       </div>
+    </div>
+  </div>
+</div>
+
+  <!-- TAB: SUIVI (Vélos + Encombrants) -->
+  <div class="tab-content hidden" id="tab-suivi">
+    <div style="padding:14px 14px 0;">
+
+      <!-- Sous-tabs Vélos / Encombrants -->
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button id="st-velos" onclick="showSuiviTab('velos')"
+          style="flex:1;padding:9px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">
+          🚲 Vélos
+        </button>
+        <button id="st-encombrants" onclick="showSuiviTab('encombrants')"
+          style="flex:1;padding:9px;border-radius:10px;border:1.5px solid var(--border);background:#fff;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">
+          🛋️ Encombrants
+        </button>
+      </div>
+
+      <!-- === SECTION VÉLOS === -->
+      <div id="suivi-velos">
+        <button onclick="openVeloModal()"
+          style="width:100%;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#163462,#2563A0);color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:8px;">
+          ➕ Signaler un vélo abandonné
+        </button>
+        <div id="velosList">
+          <div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">⏳ Chargement…</div>
+        </div>
+      </div>
+
+      <!-- === SECTION ENCOMBRANTS === -->
+      <div id="suivi-encombrants" style="display:none;">
+        <button onclick="openEncombrantModal()"
+          style="width:100%;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#7B3FA0,#9B59B6);color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:8px;">
+          ➕ Signaler un encombrant
+        </button>
+        <div id="encombrantsList">
+          <div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">⏳ Chargement…</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div><!-- fin appTerrain -->
+
+<!-- ── MODAL VÉLO ABANDONNÉ ── -->
+<div id="veloModal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(25,36,56,0.6);align-items:flex-end;justify-content:center;">
+  <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+      <div style="font-size:17px;font-weight:800;color:var(--navy);">🚲 Vélo abandonné</div>
+      <button onclick="closeVeloModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">✕</button>
+    </div>
+    <label class="form-label">Adresse</label>
+    <button onclick="geolocVelo()" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;color:var(--navy);cursor:pointer;margin-bottom:6px;">📡 Utiliser ma position GPS</button>
+    <div id="geoVeloStatus" style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px;min-height:14px;"></div>
+    <input id="veloAddr" type="text" placeholder="Ex: Rue de la Clef 12, Tournai" class="form-input" style="margin-bottom:12px;">
+    <label class="form-label">Description (couleur, marque…)</label>
+    <textarea id="veloDesc" class="form-textarea" placeholder="Vélo rouge, cadenas cassé, roue avant crevée…"></textarea>
+    <label class="form-label" style="margin-top:4px;">Photo (optionnelle)</label>
+    <label class="photo-label" for="veloPhoto">📷 Ajouter une photo</label>
+    <input type="file" id="veloPhoto" accept="image/*" capture="environment" style="display:none;" onchange="previewVeloPhoto(this)">
+    <div id="veloPhotoPreview" style="display:none;margin-bottom:10px;"><img id="veloPhotoImg" style="width:100%;border-radius:10px;max-height:160px;object-fit:cover;"></div>
+    <div style="display:flex;gap:10px;margin-top:4px;">
+      <button onclick="closeVeloModal()" style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">Annuler</button>
+      <button onclick="saveVelo()" style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#163462,#2563A0);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">✅ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL ENCOMBRANT ── -->
+<div id="encombrantModal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(25,36,56,0.6);align-items:flex-end;justify-content:center;">
+  <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+      <div style="font-size:17px;font-weight:800;color:var(--navy);">🛋️ Encombrant</div>
+      <button onclick="closeEncombrantModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">✕</button>
+    </div>
+    <label class="form-label">Adresse</label>
+    <button onclick="geolocEncombrant()" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;color:var(--navy);cursor:pointer;margin-bottom:6px;">📡 Utiliser ma position GPS</button>
+    <div id="geoEncStatus" style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px;min-height:14px;"></div>
+    <input id="encAddr" type="text" placeholder="Ex: Rue de la Clef 12, Tournai" class="form-input" style="margin-bottom:12px;">
+    <label class="form-label">Description des encombrants</label>
+    <textarea id="encDesc" class="form-textarea" placeholder="Canapé 2 places beige, 1 machine à laver, 3 sacs poubelle…"></textarea>
+    <label class="form-label" style="margin-top:4px;">Photo (optionnelle)</label>
+    <label class="photo-label" for="encPhoto">📷 Ajouter une photo</label>
+    <input type="file" id="encPhoto" accept="image/*" capture="environment" style="display:none;" onchange="previewEncPhoto(this)">
+    <div id="encPhotoPreview" style="display:none;margin-bottom:10px;"><img id="encPhotoImg" style="width:100%;border-radius:10px;max-height:160px;object-fit:cover;"></div>
+    <div style="display:flex;gap:10px;margin-top:4px;">
+      <button onclick="closeEncombrantModal()" style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">Annuler</button>
+      <button onclick="saveEncombrant()" style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#7B3FA0,#9B59B6);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">✅ Enregistrer</button>
     </div>
   </div>
 </div>
@@ -1325,7 +1416,7 @@ function showTab(name){
   document.querySelectorAll('.tab-t').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('tab-'+name);
   if(el){el.classList.remove('hidden');}
-  const idx={sacs:0,fouiller:1,depots:2,missions:3}[name];
+  const idx={sacs:0,fouiller:1,depots:2,missions:3,suivi:4}[name];
   const btns=document.querySelectorAll('.tab-t');
   if(btns[idx])btns[idx].classList.add('active');
   // Carte toujours visible — invalider la taille au changement d'onglet
@@ -1333,6 +1424,7 @@ function showTab(name){
   if(name==='fouiller') clearTabNotif();
   if(name==='depots') renderDepots();
   if(name==='missions'){loadMissions();renderPM();}
+  if(name==='suivi'){showSuiviTab('velos');}
 }
 
 // ── COUNTERS ──
@@ -1918,6 +2010,281 @@ async function envoyerSignalement(){
   }finally{
     btn.textContent='📣 Envoyer le signalement';btn.disabled=false;
   }
+}
+
+// ── SUIVI (Vélos + Encombrants) ──
+
+function showSuiviTab(tab) {
+  document.getElementById('suivi-velos').style.display = tab==='velos' ? 'block' : 'none';
+  document.getElementById('suivi-encombrants').style.display = tab==='encombrants' ? 'block' : 'none';
+  document.getElementById('st-velos').style.background = tab==='velos' ? 'var(--navy)' : '#fff';
+  document.getElementById('st-velos').style.color = tab==='velos' ? '#fff' : 'var(--muted)';
+  document.getElementById('st-velos').style.border = tab==='velos' ? 'none' : '1.5px solid var(--border)';
+  document.getElementById('st-encombrants').style.background = tab==='encombrants' ? '#7B3FA0' : '#fff';
+  document.getElementById('st-encombrants').style.color = tab==='encombrants' ? '#fff' : 'var(--muted)';
+  document.getElementById('st-encombrants').style.border = tab==='encombrants' ? 'none' : '1.5px solid var(--border)';
+  if(tab==='velos') loadVelos();
+  else loadEncombrants();
+}
+
+// ─── VÉLOS ───
+let _veloPhotoB64 = null;
+
+function openVeloModal() {
+  _veloPhotoB64 = null;
+  document.getElementById('veloAddr').value='';
+  document.getElementById('veloDesc').value='';
+  document.getElementById('veloPhotoPreview').style.display='none';
+  document.getElementById('veloPhoto').value='';
+  document.getElementById('geoVeloStatus').textContent='';
+  document.getElementById('veloModal').style.display='flex';
+}
+function closeVeloModal() { document.getElementById('veloModal').style.display='none'; }
+
+function geolocVelo() {
+  const st=document.getElementById('geoVeloStatus');
+  st.textContent='⏳ Localisation…';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    try{
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+      const j=await r.json();
+      document.getElementById('veloAddr').value=j.display_name||`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
+      st.textContent='✅ Position récupérée';
+    }catch(e){
+      document.getElementById('veloAddr').value=`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
+      st.textContent='✅ Coordonnées enregistrées';
+    }
+  }, err=>{ st.textContent='⚠️ GPS indisponible'; }, {timeout:10000});
+}
+
+function previewVeloPhoto(input) {
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      const MAX=800,w=img.width,h=img.height;
+      const scale=Math.min(1,MAX/Math.max(w,h));
+      canvas.width=w*scale; canvas.height=h*scale;
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      _veloPhotoB64=canvas.toDataURL('image/jpeg',0.65);
+      document.getElementById('veloPhotoImg').src=_veloPhotoB64;
+      document.getElementById('veloPhotoPreview').style.display='block';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function saveVelo() {
+  const addr=document.getElementById('veloAddr').value.trim();
+  const desc=document.getElementById('veloDesc').value.trim();
+  if(!addr){showToast('⚠️ Adresse requise');return;}
+  const btn=document.querySelector('[onclick="saveVelo()"]');
+  btn.textContent='⏳ Enregistrement…'; btn.disabled=true;
+  try{
+    const dateEtiquette=new Date().toISOString();
+    const rappel=new Date(); rappel.setDate(rappel.getDate()+30);
+    await sb.from('velos_abandonnes').insert({
+      agent_id: currentUser.id,
+      agent_nom: agentName,
+      adresse: addr,
+      description: desc||null,
+      photo: _veloPhotoB64||null,
+      date_etiquette: dateEtiquette,
+      date_rappel: rappel.toISOString(),
+      statut: 'actif'
+    });
+    closeVeloModal();
+    showToast('🚲 Vélo enregistré — rappel J+30 !');
+    loadVelos();
+  }catch(e){
+    console.error(e); showToast('⚠️ Erreur lors de l\'enregistrement');
+  }finally{
+    btn.textContent='✅ Enregistrer'; btn.disabled=false;
+  }
+}
+
+async function loadVelos() {
+  const el=document.getElementById('velosList');
+  el.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">⏳ Chargement…</div>';
+  try{
+    const {data}=await sb.from('velos_abandonnes')
+      .select('*')
+      .eq('agent_id',currentUser.id)
+      .order('date_etiquette',{ascending:false});
+    renderVelos(data||[]);
+  }catch(e){ el.innerHTML='<div style="padding:20px;text-align:center;color:var(--red);">⚠️ Erreur de chargement</div>'; }
+}
+
+function renderVelos(list) {
+  const el=document.getElementById('velosList');
+  if(!list.length){
+    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🚲 Aucun vélo enregistré</div>';
+    return;
+  }
+  const today=new Date();
+  el.innerHTML=list.map(v=>{
+    const dEtiq=new Date(v.date_etiquette);
+    const dRappel=new Date(v.date_rappel);
+    const joursRestants=Math.ceil((dRappel-today)/(1000*60*60*24));
+    const dateEtiqStr=dEtiq.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const dateRappelStr=dRappel.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const urgent=joursRestants<=5&&joursRestants>0;
+    const expire=joursRestants<=0;
+    const statusColor=expire?'#E74C3C':urgent?'#E67E22':'#27AE60';
+    const statusTxt=expire?`⚠️ Délai expiré (J+${Math.abs(joursRestants)})`:urgent?`🔔 ${joursRestants}j restants`:`✅ ${joursRestants}j restants`;
+    return `<div style="background:#fff;border-radius:14px;border:1.5px solid ${expire?'#F5B7B1':urgent?'#FAD7A0':'var(--border)'};margin-bottom:10px;overflow:hidden;">
+      ${v.photo?`<img src="${v.photo}" style="width:100%;height:120px;object-fit:cover;border-radius:12px 12px 0 0;">`:''}
+      <div style="padding:12px 14px;">
+        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
+        ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🏷️ Étiquette posée le ${dateEtiqStr}</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📅 Rappel le ${dateRappelStr}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
+          ${v.statut==='actif'?`<button onclick="cloturerVelo(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function cloturerVelo(id) {
+  if(!confirm('Marquer ce vélo comme retiré ?')) return;
+  await sb.from('velos_abandonnes').update({statut:'cloture'}).eq('id',id);
+  showToast('✅ Vélo clôturé');
+  loadVelos();
+}
+
+// ─── ENCOMBRANTS ───
+let _encPhotoB64 = null;
+
+function openEncombrantModal() {
+  _encPhotoB64 = null;
+  document.getElementById('encAddr').value='';
+  document.getElementById('encDesc').value='';
+  document.getElementById('encPhotoPreview').style.display='none';
+  document.getElementById('encPhoto').value='';
+  document.getElementById('geoEncStatus').textContent='';
+  document.getElementById('encombrantModal').style.display='flex';
+}
+function closeEncombrantModal() { document.getElementById('encombrantModal').style.display='none'; }
+
+function geolocEncombrant() {
+  const st=document.getElementById('geoEncStatus');
+  st.textContent='⏳ Localisation…';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    try{
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+      const j=await r.json();
+      document.getElementById('encAddr').value=j.display_name||`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
+      st.textContent='✅ Position récupérée';
+    }catch(e){
+      document.getElementById('encAddr').value=`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
+      st.textContent='✅ Coordonnées enregistrées';
+    }
+  }, err=>{ st.textContent='⚠️ GPS indisponible'; }, {timeout:10000});
+}
+
+function previewEncPhoto(input) {
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      const MAX=800,w=img.width,h=img.height;
+      const scale=Math.min(1,MAX/Math.max(w,h));
+      canvas.width=w*scale; canvas.height=h*scale;
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      _encPhotoB64=canvas.toDataURL('image/jpeg',0.65);
+      document.getElementById('encPhotoImg').src=_encPhotoB64;
+      document.getElementById('encPhotoPreview').style.display='block';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function saveEncombrant() {
+  const addr=document.getElementById('encAddr').value.trim();
+  const desc=document.getElementById('encDesc').value.trim();
+  if(!addr){showToast('⚠️ Adresse requise');return;}
+  const btn=document.querySelector('[onclick="saveEncombrant()"]');
+  btn.textContent='⏳ Enregistrement…'; btn.disabled=true;
+  try{
+    const dateCourrier=new Date().toISOString();
+    const rappel=new Date(); rappel.setDate(rappel.getDate()+1);
+    await sb.from('encombrants').insert({
+      agent_id: currentUser.id,
+      agent_nom: agentName,
+      adresse: addr,
+      description: desc||null,
+      photo: _encPhotoB64||null,
+      date_courrier: dateCourrier,
+      date_rappel: rappel.toISOString(),
+      statut: 'actif'
+    });
+    closeEncombrantModal();
+    showToast('🛋️ Encombrant enregistré — rappel J+1 !');
+    loadEncombrants();
+  }catch(e){
+    console.error(e); showToast('⚠️ Erreur lors de l\'enregistrement');
+  }finally{
+    btn.textContent='✅ Enregistrer'; btn.disabled=false;
+  }
+}
+
+async function loadEncombrants() {
+  const el=document.getElementById('encombrantsList');
+  el.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;">⏳ Chargement…</div>';
+  try{
+    const {data}=await sb.from('encombrants')
+      .select('*')
+      .eq('agent_id',currentUser.id)
+      .order('date_courrier',{ascending:false});
+    renderEncombrants(data||[]);
+  }catch(e){ el.innerHTML='<div style="padding:20px;text-align:center;color:var(--red);">⚠️ Erreur de chargement</div>'; }
+}
+
+function renderEncombrants(list) {
+  const el=document.getElementById('encombrantsList');
+  if(!list.length){
+    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🛋️ Aucun encombrant enregistré</div>';
+    return;
+  }
+  const today=new Date();
+  el.innerHTML=list.map(v=>{
+    const dCourrier=new Date(v.date_courrier);
+    const dRappel=new Date(v.date_rappel);
+    const joursRestants=Math.ceil((dRappel-today)/(1000*60*60*24));
+    const dateCourStr=dCourrier.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    const dateRappelStr=dRappel.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const urgent=joursRestants<=0;
+    const statusColor=urgent?'#E74C3C':'#E67E22';
+    const statusTxt=urgent?`🔔 À vérifier aujourd'hui !`:`⏳ Vérification demain (${dateRappelStr})`;
+    return `<div style="background:#fff;border-radius:14px;border:1.5px solid ${urgent?'#F5B7B1':'var(--border)'};margin-bottom:10px;overflow:hidden;">
+      ${v.photo?`<img src="${v.photo}" style="width:100%;height:120px;object-fit:cover;border-radius:12px 12px 0 0;">`:''}
+      <div style="padding:12px 14px;">
+        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
+        ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📮 Courrier déposé le ${dateCourStr}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
+          ${v.statut==='actif'?`<button onclick="cloturerEncombrant(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function cloturerEncombrant(id) {
+  if(!confirm('Encombrant retiré par le citoyen ?')) return;
+  await sb.from('encombrants').update({statut:'cloture'}).eq('id',id);
+  showToast('✅ Encombrant clôturé');
+  loadEncombrants();
 }
 
 // ── PARTENAIRE ──
