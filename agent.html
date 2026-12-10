@@ -34,10 +34,13 @@
   --shadow: 0 2px 16px rgba(25,36,56,0.08);
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html{height:100%;}
-body{min-height:100%;overflow-y:auto;}
-*{scrollbar-width:none;}
-*::-webkit-scrollbar{display:none;}
+html{min-height:100%;overflow-y:scroll;-webkit-overflow-scrolling:touch;}
+body{min-height:100%;}
+/* barres de défilement masquées seulement sur écran tactile */
+@media (hover:none){
+  *{scrollbar-width:none;}
+  *::-webkit-scrollbar{display:none;}
+}
 body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);max-width:520px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;}
 
 /* ── HEADER ── */
@@ -723,7 +726,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       </div>
     </div>
   </div>
-</div>
 
   <!-- TAB: SUIVI (Vélos + Encombrants) -->
   <div class="tab-content hidden" id="tab-suivi">
