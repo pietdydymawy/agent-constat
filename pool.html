@@ -373,7 +373,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div id="missionAgentGrid" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
 
     <label class="form-label">Date limite (optionnel)</label>
-    <input class="form-input" type="date" id="missionDateFin">
+    <input class="form-input" type="date" id="missionDateFin" min="2026-01-01" max="2035-12-31">
 
     <button class="btn-primary" onclick="envoyerMission()">🎯 Envoyer la mission</button>
   </div>

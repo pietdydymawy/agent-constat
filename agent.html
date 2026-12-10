@@ -180,6 +180,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   position:relative;
 }
 .tab-t-icon{font-size:18px;}
+.tab-badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E74C3C;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px #fff;}
 .tab-t.active {background:var(--navy);color:rgba(255,255,255,0.8);}
 .tab-notif {
   position:absolute;top:3px;right:50%;transform:translateX(80%);
@@ -633,7 +634,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
     <button class="tab-t" onclick="showTab('fouiller')"><span class="tab-t-icon">📍</span>À fouiller</button>
     <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon">📋</span>Dépôts</button>
-    <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions</button>
+    <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
     <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon">🔔</span>Suivi</button>
     <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon">🗓</span>Historique</button>
   </div>
@@ -1993,6 +1994,31 @@ function loadPlanning(){ return loadDoc('planning','planningContent','planningPe
 function loadHoraires(){ return loadDoc('horaires','horairesContent','horairesMois','🕐','Aucun horaire disponible.','mois'); }
 
 // ── MISSIONS ──
+function majBadgeMissions(list){
+  const b=document.getElementById('badgeMissions'); if(!b) return;
+  const d=new Date();
+  const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+  const n=list.filter(m=>!(m.validations&&m.validations[dayKey]&&m.validations[dayKey][agentName])).length;
+  b.textContent=n; b.style.display=n>0?'inline-block':'none';
+}
+const _mPhoto={};
+function previewMissionPhoto(id,input){
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas'),s=Math.min(1,800/Math.max(img.width,img.height));
+      c.width=img.width*s; c.height=img.height*s;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      _mPhoto[id]=c.toDataURL('image/jpeg',0.65);
+      const p=document.getElementById('mp_'+id); p.src=_mPhoto[id]; p.style.display='block';
+      document.getElementById('mpl_'+id).textContent='📷 Photo ajoutée (changer)';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
 async function loadMissions(){
   try{
     const list=await withTimeout(DB.mis.list());
@@ -2002,6 +2028,7 @@ async function loadMissions(){
       return c.split(',').map(x=>x.trim().toLowerCase()).includes((agentName||'').trim().toLowerCase());
     });
     renderMissions(myMissions);
+    majBadgeMissions(myMissions);
   }catch(e){
     console.error(e);
     const el=document.getElementById('missionsList');
@@ -2020,10 +2047,15 @@ function renderMissions(missions){
     const dv=m.validations&&m.validations[dayKey]?m.validations[dayKey]:{};
     const isValidated=agentName&&!!dv[agentName];
     const finLabel=m.dateFin?`<div style="font-size:10px;color:var(--muted);margin-bottom:6px">📅 Échéance : ${m.dateFin}</div>`:'';
+    const mine=(m.valList||[]).find(v=>v.dayKey===dayKey&&v.agent===agentName);
+    const dh=mine&&mine.valideLe?new Date(mine.valideLe).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):(mine?mine.heure:'');
     const validateBtn=isValidated
-      ?`<div class="mission-status ms-done">✅ Validé aujourd'hui</div>`
+      ?`<div class="mission-status ms-done">✅ Validé par ${escH(agentName)}${dh?' le '+dh:''}</div>${mine&&mine.commentaire?`<div style="font-size:12px;color:var(--muted);margin-top:4px">💬 ${escH(mine.commentaire)}</div>`:''}${mine&&mine.photo?`<img src="${mine.photo}" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:6px">`:''}`
       :`<div>
           <textarea class="comment-input" id="mc_${m.id}" placeholder="Commentaire (optionnel)…"></textarea>
+          <label id="mpl_${m.id}" for="mf_${m.id}" style="display:block;padding:10px;border:1.5px dashed var(--border);border-radius:10px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;margin:6px 0">📷 Joindre une photo (optionnel)</label>
+          <input type="file" id="mf_${m.id}" accept="image/*" capture="environment" style="display:none" onchange="previewMissionPhoto('${m.id}',this)">
+          <img id="mp_${m.id}" style="display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-bottom:6px">
           <button class="btn-validate" onclick="validerMission('${m.id}')">✅ Valider la mission</button>
         </div>`;
     return `<div class="mission-card">
@@ -2039,8 +2071,9 @@ async function validerMission(id){
   if(btn){btn.textContent='⏳ Validation…';btn.disabled=true;}
   try{
     const comment=(document.getElementById('mc_'+id)||{}).value||'';
-    await DB.mis.validate(id,agentName,nowHM(),comment.trim());
-    showToast('✅ Mission validée !');
+    const rv=await DB.mis.validate(id,agentName,nowHM(),comment.trim(),_mPhoto[id]||null);
+    delete _mPhoto[id];
+    showToast(rv&&rv.sansPhoto?'✅ Mission validée (photo non enregistrée : SQL-29 à lancer)':'✅ Mission validée !');
     loadMissions();
   }catch(e){
     showError('⚠️ Validation impossible : '+(e.message||e));
@@ -2612,6 +2645,7 @@ async function deconnexion(){
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
+  loadMissions(); setInterval(()=>{ if(!document.hidden) loadMissions(); },60000);
   if(document.getElementById('partenaireOverlay').style.display!=='flex') showIpalleDaily();
 
   // Date en français : "Sam. 28 novembre 2026"

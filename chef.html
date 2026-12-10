@@ -307,7 +307,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <div class="agent-check selected" data-agent="tous" onclick="toggleAgent(this)">👥 Tous</div>
       </div>
       <div class="agents-label" style="margin-top:4px;">DATE DE FIN</div>
-      <input class="form-input" type="date" id="missionDateFin" style="margin-bottom:12px;">
+      <input class="form-input" type="date" id="missionDateFin" min="2026-01-01" max="2035-12-31" style="margin-bottom:12px;">
       <button class="btn-create-mission" onclick="creerMission()">🎯 Créer la mission</button>
     </div>
 
@@ -799,6 +799,7 @@ async function loadMissionsActives() {
         <div class="mission-titre">🎯 ${m.titre}</div>
         ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${m.desc}</div>` : ''}
         <div class="mission-meta">👤 ${m.cible}${expires}</div>
+        ${validsHTML(m)}
         <div class="mission-footer">
           <span class="mission-badge ${badgeClass}">${badgeLabel}</span>
           <button class="btn-retirer" onclick="retirerMission('${m.id}')">🗑 Retirer</button>
@@ -827,27 +828,63 @@ function showMissionSub(sub) {
   if (sub==='histo') loadMissionsHisto();
 }
 
+function validsHTML(m) {
+  const v = m.valList || [];
+  if (!v.length) return '';
+  return '<div style="margin-top:8px;border-top:1px dashed var(--border);padding-top:6px;">' + v.map(x => {
+    const [Y,Mo,J] = String(x.dayKey||'').split('_');
+    const dh = x.valideLe ? fdt(x.valideLe) : (J ? J+'/'+Mo+'/'+Y+' à '+x.heure : x.heure);
+    return '<div style="font-size:12px;margin-top:6px;padding-left:8px;border-left:3px solid #27AE60"><b style="color:#27AE60">✅ Validée par '+escS(x.agent)+'</b> · '+dh+
+      (x.commentaire ? '<div style="color:var(--muted)">💬 '+escS(x.commentaire)+'</div>' : '')+
+      (x.photo ? '<img src="'+x.photo+'" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:4px;">' : '')+'</div>';
+  }).join('') + '</div>';
+}
+
 async function loadMissionsHisto() {
   const el = document.getElementById('missionsHistoList');
   document.getElementById('misHistoEmpty').style.display = 'none';
   try {
-    const activeList = await DB.mis.list();
-    // Histo = missions expirées (date dépassée) ou retirées
+    const all = await DB.mis.list({withArchived:true});
     const today = new Date().toISOString().split('T')[0];
-    const expired = activeList.filter(m => m.dateFin && m.dateFin < today);
-    if (!expired.length) {
-      el.innerHTML = '<div class="empty-state">Aucune mission expirée</div>';
+    // Historique = missions validées au moins une fois, expirées ou retirées
+    const hist = all.filter(m => (m.valList||[]).length || m.archivee || (m.dateFin && m.dateFin < today));
+    window._misHist = hist;
+    if (!hist.length) {
+      el.innerHTML = '<div class="empty-state">Aucune mission dans l\'historique</div>';
       return;
     }
-    el.innerHTML = expired.map(m => {
+    el.innerHTML = '<button onclick="exportMissions()" style="width:100%;padding:12px;border-radius:12px;border:none;background:var(--navy);color:#fff;font-weight:700;font-size:13px;cursor:pointer;margin-bottom:10px;">⬇️ Exporter l\'historique en CSV</button>' + hist.map(m => {
       const badgeClass = m.type==='perm'?'badge-perm':m.type==='plan'?'badge-plan':'badge-unique';
-      return `<div class="mission-item" style="opacity:0.75;">
-        <div class="mission-titre">🎯 ${m.titre}</div>
-        <div class="mission-meta">👤 ${m.cible} · <span style="color:var(--red)">Expirée</span></div>
+      const etat = m.archivee ? '<span style="color:var(--muted)">Retirée</span>' : (m.dateFin && m.dateFin < today ? '<span style="color:var(--red)">Expirée</span>' : '<span style="color:#27AE60">En cours</span>');
+      return `<div class="mission-item">
+        <div class="mission-titre">🎯 ${escS(m.titre)}</div>
+        ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${escS(m.desc)}</div>` : ''}
+        <div class="mission-meta">👤 ${escS(m.cible)} · ${etat} · créée le ${m.creeLe ? fdt(m.creeLe) : ''}</div>
         <span class="mission-badge ${badgeClass}">${m.type||'unique'}</span>
+        ${validsHTML(m) || '<div style="font-size:11px;color:var(--muted);margin-top:6px;">Aucune validation enregistrée</div>'}
       </div>`;
     }).join('');
   } catch(e) { el.innerHTML = '<div class="empty-state">⚠️ Erreur</div>'; }
+}
+
+function exportMissions() {
+  const list = window._misHist || [];
+  if (!list.length) { showToast('Rien à exporter'); return; }
+  const q = s => '"' + String(s==null?'':s).replace(/"/g,'""').replace(/\r?\n/g,' ') + '"';
+  const lines = ['Mission;Description;Assignée à;Type;Créée le;Validée par;Date et heure de validation;Commentaire;Photo jointe'];
+  list.forEach(m => {
+    const base = [m.titre, m.desc, m.cible, m.type, m.creeLe ? fdt(m.creeLe) : ''].map(q);
+    if (!(m.valList||[]).length) lines.push(base.concat(['','','','']).join(';'));
+    else m.valList.forEach(x => {
+      const [Y,Mo,J] = String(x.dayKey||'').split('_');
+      lines.push(base.concat([q(x.agent), q(x.valideLe ? fdt(x.valideLe) : (J ? J+'/'+Mo+'/'+Y+' '+x.heure : x.heure)), q(x.commentaire), q(x.photo ? 'oui' : 'non')]).join(';'));
+    });
+  });
+  const blob = new Blob(['\ufeff'+lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'historique_missions_'+new Date().toISOString().split('T')[0]+'.csv';
+  a.click();
 }
 
 // ══════════════════════════════════════════

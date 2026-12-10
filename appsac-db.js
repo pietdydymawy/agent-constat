@@ -74,8 +74,12 @@ window.AppDB = function(sb){
           (validations[x.day_key]=validations[x.day_key]||{})[x.agent_nom]=x.heure||'';
           if(x.commentaire) comments[x.agent_nom]=x.commentaire;
         });
+        const valList = vals.filter(x=>x.mission_id===r.id).map(x=>({
+          agent:x.agent_nom, dayKey:x.day_key, heure:x.heure||'', commentaire:x.commentaire||'',
+          photo:x.photo||null, valideLe:x.valide_le||null
+        })).sort((a,b)=>String(b.valideLe||b.dayKey+' '+b.heure).localeCompare(String(a.valideLe||a.dayKey+' '+a.heure)));
         return {id:r.id,titre:r.titre,desc:r.description||'',cible:r.cible||'tous',dateFin:r.date_fin||'',
-          type:r.type,source:r.source,archivee:r.archivee,creeLe:r.cree_le,validations,comments};
+          type:r.type,source:r.source,archivee:r.archivee,creeLe:r.cree_le,validations,comments,valList};
       });
     },
     async add(m){
@@ -90,10 +94,18 @@ window.AppDB = function(sb){
       return id;
     },
     async archive(id){ chk(await sb.from('missions').update({archivee:true}).eq('id',id)); },
-    async validate(id, agent, heure, comment){
-      chk(await sb.from('mission_validations').upsert({
-        mission_id:String(id), day_key:dk(), agent_nom:agent, heure, commentaire:comment||null
-      },{onConflict:'mission_id,day_key,agent_nom'}));
+    async validate(id, agent, heure, comment, photo){
+      const base = {mission_id:String(id), day_key:dk(), agent_nom:agent, heure, commentaire:comment||null};
+      const r1 = await sb.from('mission_validations').upsert(
+        Object.assign({}, base, {photo:photo||null, valide_le:new Date().toISOString()}),
+        {onConflict:'mission_id,day_key,agent_nom'});
+      if(r1.error && /column|schema cache/i.test(r1.error.message||'')){
+        // SQL-29 pas encore lancé : on valide quand même, sans photo ni horodatage complet
+        chk(await sb.from('mission_validations').upsert(base,{onConflict:'mission_id,day_key,agent_nom'}));
+        return {sansPhoto:true};
+      }
+      chk(r1);
+      return {};
     }
   };
 
