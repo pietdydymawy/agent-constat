@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="appsac-db.js"></script>
 <style>
 :root {
   --cream: #F7F6F3;
@@ -365,6 +366,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const DB = AppDB(sb);
 
 let currentUser = null;
 let currentUserName = '';
@@ -440,9 +442,7 @@ async function loadSignalements() {
     const d = new Date(today); d.setDate(today.getDate() - i);
     const key = `signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
     promises.push(
-      sb.from('signalements').select('list').eq('jour_key', key).maybeSingle()
-        .then(({data}) => (data && data.list) ? data.list : [])
-        .catch(() => [])
+      DB.sig.load(key).catch(() => [])
     );
   }
   const results = await Promise.all(promises);
@@ -459,25 +459,20 @@ async function loadSignalements() {
   // Realtime on today
   if (_unsubSignal) { _unsubSignal(); _unsubSignal = null; }
   const channel = sb.channel('pool-signal-' + sigKey())
-    .on('postgres_changes', {event: '*', schema: 'public', table: 'signalements'}, payload => {
-      if (payload.new && payload.new.list) {
-        const todayList = payload.new.list;
-        const todayIds = new Set(todayList.map(s => String(s.id)));
-        const older = mySignalements.filter(s => !todayIds.has(String(s.id)));
-        let merged = [...older, ...todayList];
-        const seen2 = new Set();
-        merged = merged.filter(s => { if(seen2.has(String(s.id))) return false; seen2.add(String(s.id)); return true; });
-        merged.sort((a,b) => Number(b.id) - Number(a.id));
-        mySignalements = merged;
-        // Notify if mine got updated
-        todayList.forEach(s => {
-          if (s.agentNom === currentUserName && s.statut !== 'en_attente') {
-            const label = s.statut === 'fouille' ? `✅ Fouillé par ${s.fouillePar}` : `🚫 Absent — ${s.fouillePar}`;
-            showToast(label + ' — ' + s.addr);
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'signalements'}, async () => {
+      try {
+        const todayList = (await DB.sig.load(sigKey())).filter(x => x.agentNom === currentUserName);
+        const ids = new Set(todayList.map(x => String(x.id)));
+        const older = mySignalements.filter(x => x._dayKey !== sigKey() && !ids.has(String(x.id)));
+        const before = new Map(mySignalements.map(x => [String(x.id), x.statut]));
+        mySignalements = [...older, ...todayList].sort((a,b) => Number(b.id) - Number(a.id));
+        todayList.forEach(x => {
+          if (before.get(String(x.id)) === 'en_attente' && x.statut !== 'en_attente') {
+            showToast((x.statut === 'fouille' ? `✅ Fouillé par ${x.fouillePar}` : `🚫 Absent — ${x.fouillePar}`) + ' — ' + x.addr);
           }
         });
         renderSignalHistory();
-      }
+      } catch(e) {}
     })
     .subscribe();
   _unsubSignal = () => sb.removeChannel(channel);
@@ -541,11 +536,7 @@ async function envoyerSignalement() {
       fouillePar: null, fouilleHeure: null
     };
 
-    // Load existing doc
-    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    const list = (existing && existing.list) ? [...existing.list, newItem] : [newItem];
-
-    {const _r=await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() },{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
+    await DB.sig.add(key, newItem);
 
     document.getElementById('signalAddr').value = '';
     document.getElementById('signalDesc').value = '';
@@ -562,11 +553,7 @@ async function envoyerSignalement() {
 async function deleteSignal(id) {
   if (!confirm('Annuler ce signalement ?')) return;
   try {
-    const key = sigKey();
-    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    if (!existing) return;
-    const newList = (existing.list || []).filter(s => String(s.id) !== String(id));
-    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() },{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
+    await DB.sig.remove(id);
     showToast('🗑 Signalement annulé');
   } catch(e) { showToast('⚠️ Erreur'); }
 }
@@ -600,13 +587,7 @@ async function saveEdit(id) {
   const desc = (document.getElementById('ed_'+id)||{}).value||'';
   if (!addr.trim()) { showToast('Adresse requise'); return; }
   try {
-    const key = sigKey();
-    const { data: existing } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    if (!existing) return;
-    const newList = (existing.list||[]).map(s =>
-      String(s.id) === String(id) ? {...s, addr: addr.trim(), desc: desc.trim()} : s
-    );
-    {const _r=await sb.from('signalements').upsert({ jour_key: key, list: newList, updated_at: new Date().toISOString() },{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
+    await DB.sig.patch(id, {addr: addr.trim(), desc: desc.trim()});
     showToast('✅ Modifié');
   } catch(e) { showToast('⚠️ Erreur'); }
 }
@@ -637,27 +618,7 @@ async function envoyerMission() {
   btn.textContent = '⏳ Envoi…'; btn.disabled = true;
 
   try {
-    // Load active missions
-    const { data: active } = await sb.from('missions').select('list').eq('id', 'active').maybeSingle();
-    const list = (active && active.list) ? active.list : [];
-
-    const newMission = {
-      id: Date.now().toString(),
-      titre, desc, cible: agent, dateFin,
-      validations: {},
-      creeLe: new Date().toISOString(),
-      creePar: currentUserName,
-      source: 'pool'
-    };
-    list.push(newMission);
-
-    {const _r=await sb.from('missions').upsert({ id: 'active', list }); if(_r.error) throw _r.error;}
-
-    // Historique pool
-    const { data: histo } = await sb.from('pool_missions_histo').select('list').eq('id', 'list').maybeSingle();
-    const hList = (histo && histo.list) ? histo.list : [];
-    hList.push({ ...newMission, envoyeLe: new Date().toISOString() });
-    {const _r=await sb.from('pool_missions_histo').upsert({ id: 'list', list: hList }); if(_r.error) throw _r.error;}
+    await DB.mis.add({titre, desc, cible: agent, dateFin, source: 'pool', type: 'unique'});
 
     document.getElementById('missionTitre').value = '';
     document.getElementById('missionDesc').value = '';
@@ -676,29 +637,16 @@ async function envoyerMission() {
 
 async function loadMissionHisto() {
   try {
-    const { data: histo } = await sb.from('pool_missions_histo').select('list').eq('id', 'list').maybeSingle();
-    let hList = (histo && histo.list) ? histo.list : [];
-
-    // Filtre 7 jours
     const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 7);
-    hList = hList.filter(m => m.envoyeLe ? new Date(m.envoyeLe) >= cutoff : true);
-
-    // Statuts depuis active
-    const { data: active } = await sb.from('missions').select('list').eq('id', 'active').maybeSingle();
-    const activeList = (active && active.list) ? active.list : [];
-
-    hList = hList.map(m => {
-      const act = activeList.find(a => String(a.id) === String(m.id));
-      if (act) {
-        const dayKey = new Date().toISOString().split('T')[0].replace(/-/g,'_');
-        const dv = act.validations && act.validations[dayKey] ? act.validations[dayKey] : {};
+    const dk = DB.dayKey();
+    let hList = (await DB.mis.list({withArchived: true}))
+      .filter(m => m.source === 'pool' && (!m.creeLe || new Date(m.creeLe) >= cutoff))
+      .map(m => {
+        const dv = (m.validations && m.validations[dk]) || {};
         const names = Object.keys(dv);
-        if (names.length) return { ...m, statut: 'validee', validePar: names[0], valideHeure: dv[names[0]] };
-        return { ...m, statut: 'en_attente' };
-      }
-      return { ...m, statut: 'validee' }; // Removed from active = validated
-    });
-
+        if (names.length) return { ...m, envoyeLe: m.creeLe, statut: 'validee', validePar: names[0], valideHeure: dv[names[0]] };
+        return { ...m, envoyeLe: m.creeLe, statut: m.archivee ? 'validee' : 'en_attente' };
+      });
     document.getElementById('missionCount').textContent = hList.length;
     renderMissionHisto(hList.reverse());
   } catch(e) { console.error(e); }

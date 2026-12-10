@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="appsac-db.js"></script>
 <style>
 :root {
   --navy:#192438; --navy2:#1E3460;
@@ -354,6 +355,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhmd25xdGp3cWNhc3FtcWljeGN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MzI1MTgsImV4cCI6MjExMTQwODUxOH0.MHuduc6yT4fwttdR4OtqN1J0KarTtj8k7BzZ4QB0yaM';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const DB = AppDB(sb);
 
 let currentUser = null;
 let currentUserName = '';
@@ -557,23 +559,10 @@ function setRecapMode(mode) {
 // ══════════════════════════════════════════
 async function loadSignaux() {
   try {
-    const { data, error } = await sb.from('signalements')
-      .select('list')
-      .eq('jour_key', todayKey())
-      .maybeSingle();
-    if (error) throw error;
-    // la liste du jour est stockée en JSON : on la convertit au format attendu par l'affichage
-    allSignaux = ((data && data.list) || []).map(x => ({
-      id: x.id,
-      agent_nom: x.agentNom || '',
-      heure: x.heure || '',
-      adresse: x.addr || '',
-      description: x.desc || '',
-      photo_url: x.photo || null,
-      statut: x.statut || 'en_attente',
-      source: x.source || '',
-      fouille_par: x.fouillePar || null,
-      fouille_heure: x.fouilleHeure || null
+    allSignaux = (await DB.sig.load(todayKey())).map(x => ({
+      id: x.id, agent_nom: x.agentNom, heure: x.heure, adresse: x.addr,
+      description: x.desc, photo_url: x.photo, statut: x.statut, source: x.source,
+      fouille_par: x.fouillePar, fouille_heure: x.fouilleHeure
     })).sort((p, q) => (p.heure || '').localeCompare(q.heure || ''));
     renderSignaux();
   } catch(e) {
@@ -600,11 +589,7 @@ async function envoyerSignalUrgent() {
       fouillePar: null, fouilleHeure: null,
       source: 'chef'
     };
-    const { data: existing, error: e1 } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    if (e1) throw e1;
-    const list = (existing && existing.list) ? [...existing.list, newItem] : [newItem];
-    const { error } = await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() },{onConflict:'jour_key'});
-    if (error) throw error;
+    await DB.sig.add(key, newItem);
     document.getElementById('signalAddr').value = '';
     document.getElementById('signalDesc').value = '';
     clearSignalPhoto();
@@ -617,11 +602,7 @@ async function viderSignaux() {
   if (!confirm('Vider les signalements du chef pour aujourd\'hui ?')) return;
   try {
     const key = todayKey();
-    const { data: existing, error: e1 } = await sb.from('signalements').select('list').eq('jour_key', key).maybeSingle();
-    if (e1) throw e1;
-    const list = ((existing && existing.list) || []).filter(x => x.source !== 'chef');
-    const { error } = await sb.from('signalements').upsert({ jour_key: key, list, updated_at: new Date().toISOString() },{onConflict:'jour_key'});
-    if (error) throw error;
+    await DB.sig.removeChefDay(key);
     showToast('🗑 Signalements vidés');
     await loadSignaux();
   } catch(e) { console.error(e); showToast('⚠️ ' + (e.message || 'Erreur')); }
@@ -691,19 +672,7 @@ async function creerMission() {
 
   const cible = selectedAgents.has('tous') ? 'tous' : [...selectedAgents].join(', ');
   try {
-    const { data: active } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
-    const list = active?.list ? [...active.list] : [];
-    list.push({
-      id: Date.now().toString(),
-      titre, desc, cible, dateFin,
-      type: missionType,
-      validations: {},
-      creeLe: new Date().toISOString(),
-      creePar: currentUserName,
-      source: 'chef'
-    });
-    const { error: mErr } = await sb.from('missions').upsert({ id: 'active', list });
-    if (mErr) throw mErr;
+    await DB.mis.add({ titre, desc, cible, dateFin, type: missionType, source: 'chef' });
     document.getElementById('missionTitre').value = '';
     document.getElementById('missionDesc').value = '';
     document.getElementById('missionDateFin').value = '';
@@ -717,8 +686,7 @@ async function creerMission() {
 async function loadMissionsActives() {
   const el = document.getElementById('missionsActivesList');
   try {
-    const { data } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
-    const list = data?.list ? [...data.list].reverse() : [];
+    const list = (await DB.mis.list()).reverse();
     if (!list.length) {
       el.innerHTML = '<div class="empty-state">Aucune mission active</div>';
       return;
@@ -743,9 +711,7 @@ async function loadMissionsActives() {
 async function retirerMission(id) {
   if (!confirm('Retirer cette mission ?')) return;
   try {
-    const { data: active } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
-    const list = (active?.list || []).filter(m => String(m.id) !== String(id));
-    await sb.from('missions').upsert({ id: 'active', list });
+    await DB.mis.archive(id);
     showToast('🗑 Mission retirée');
     loadMissionsActives();
   } catch(e) { showToast('⚠️ Erreur'); }
@@ -765,8 +731,7 @@ async function loadMissionsHisto() {
   const el = document.getElementById('missionsHistoList');
   document.getElementById('misHistoEmpty').style.display = 'none';
   try {
-    const { data: active } = await sb.from('missions').select('list').eq('id','active').maybeSingle();
-    const activeList = active?.list || [];
+    const activeList = await DB.mis.list();
     // Histo = missions expirées (date dépassée) ou retirées
     const today = new Date().toISOString().split('T')[0];
     const expired = activeList.filter(m => m.dateFin && m.dateFin < today);

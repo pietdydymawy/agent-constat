@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="appsac-db.js"></script>
 <style>
 :root {
   --cream: #F5F3EF;
@@ -1298,6 +1299,7 @@ function searchIpalleRue(val){
 const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const DB = AppDB(sb);
 
 // ── STATE ──
 let currentUser = null, agentName = '', agentMode = '';
@@ -1612,13 +1614,12 @@ let _initialLoad = false;
 async function listenSignalements(){
   // Load last 7 days
   const today=new Date();
-  for(let i=1;i<=7;i++){
+  for(let i=0;i<=7;i++){
     const d=new Date(today); d.setDate(today.getDate()-i);
     const key=`signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
     try{
-      const {data}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
-      if(data&&data.list){
-        data.list.filter(x=>x.statut==='en_attente').forEach(x=>{
+      {
+        (await DB.sig.load(key)).filter(x=>x.statut==='en_attente').forEach(x=>{
           if(!_knownIds.has(String(x.id))){
             _knownIds.add(String(x.id));
             x._dayKey=key;
@@ -1633,9 +1634,9 @@ async function listenSignalements(){
   // Realtime today
   const key=sigKey();
   const channel=sb.channel('agent-sig-'+key)
-    .on('postgres_changes',{event:'*',schema:'public',table:'signalements',filter:`jour_key=eq.${key}`},payload=>{
-      if(!payload.new||!payload.new.list) return;
-      const todayList=payload.new.list;
+    .on('postgres_changes',{event:'*',schema:'public',table:'signalements',filter:`day_key=eq.${key}`},async payload=>{
+      let todayList; try{todayList=await DB.sig.load(key);}catch(e){return;}
+      todayList.forEach(x=>{x._dayKey=key;});
       const todayIds=new Set(todayList.map(s=>String(s.id)));
       const older=signalements.filter(s=>!todayIds.has(String(s.id)));
       signalements=[...older,...todayList];
@@ -1735,14 +1736,12 @@ async function confirmerStatut(id){
 }
 async function saveSignalements(targetKey){
   try{
-    const {data:existing}=await sb.from('signalements').select('list').eq('jour_key',targetKey||sigKey()).maybeSingle();
-    const list=(existing&&existing.list)?existing.list:[];
-    const updated=list.map(e=>{
-      const mine=signalements.find(s=>String(s.id)===String(e.id));
-      return mine?{...e,statut:mine.statut,fouillePar:mine.fouillePar,fouilleHeure:mine.fouilleHeure,fouilleDate:mine.fouilleDate,photo:null}:e;
-    });
-    {const _r=await sb.from('signalements').upsert({jour_key:targetKey||sigKey(),list:updated,updated_at:new Date().toISOString()},{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
-  }catch(e){console.error('saveSignalements',e);}
+    for(const m of signalements.filter(x=>(x._dayKey||sigKey())===(targetKey||sigKey()))){
+      if(m.statut!=='en_attente'){
+        await DB.sig.patch(m.id,{statut:m.statut,fouillePar:m.fouillePar,fouilleHeure:m.fouilleHeure,fouilleDate:m.fouilleDate,photo:null});
+      }
+    }
+  }catch(e){console.error('saveSignalements',e);showError('⚠️ Statut non enregistré : '+(e.message||e));}
 }
 
 // ── DÉPÔTS FOUILLÉS ──
@@ -1892,9 +1891,7 @@ async function loadHoraires(){
 // ── MISSIONS ──
 async function loadMissions(){
   try{
-    const {data,error}=await withTimeout(sb.from('missions').select('list').eq('id','active').maybeSingle());
-    if(error) throw error;
-    const list=(data&&data.list)?data.list:[];
+    const list=await withTimeout(DB.mis.list());
     const myMissions=list.filter(m=>{
       const c=(m.cible||'').trim();
       if(!c||c.toLowerCase()==='tous') return true;
@@ -1937,25 +1934,12 @@ async function validerMission(id){
   const btn=document.querySelector(`[onclick="validerMission('${id}')"]`);
   if(btn){btn.textContent='⏳ Validation…';btn.disabled=true;}
   try{
-    const {data}=await sb.from('missions').select('list').eq('id','active').maybeSingle();
-    const list=(data&&data.list)?data.list:[];
-    const d=new Date();
-    const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
     const comment=(document.getElementById('mc_'+id)||{}).value||'';
-    const updated=list.map(m=>{
-      if(String(m.id)!==String(id))return m;
-      const v={...(m.validations||{})};
-      if(!v[dayKey])v[dayKey]={};
-      v[dayKey][agentName]=nowHM();
-      const c={...(m.comments||{})};
-      if(comment.trim())c[agentName]=comment.trim();
-      return{...m,validations:v,comments:c};
-    });
-    {const _r=await sb.from('missions').upsert({id:'active',list:updated}); if(_r.error) throw _r.error;}
+    await DB.mis.validate(id,agentName,nowHM(),comment.trim());
     showToast('✅ Mission validée !');
     loadMissions();
   }catch(e){
-    showToast('⚠️ Erreur');
+    showError('⚠️ Validation impossible : '+(e.message||e));
     if(btn){btn.textContent='✅ Valider la mission';btn.disabled=false;}
   }
 }
@@ -1993,8 +1977,7 @@ async function loadMySignalements(){
     const d=new Date(today);d.setDate(today.getDate()-i);
     const key=`signalements_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
     try{
-      const {data}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
-      if(data&&data.list)all.push(...data.list.filter(s=>s.agentNom===agentName));
+      all.push(...(await DB.sig.load(key)).filter(s=>s.agentNom===agentName));
     }catch(e){}
   }
   const seen=new Set();
@@ -2005,18 +1988,16 @@ async function loadMySignalements(){
 
   if(_unsubSignal){_unsubSignal();_unsubSignal=null;}
   const channel=sb.channel('agent-my-sig-'+sigKey())
-    .on('postgres_changes',{event:'*',schema:'public',table:'signalements'},payload=>{
-      if(payload.new&&payload.new.list){
-        const todayList=payload.new.list.filter(s=>s.agentNom===agentName);
-        const todayIds=new Set(todayList.map(s=>String(s.id)));
-        const older=mySignalements.filter(s=>!todayIds.has(String(s.id)));
-        let merged=[...older,...todayList];
-        const seen2=new Set();
-        merged=merged.filter(s=>{if(seen2.has(String(s.id)))return false;seen2.add(String(s.id));return true;});
-        merged.sort((a,b)=>Number(b.id)-Number(a.id));
-        mySignalements=merged;
+    .on('postgres_changes',{event:'*',schema:'public',table:'signalements'},async()=>{
+      try{
+        const t=new Date();
+        const k=`signalements_${t.getFullYear()}_${String(t.getMonth()+1).padStart(2,'0')}_${String(t.getDate()).padStart(2,'0')}`;
+        const todayList=(await DB.sig.load(k)).filter(x=>x.agentNom===agentName);
+        const ids=new Set(todayList.map(x=>String(x.id)));
+        const older=mySignalements.filter(x=>x._dayKey!==k&&!ids.has(String(x.id)));
+        mySignalements=[...older,...todayList].sort((a,b)=>Number(b.id)-Number(a.id));
         renderMySignalements();
-      }
+      }catch(e){}
     }).subscribe();
   _unsubSignal=()=>sb.removeChannel(channel);
 }
@@ -2081,9 +2062,7 @@ async function envoyerSignalement(){
       heure:nowHM(),dateLabel,
       statut:'en_attente',fouillePar:null,fouilleHeure:null
     };
-    const {data:existing}=await sb.from('signalements').select('list').eq('jour_key',key).maybeSingle();
-    const list=(existing&&existing.list)?[...existing.list,newItem]:[newItem];
-    {const _r=await sb.from('signalements').upsert({jour_key:key,list,updated_at:new Date().toISOString()},{onConflict:'jour_key'}); if(_r.error) throw _r.error;}
+    await DB.sig.add(key,newItem);
     document.getElementById('signalAddr').value='';
     document.getElementById('signalDesc').value='';
     _signalPhotoB64=null;

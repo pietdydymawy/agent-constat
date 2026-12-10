@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="appsac-db.js"></script>
 <style>
 :root {
   --cream: #F7F6F3;
@@ -181,6 +182,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
 const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const DB = AppDB(sb);
 
 function todayKey() {
   const d = new Date();
@@ -253,17 +255,8 @@ async function startListen() {
 
   // Load initial data
   try {
-    const { data, error } = await sb
-      .from('signalements')
-      .select('*')
-      .eq('jour_key', key)
-      .maybeSingle();
-
-    if (!error) {
-      const list = (data && data.list) ? data.list : [];
-      renderDepots(list);
-      setStatus(true);
-    }
+    renderDepots(await DB.sig.load(key));
+    setStatus(true);
   } catch(e) {
     console.error(e);
   }
@@ -277,11 +270,9 @@ async function startListen() {
       event: '*',
       schema: 'public',
       table: 'signalements',
-      filter: `jour_key=eq.${key}`
-    }, payload => {
-      const list = (payload.new && payload.new.list) ? payload.new.list : [];
-      renderDepots(list);
-      setStatus(true);
+      filter: `day_key=eq.${key}`
+    }, async () => {
+      try { renderDepots(await DB.sig.load(key)); setStatus(true); } catch(e) {}
     })
     .subscribe(status => {
       if (status === 'SUBSCRIBED') setStatus(true);

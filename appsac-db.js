@@ -1,0 +1,99 @@
+// appsac-db.js — accès aux tables signalements / missions de la vraie base AppSac
+// (une ligne par signalement, une ligne par mission, validations dans mission_validations)
+window.AppDB = function(sb){
+  let _ctx = null;
+  async function ctx(){
+    if(_ctx) return _ctx;
+    const {data:{user}} = await sb.auth.getUser();
+    let org=null;
+    if(user){
+      const {data:p} = await sb.from('profiles').select('org_id').eq('id',user.id).maybeSingle();
+      org = p && p.org_id || null;
+    }
+    _ctx = {uid:user?user.id:null, org};
+    return _ctx;
+  }
+  const chk = r => { if(r.error) throw r.error; return r.data; };
+
+  // ── SIGNALEMENTS ──
+  const sigFromRow = r => ({
+    id:r.id, addr:r.adresse||'', desc:r.description||'', photo:r.photo_url||null,
+    agentNom:r.agent_nom||'', heure:r.heure||'', dateLabel:r.date_label||'',
+    statut:r.statut||'en_attente', fouillePar:r.fouille_par||null,
+    fouilleHeure:r.fouille_heure||null, fouilleDate:r.fouille_date||null,
+    source:r.source||'', _dayKey:r.day_key
+  });
+  const sig = {
+    async load(dayKey){
+      const r = await sb.from('signalements').select('*').eq('day_key',dayKey).order('id',{ascending:true});
+      return (chk(r)||[]).map(sigFromRow);
+    },
+    async add(dayKey, it){
+      const c = await ctx();
+      const r = await sb.from('signalements').insert({
+        org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom||'?', day_key:dayKey,
+        date_label:it.dateLabel||'', heure:it.heure||'', adresse:it.addr,
+        description:it.desc||'', photo_url:it.photo||null, statut:it.statut||'en_attente',
+        source:it.source||null
+      });
+      chk(r);
+    },
+    async patch(id, f){
+      const u={};
+      if('addr' in f) u.adresse=f.addr;
+      if('desc' in f) u.description=f.desc;
+      if('statut' in f) u.statut=f.statut;
+      if('fouillePar' in f) u.fouille_par=f.fouillePar;
+      if('fouilleHeure' in f) u.fouille_heure=f.fouilleHeure;
+      if('fouilleDate' in f) u.fouille_date=f.fouilleDate;
+      if('photo' in f) u.photo_url=f.photo;
+      chk(await sb.from('signalements').update(u).eq('id',id));
+    },
+    async remove(id){ chk(await sb.from('signalements').delete().eq('id',id)); },
+    async removeChefDay(dayKey){ chk(await sb.from('signalements').delete().eq('day_key',dayKey).eq('source','chef')); }
+  };
+
+  // ── MISSIONS ──
+  const dk = ()=>{const d=new Date();return `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;};
+  const mis = {
+    async list(opts){
+      opts=opts||{};
+      let q = sb.from('missions').select('*').order('cree_le',{ascending:true});
+      if(!opts.withArchived) q=q.eq('archivee',false);
+      const rows = chk(await q)||[];
+      const ids = rows.map(r=>r.id);
+      let vals=[];
+      if(ids.length){
+        const v = await sb.from('mission_validations').select('*').in('mission_id',ids);
+        vals = v.error?[]:(v.data||[]);
+      }
+      return rows.map(r=>{
+        const validations={}, comments={};
+        vals.filter(x=>x.mission_id===r.id).forEach(x=>{
+          (validations[x.day_key]=validations[x.day_key]||{})[x.agent_nom]=x.heure||'';
+          if(x.commentaire) comments[x.agent_nom]=x.commentaire;
+        });
+        return {id:r.id,titre:r.titre,desc:r.description||'',cible:r.cible||'tous',dateFin:r.date_fin||'',
+          type:r.type,source:r.source,archivee:r.archivee,creeLe:r.cree_le,validations,comments};
+      });
+    },
+    async add(m){
+      const c = await ctx();
+      const id = Date.now().toString();
+      chk(await sb.from('missions').insert({
+        id, org_id:c.org, created_by:c.uid, titre:m.titre, description:m.desc||'',
+        cible:m.cible||'tous', date_fin:m.dateFin||null, type:m.type||'unique',
+        source:m.source||'chef', archivee:false, photo_requise:false,
+        cree_le:new Date().toISOString()
+      }));
+      return id;
+    },
+    async archive(id){ chk(await sb.from('missions').update({archivee:true}).eq('id',id)); },
+    async validate(id, agent, heure, comment){
+      chk(await sb.from('mission_validations').upsert({
+        mission_id:String(id), day_key:dk(), agent_nom:agent, heure, commentaire:comment||null
+      },{onConflict:'mission_id,day_key,agent_nom'}));
+    }
+  };
+  return {ctx, sig, mis, dayKey:dk};
+};
