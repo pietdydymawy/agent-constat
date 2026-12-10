@@ -641,7 +641,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <!-- Tabs (5 onglets) -->
   <div class="tabs-terrain">
     <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon">🧺</span>Sacs</button>
-    <button class="tab-t" onclick="showTab('fouiller')"><span class="tab-t-icon">📍</span>À fouiller</button>
+    <button class="tab-t" id="tabBtnFouiller" onclick="showTab('fouiller')"><span class="tab-t-icon">📍</span>À fouiller</button>
     <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon">📋</span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon">🎯</span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
     <button class="tab-t" onclick="showTab('suivi')"><span class="tab-t-icon">🔔</span>Suivi</button>
@@ -1733,13 +1733,13 @@ async function listenSignalements(){
 }
 
 function showTabNotif(n){
-  const tab=document.getElementById('tab-fouiller');
+  const tab=document.getElementById('tabBtnFouiller');
   let badge=tab.querySelector('.tab-notif');
   if(!badge){badge=document.createElement('span');badge.className='tab-notif';tab.appendChild(badge);}
   badge.textContent=n;
 }
 function clearTabNotif(){
-  const tab=document.getElementById('tab-fouiller');
+  const tab=document.getElementById('tabBtnFouiller');
   const badge=tab&&tab.querySelector('.tab-notif');
   if(badge)badge.remove();
 }
@@ -2199,7 +2199,7 @@ async function envoyerSignalement(){
       photo:_signalPhotoB64||null,
       agentNom:agentName,
       heure:nowHM(),dateLabel,
-      statut:'en_attente',fouillePar:null,fouilleHeure:null
+      statut:'en_attente',fouillePar:null,fouilleHeure:null,source:'agent'
     };
     await DB.sig.add(key,newItem);
     document.getElementById('signalAddr').value='';

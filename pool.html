@@ -521,7 +521,7 @@ async function loadSignalements() {
   // Deduplicate
   const seen = new Set();
   all = all.filter(s => { if (seen.has(String(s.id))) return false; seen.add(String(s.id)); return true; });
-  all = all.filter(s => s.agentNom === currentUserName);
+  all = all.filter(s => s.agentNom === currentUserName && s.source !== 'chef' && s.source !== 'agent');
   all.sort((a, b) => Number(b.id) - Number(a.id));
   mySignalements = all;
   renderSignalHistory();
@@ -532,7 +532,7 @@ async function loadSignalements() {
   const channel = sb.channel('pool-signal-' + sigKey())
     .on('postgres_changes', {event: '*', schema: 'public', table: 'signalements'}, async () => {
       try {
-        const todayList = (await DB.sig.load(sigKey())).filter(x => x.agentNom === currentUserName);
+        const todayList = (await DB.sig.load(sigKey())).filter(x => x.agentNom === currentUserName && x.source !== 'chef' && x.source !== 'agent');
         const ids = new Set(todayList.map(x => String(x.id)));
         const older = mySignalements.filter(x => x._dayKey !== sigKey() && !ids.has(String(x.id)));
         const before = new Map(mySignalements.map(x => [String(x.id), x.statut]));
@@ -605,7 +605,7 @@ async function envoyerSignalement() {
       heure: nowHM(),
       dateLabel,
       statut: 'en_attente',
-      fouillePar: null, fouilleHeure: null
+      fouillePar: null, fouilleHeure: null, source: 'pool'
     };
 
     await DB.sig.add(key, newItem);
