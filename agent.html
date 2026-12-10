@@ -586,6 +586,43 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .btn-counter{width:42px;height:42px;border-radius:10px;}
 .counter-val{font-size:28px;min-width:38px;font-variant-numeric:tabular-nums;}
 .depots-section,.fouiller-section{padding-left:14px;padding-right:14px;}
+
+/* ══════════ COMPACT — AGENT (suite) ══════════ */
+/* menu d'accueil */
+#modeScreen{padding:12px 14px 20px;gap:8px;}
+.mode-btn{padding:12px 14px;border-radius:14px;gap:12px;box-shadow:0 1px 3px rgba(25,36,56,.15);}
+.mode-btn-icon{width:40px;height:40px;border-radius:10px;font-size:22px;background:rgba(255,255,255,.16);}
+.mode-btn-title{font-size:15px;}
+.mode-btn-sub{font-size:11.5px;opacity:.7;margin-top:2px;}
+.mode-btn-num{right:14px;}
+.mode-btn-sm{padding:12px 8px;border-radius:14px;gap:4px;box-shadow:0 1px 3px rgba(25,36,56,.15);}
+.mode-btn-icon-sm{font-size:24px;display:flex;}
+.mode-btn-title-sm{font-size:14px;}
+.btn-terrain{background:#1F4E8C;}.btn-signal{background:#9F2A2A;}.btn-planning{background:#13694A;}.btn-horaire{background:#4B3A9A;}.btn-ipalle{background:#1E7A45;}
+.mode-grid2{gap:8px;}
+
+/* onglets terrain : tout plus compact */
+.sacs-section{padding:10px 12px;gap:7px;}
+.session-card{padding:8px 14px;border-radius:10px;}
+.session-val{font-size:13px;margin-top:1px;}
+.counter-row{border-radius:10px;}
+.counter-inner{padding:7px 12px;gap:10px;}
+.cico{width:32px;height:32px;border-radius:8px;font-size:18px;}
+.counter-label{font-size:13.5px;}
+.btn-counter{width:36px;height:36px;border-radius:9px;font-size:20px;}
+.counter-val{font-size:24px;min-width:32px;}
+.counter-controls{gap:8px;}
+.depots-section,.fouiller-section,.missions-section{padding:12px 14px;gap:8px;}
+.depots-title{font-size:13.5px;}
+.depots-count{font-size:18px;}
+.btn-add-depot{padding:11px;border-radius:11px;font-size:13.5px;box-shadow:none;background:#9F2A2A;}
+.depot-item{border-radius:11px;box-shadow:none;border:1px solid var(--border);}
+.depot-info{padding:9px 12px;}
+.mission-card{padding:11px 13px;border-radius:11px;box-shadow:none;}
+.mission-title{font-size:13.5px;margin-bottom:2px;}
+.mission-desc{margin-bottom:5px;}
+.tab-content{padding-bottom:24px;}
+.fouiller-card{border-radius:11px !important;}
 </style>
 </head>
 <body>
@@ -615,7 +652,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
   <!-- Bouton terrain plein largeur -->
   <button class="mode-btn btn-terrain" onclick="startMode('terrain')">
-    <span class="mode-btn-icon">🗺️</span>
+    <span class="mode-btn-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14 M15 6v14"/></svg></span>
     <div>
       <div class="mode-btn-title">Agent Terrain</div>
       <div class="mode-btn-sub">Fouille · Suivi GPS · Compteurs</div>
@@ -623,7 +660,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </button>
 
   <button class="mode-btn btn-signal" onclick="startMode('signalement')">
-    <span class="mode-btn-icon">📣</span>
+    <span class="mode-btn-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z"/><path d="M17.5 9a4 4 0 010 6"/></svg></span>
     <div>
       <div class="mode-btn-title">Signalement</div>
       <div class="mode-btn-sub">Dépôt sauvage · Photo</div>
@@ -634,19 +671,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <!-- Ligne 2×2 : Planning + Horaires -->
   <div class="mode-grid2">
     <button class="mode-btn mode-btn-sm btn-planning" onclick="startMode('planning')">
-      <span class="mode-btn-icon-sm">📅</span>
+      <span class="mode-btn-icon-sm"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16 M8 3v4 M16 3v4"/></svg></span>
       <div class="mode-btn-title-sm">Planning</div>
       <div class="mode-btn-sub-sm">Semaine</div>
     </button>
     <button class="mode-btn mode-btn-sm btn-horaire" onclick="startMode('horaire')">
-      <span class="mode-btn-icon-sm">🕐</span>
+      <span class="mode-btn-icon-sm"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
       <div class="mode-btn-title-sm">Horaires</div>
       <div class="mode-btn-sub-sm">Du mois</div>
     </button>
   </div>
 
   <button class="mode-btn btn-ipalle" onclick="startMode('ipalle')">
-    <span class="mode-btn-icon">♻️</span>
+    <span class="mode-btn-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h9l-2-2 M16 7l-2 2 M17 17H8l2 2 M8 17l2-2 M5 12a7 7 0 013-5.7 M19 12a7 7 0 01-3 5.7"/></svg></span>
     <div>
       <div class="mode-btn-title">Collectes Ipalle</div>
       <div class="mode-btn-sub">PMC · Carton · Calendrier 2026</div>
