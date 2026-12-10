@@ -776,13 +776,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
       <!-- Sous-tabs Vélos / Encombrants -->
       <div style="display:flex;gap:8px;margin-bottom:14px;">
-        <button id="st-velos" onclick="showSuiviTab('velos')"
-          style="flex:1;padding:9px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">
-          🚲 Vélos
-        </button>
         <button id="st-encombrants" onclick="showSuiviTab('encombrants')"
           style="flex:1;padding:9px;border-radius:10px;border:1.5px solid var(--border);background:#fff;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">
           🛋️ Encombrants
+        </button>
+        <button id="st-velos" onclick="showSuiviTab('velos')"
+          style="flex:1;padding:9px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;">
+          🚲 Vélos
         </button>
       </div>
 
@@ -812,30 +812,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 </div><!-- fin appTerrain -->
 
-<!-- ── MODAL VÉRIFICATION RAPPEL (vélo / encombrant) ── -->
+<!-- ── MODAL VÉRIFICATION RAPPEL (vélo / encombrant) : 2 boutons, rien d'autre ── -->
 <div id="verifModal" style="display:none;position:fixed;inset:0;z-index:9100;background:rgba(25,36,56,0.6);align-items:flex-end;justify-content:center;">
-  <div style="background:#fff;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;">
+  <div style="background:#fff;border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:480px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
       <div style="font-size:17px;font-weight:800;color:var(--navy);">🔎 Vérification</div>
       <button onclick="closeVerifModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">✕</button>
     </div>
-    <div id="verifTitre" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></div>
-    <label class="form-label">Constat sur place</label>
-    <div style="display:flex;gap:8px;margin-bottom:12px;">
-      <button type="button" id="verifBtnPresent" onclick="setVerifRes('present')" style="flex:1;padding:12px 6px;border-radius:10px;border:1.5px solid #E74C3C;background:#fff;color:#E74C3C;font-weight:800;font-size:13px;cursor:pointer;">⚠️ Toujours là</button>
-      <button type="button" id="verifBtnAbsent" onclick="setVerifRes('absent')" style="flex:1;padding:12px 6px;border-radius:10px;border:1.5px solid #27AE60;background:#fff;color:#27AE60;font-weight:800;font-size:13px;cursor:pointer;">✅ Plus là</button>
-    </div>
-    <label class="form-label">Commentaire (obligatoire)</label>
-    <textarea id="verifComment" class="form-textarea" placeholder="Ex. Vélo toujours attaché au poteau, étiquette intacte…"></textarea>
-    <label class="form-label" style="margin-top:4px;">Photo (optionnelle)</label>
-    <label class="photo-label" for="verifPhoto">📷 Ajouter une photo</label>
-    <input type="file" id="verifPhoto" accept="image/*" capture="environment" style="display:none;" onchange="previewVerifPhoto(this)">
-    <div id="verifPhotoPreview" style="display:none;margin-bottom:10px;"><img id="verifPhotoImg" style="width:100%;border-radius:10px;max-height:160px;object-fit:cover;"></div>
-    <div style="font-size:11px;color:var(--muted);margin:4px 0 10px;">La date, l'heure et ton nom sont enregistrés automatiquement. Une vérification enregistrée ne peut plus être modifiée.</div>
+    <div id="verifTitre" style="font-size:12px;color:var(--muted);margin-bottom:14px;"></div>
     <div style="display:flex;gap:10px;">
-      <button onclick="closeVerifModal()" style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">Annuler</button>
-      <button id="verifSaveBtn" onclick="saveVerif()" style="flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#163462,#2563A0);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:#fff;cursor:pointer;">✅ Enregistrer</button>
+      <button type="button" id="verifBtnPresent" onclick="saveVerif('present')" style="flex:1;padding:16px 6px;border-radius:12px;border:1.5px solid #E74C3C;background:#fff;color:#E74C3C;font-weight:800;font-size:15px;cursor:pointer;">⚠️ Toujours là</button>
+      <button type="button" id="verifBtnAbsent" onclick="saveVerif('absent')" style="flex:1;padding:16px 6px;border-radius:12px;border:1.5px solid #27AE60;background:#fff;color:#27AE60;font-weight:800;font-size:15px;cursor:pointer;">✅ Plus là</button>
     </div>
+    <div style="font-size:11px;color:var(--muted);margin:12px 0 4px;">La date, l'heure et ton nom sont enregistrés automatiquement. Une vérification enregistrée ne peut plus être modifiée.</div>
   </div>
 </div>
 
@@ -1534,7 +1523,7 @@ function showTab(name){
   if(name==='fouiller') clearTabNotif();
   if(name==='depots') renderDepots();
   if(name==='missions'){loadMissions();renderPM();}
-  if(name==='suivi'){showSuiviTab('velos');}
+  if(name==='suivi'){showSuiviTab('encombrants');}
   if(name==='histo') loadHistorique();
 }
 
@@ -2231,65 +2220,37 @@ function showSuiviTab(tab) {
 
 
 // ─── VÉRIFICATION AU RAPPEL (historique conservé) ───
-let _verif=null, _verifPhotoB64=null;
+let _verif=null;
 function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 const _adrV={};
 function openVerifModal(type,id){
   const adresse=_adrV[type+id]||'';
-  _verif={type,id,res:null}; _verifPhotoB64=null;
+  _verif={type,id};
   document.getElementById('verifTitre').textContent=(type==='velo'?'🚲 Vélo — ':'🛋️ Encombrant — ')+adresse;
-  document.getElementById('verifComment').value='';
-  document.getElementById('verifPhoto').value='';
-  document.getElementById('verifPhotoPreview').style.display='none';
-  setVerifRes(null);
   document.getElementById('verifModal').style.display='flex';
 }
 function closeVerifModal(){document.getElementById('verifModal').style.display='none';}
-function setVerifRes(r){
-  if(_verif) _verif.res=r;
-  const p=document.getElementById('verifBtnPresent'), a=document.getElementById('verifBtnAbsent');
-  p.style.background=r==='present'?'#E74C3C':'#fff'; p.style.color=r==='present'?'#fff':'#E74C3C';
-  a.style.background=r==='absent'?'#27AE60':'#fff'; a.style.color=r==='absent'?'#fff':'#27AE60';
-}
-function previewVerifPhoto(input){
-  const file=input.files[0]; if(!file) return;
-  const reader=new FileReader();
-  reader.onload=e=>{
-    const img=new Image();
-    img.onload=()=>{
-      const c=document.createElement('canvas'),MAX=800,s=Math.min(1,MAX/Math.max(img.width,img.height));
-      c.width=img.width*s; c.height=img.height*s;
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      _verifPhotoB64=c.toDataURL('image/jpeg',0.65);
-      document.getElementById('verifPhotoImg').src=_verifPhotoB64;
-      document.getElementById('verifPhotoPreview').style.display='block';
-    };
-    img.src=e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-async function saveVerif(){
-  if(!_verif||!_verif.res){showToast('⚠️ Choisis : toujours là ou plus là');return;}
-  const com=document.getElementById('verifComment').value.trim();
-  if(!com){showToast('⚠️ Le commentaire est obligatoire');return;}
-  const btn=document.getElementById('verifSaveBtn'); btn.textContent='⏳ Enregistrement…'; btn.disabled=true;
+async function saveVerif(res){
+  if(!_verif) return;
+  if(!confirm(res==='absent'?'Confirmer : PLUS LÀ ? (le dossier sera clôturé)':'Confirmer : TOUJOURS LÀ ?')) return;
+  const bp=document.getElementById('verifBtnPresent'), ba=document.getElementById('verifBtnAbsent');
+  bp.disabled=true; ba.disabled=true;
   try{
     const {error}=await withTimeout(sb.from('suivi_verifications').insert({
-      type:_verif.type, objet_id:_verif.id, agent_id:currentUser.id, agent_nom:agentName,
-      resultat:_verif.res, commentaire:com, photo:_verifPhotoB64||null
+      type:_verif.type, objet_id:_verif.id, agent_id:currentUser.id, agent_nom:agentName, resultat:res
     }),20000);
     if(error) throw error;
-    if(_verif.res==='absent'){
+    if(res==='absent'){
       const tbl=_verif.type==='velo'?'velos_abandonnes':'encombrants';
       const r=await sb.from(tbl).update({statut:'cloture'}).eq('id',_verif.id);
       if(r.error) throw r.error;
     }
     const t=_verif.type; closeVerifModal();
-    showToast(_verif.res==='absent'?'✅ Vérification enregistrée — dossier clôturé':'✅ Vérification enregistrée');
+    showToast(res==='absent'?'✅ Plus là — dossier clôturé':'✅ Toujours là — enregistré');
     if(t==='velo') loadVelos(); else loadEncombrants();
   }catch(e){
-    console.error(e); showError('⚠️ Non enregistré : '+(e.message||e)+' (SQL-28 lancé ?)');
-  }finally{ btn.textContent='✅ Enregistrer'; btn.disabled=false; }
+    console.error(e); showError('⚠️ Non enregistré : '+(e.message||e));
+  }finally{ bp.disabled=false; ba.disabled=false; }
 }
 async function chargerVerifs(type,list){
   if(!list.length) return {};
@@ -2304,7 +2265,7 @@ function verifsHTML(arr){
   return '<div style="margin-top:10px;border-top:1px dashed var(--border);padding-top:8px;"><div style="font-size:11px;font-weight:800;color:var(--navy);margin-bottom:4px;">🔎 Vérifications</div>'+arr.map(v=>{
     const d=new Date(v.created_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const col=v.resultat==='present'?'#E74C3C':'#27AE60';
-    return '<div style="font-size:12px;margin-bottom:6px;padding-left:8px;border-left:3px solid '+col+'"><b style="color:'+col+'">'+(v.resultat==='present'?'Toujours là':'Plus là')+'</b> · '+d+' · '+escH(v.agent_nom||'')+'<div style="color:var(--muted)">'+escH(v.commentaire||'')+'</div>'+(v.photo?'<img src="'+v.photo+'" style="width:100%;max-height:110px;object-fit:cover;border-radius:8px;margin-top:4px;">':'')+'</div>';
+    return '<div style="font-size:12px;margin-bottom:6px;padding-left:8px;border-left:3px solid '+col+'"><b style="color:'+col+'">'+(v.resultat==='present'?'Toujours là':'Plus là')+'</b> · '+d+' · '+escH(v.agent_nom||'')+'</div>';
   }).join('')+'</div>';
 }
 
