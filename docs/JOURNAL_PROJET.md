@@ -32,3 +32,14 @@
 - **Collaboration** : ChatGPT dispose aussi d'un accès en lecture et en écriture au dépôt. Il est chargé de l'audit de sécurité, de la validation de l'architecture et du contrôle qualité. Voir les règles de coordination dans CLAUDE.md.
 - **Phase 2 en attente** : elle ne commencera qu'après l'examen des règles RLS Supabase et le traitement des risques **S1** (écriture des rôles dans `profiles`) et **S2** (XSS stockée). Aucune nouvelle permission ni aucune donnée sensible ne sera introduite avant.
 - Rappel : aucune fusion vers `main` et aucun déploiement en production sans validation explicite.
+
+## 11/12/2026 — Préparation de la phase 2 (sans effet en production)
+
+- Push autorisé (app GitHub Claude installée par le propriétaire). Fusion de `main` (`bc858d9`, fiche d'architecture) dans la branche, sans conflit.
+- **Permission complémentaire** `constatateur_developpeur` (commit `00f443d`) : `sql/SQL-35` (tables `permissions_catalogue`, `user_permissions`, `permission_audit_log`, fonctions `SECURITY DEFINER`, RLS sans politique), retour arrière, modèle SQL-36 d'attribution par adresse (marqueurs, aucune adresse dans le dépôt). Interface : `appsac-perms.js`, bouton Rédaction dans agent.html (entre Agent Terrain et Signalement), carte dans auth.html, onglet Autorisations dans admin.html, `redaction.html` protégée. Rôle intermédiaire `constatateur_testeur` prévu mais non attribuable.
+  - Tests : PostgreSQL 16 local (auto-attribution refusée, agent refusé, anonyme refusé, révocation immédiate, compte inactif, journal, retour arrière) et navigateur avec faux Supabase (aucun indice sans permission). **Rien exécuté en production.**
+- **Scripts d'audit consultatifs** `sql/audit/AUDIT-001` (schéma, RLS, droits, fonctions, triggers, buckets) et `AUDIT-002` (identification des 2 comptes) : une seule instruction SELECT chacun. Procédure : `PROCEDURE_AUDIT_SUPABASE.md`.
+- **S2 (XSS)** : correction ciblée sur la branche `fix/xss-echappement` (agent, chef, pool, propreté ; fonctions `escH`, `safeUrl`, `jsId`). Tests de non-régression `tests/xss/` : failles reproduites sur `main` (agent, chef, propreté), bloquées sur la branche ; affichage identique avec des données normales. Non fusionnée.
+- Décision de Martin : **le dépôt reste public** ; incohérence avec la fiche d'architecture documentée (S12, D-02), visibilité non modifiée.
+- Documents ajoutés : `AUDIT_ACTUALISE.md`, `PROCEDURE_AUDIT_SUPABASE.md`, `PLAN_PHASE2.md`, `CHIFFREMENT.md` (proposition non implémentée), `DECISIONS_A_VALIDER.md` (D-01 à D-19), `CORRECTION_XSS.md` (sur la branche fix).
+- Déploiement par Martin sans pietdydy : le dépôt étant public, Vercel Hobby devrait accepter les déploiements issus de commits d'autres auteurs (à confirmer au premier essai). Toute fusion vers `main` reste soumise à la validation explicite de Martin.
