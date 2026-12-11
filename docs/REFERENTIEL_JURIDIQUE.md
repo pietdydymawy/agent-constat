@@ -47,7 +47,7 @@ Seules les références au statut `valide_hierarchie` permettront une finalisati
 | J9 | Chaussée (Bld oblique) | « ous avons constaté » (N manquant). | **Corrigé le 11/12 avec l'accord de Martin** (« nous avons constaté »). |
 | J10 | Chaussée (Place Roger de la Pasture) | « Place Roger de le Pasture » et « voir impossible » dans la phrase. | **Corrigé le 11/12 avec l'accord de Martin** (« de la Pasture », « voire impossible »). |
 | J11 | E9a ou j avec panneau Ad. 30 min | Consigne interne « (enlever la formulation inutile) » dans la constatation. | **Validé par Martin le 11/12** : l'agent choisit E9a ou E9j. Le modèle écrit aussi « Aucun chargement ou déchargement constaté » (sans « n'a été »). |
-| J12 | PMR non visible | En-tête Art. 25.1, 14° mais citation Art. 27 bis ; intro sans « en service sur notre territoire » ; « Une carte … est apposé ». | Accord corrigé (« apposée ») avec l'accord de Martin ; article à trancher : D-20 (proposition 27 bis), en-tête inchangé. |
+| J12 | PMR non visible | En-tête Art. 25.1, 14° mais citation Art. 27 bis ; intro sans « en service sur notre territoire » ; « Une carte … est apposé ». | Accord corrigé (« apposée ») avec l'accord de Martin ; article tranché par Martin (D-20) : art. 25.1, 14°, citation alignée sur le modèle PMR. |
 | J13 | PMR invalide / PMR non conforme | Deux modèles au texte identique. | **Fusionnés en une seule infraction** (accord de Martin, 11/12). |
 | J14 | Parallèle / Chaussée (Bld oblique) | Même art. 23.2, al. 1er, 2° cité avec deux mises en forme (« 2° » / « 2e »). | Harmoniser la citation. |
 

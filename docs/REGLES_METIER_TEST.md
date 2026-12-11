@@ -29,7 +29,7 @@ Version de test : compteur par téléphone et par compte (réglable, corrigeable
 ## Particularités des modèles reprises telles quelles (à valider, voir REFERENTIEL_JURIDIQUE J9 à J14)
 - Coquilles « ous avons constaté », « voir impossible », « de le Pasture », « est apposé » : corrigées le 11/12 avec l'accord de Martin.
 - E9a ou j (30 min) : le modèle contient « (enlever la formulation inutile) ». La version de test fait choisir E9a ou E9j à l'agent au lieu de laisser la consigne dans le texte.
-- PMR non visible : en-tête Art. 25.1, 14° mais citation Art. 27 bis (décision D-20 en attente) ; introduction sans « en service sur notre territoire ».
+- PMR non visible : en-tête Art. 25.1, 14° mais citation Art. 27 bis (Martin a retenu l'art. 25.1, 14° : citation alignée, D-20) ; introduction sans « en service sur notre territoire ».
 - PMR 2e emplacement : la phrase « deuxième emplacement, 6 à 12 m » est une constatation à cocher.
 - Contresens : base légale reprise du modèle (Art. 23.1, 1°).
 - Les modèles .docm ont été lus comme données ; aucune macro exécutée ni reprise.
