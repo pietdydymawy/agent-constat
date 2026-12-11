@@ -162,7 +162,20 @@ const INF={
 const VILLES=['Tournai','Barry','Beclers','Blandain','Chercq','Ere','Esplechin','Froidmont','Froyennes','Gaurain-Ramecroix','Havinnes','Hertain','Kain','Lamain','Marquain','Maulde','Melles','Mont-Saint-Aubert','Mourcourt','Orcq','Quartes','Ramegnies-Chin','Rumillies','Saint-Maur','Templeuve','Thimougies','Vaulx','Vezon','Warchin','Willemeau'];
 // Codes postaux (feuille « Ville - Village » du tableau Statio ; Barry corrigé en 7534)
 const CP={Tournai:'7500',Ere:'7500','Saint-Maur':'7500',Orcq:'7501',Esplechin:'7502',Froyennes:'7503',Froidmont:'7504',Willemeau:'7506',Templeuve:'7520','Ramegnies-Chin':'7520',Chercq:'7521',Marquain:'7522',Lamain:'7522',Hertain:'7522',Blandain:'7522','Gaurain-Ramecroix':'7530',Havinnes:'7531',Beclers:'7532',Thimougies:'7533',Maulde:'7534',Barry:'7534',Vaulx:'7536',Vezon:'7538',Rumillies:'7540',Quartes:'7540',Melles:'7540',Kain:'7540','Mont-Saint-Aubert':'7542',Mourcourt:'7543',Warchin:'7548'};
-const plaquePV=p=>{p=String(p||'').toUpperCase();let m=p.match(/^([1-9])-?([A-Z]{3})-?(\d{3})$/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;m=p.match(/^([A-Z]{3})-?(\d{3})$/);return m?`${m[1]}-${m[2]}`:p};
+/* Plaque : stockée sans tirets ; mise en forme belge 1-ABC-123, ancienne belge ABC-123, française AB-123-CD.
+   Mode « brut » (d.plaqueBrut) : le texte saisi est repris tel quel (plaque étrangère ou ancien format). */
+const plaqueNue=p=>String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function plaqueForme(p){ // mise en forme progressive, aussi pendant la frappe ; au-delà de 7 caractères : laissée telle quelle (sans doute étrangère)
+ const n=plaqueNue(p);if(n.length>7)return n;let m;
+ if((m=n.match(/^([1-9])([A-Z]{0,3})(\d{0,3})$/))&&(!m[3]||m[2].length===3))return [m[1],m[2],m[3]].filter(Boolean).join('-');
+ if((m=n.match(/^([A-Z]{2})(\d{1,3})([A-Z]{0,2})$/))&&(!m[3]||m[2].length===3))return [m[1],m[2],m[3]].filter(Boolean).join('-');
+ if((m=n.match(/^([A-Z]{3})(\d{1,3})$/)))return `${m[1]}-${m[2]}`;
+ return n;
+}
+const plaquePV=(p,brut)=>brut?String(p||'').toUpperCase().trim():plaqueForme(p);
+const plaqueD=d=>plaquePV(d.plaque,d.plaqueBrut);
+// Lecture automatique de plaque mise de côté à la demande de Martin (11/12, peu fiable) : code conservé, bouton masqué.
+const LECTURE_PLAQUE=false;
 const villePV=v=>CP[v]?`${CP[v]} ${v}`:v;
 // Position par rapport au numéro : libellés du tableau Statio
 const QUALS=['à proximité du n°','du côté opposé au numéro',''];
@@ -268,8 +281,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 function go(v,extra){Object.assign(S,{view:v},extra||{});render();window.scrollTo(0,0)}
 
 /* ── Contrôles ── */
-const PLAQ_WARN='Format belge inattendu (1-ABC-123 ou ABC-123). Vérifiez, ou ignorez pour une plaque étrangère.';
-const plaqueOk=p=>/^[1-9]-?[A-Z]{3}-?\d{3}$/.test(p)||/^[A-Z]{3}-?\d{3}$/.test(p);
+const PLAQ_WARN='Format non reconnu (belge 1-ABC-123, français AB-123-CD). Vérifiez, ou passez en « Brut » pour une plaque étrangère.';
+const plaqueOk=(p,brut)=>brut||/^([1-9][A-Z]{3}\d{3}|[A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/.test(plaqueNue(p));
 
 /* ── Photos : date EXIF, empreinte, vignette (tout sur l'appareil) ── */
 async function exifDate(file){
@@ -317,7 +330,7 @@ const thumbOk=u=>/^data:image\/jpeg;base64,/.test(u||'');
 
 /* ── Écrans ── */
 function redac(){
- const list=drafts.length?drafts.map(d=>{const i=INF[d.type]||{titre:'Infraction à choisir'};const c=completude(d);const m=MAT[d.mat]||MAT.statio;return `<button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc(d.plaque||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
+ const list=drafts.length?drafts.map(d=>{const i=INF[d.type]||{titre:'Infraction à choisir'};const c=completude(d);const m=MAT[d.mat]||MAT.statio;return `<button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  return `<div class="scr">
   <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
@@ -336,9 +349,8 @@ function redac(){
   </details>
  </div><div class="bar"><button class="btn bg" data-go="matiere">+ Nouveau constat</button></div>`}
 
+const parInf=mt=>Object.entries(INF).filter(([,i])=>i.mat===mt).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
 function modeles(){
- const statio=Object.entries(INF).filter(([,i])=>i.mat==='statio').sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
- const sans=statio.filter(([k])=>!MODELES.some(m=>m.type===k));
  return `<button class="back" data-go="redac">${ic('back')}Mes constats</button><div class="scr">
   <h2>Mes modèles et ma signature</h2>
   <div class="card" style="margin-bottom:12px"><div class="lbl">Ma signature</div>
@@ -347,9 +359,16 @@ function modeles(){
   <div class="lbl">Mes modèles Word</div>
   <div class="note n-info">Chargez ici vos modèles de publipostage (.docx ou .docm, avec les champs «Nom», «Plaque»…). Ils restent <b>sur cet appareil</b> : rien n'est envoyé ni publié. Le Word du constat est produit à partir du modèle, sans modifier sa mise en page. Les macros des .docm ne sont jamais exécutées.</div>
   <label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm" multiple style="display:none">
-  ${MODELES.map(m=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;word-break:break-word"><b>${esc(m.nom)}</b></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delmod="${esc(m.cle)}" aria-label="Retirer le modèle">✕</button></div>
-   <div class="f" style="margin-top:6px"><label for="as_${esc(m.cle)}">Infraction</label><select id="as_${esc(m.cle)}" data-assoc="${esc(m.cle)}"><option value="">— non associé —</option>${statio.map(([k,i])=>`<option value="${k}" ${m.type===k?'selected':''}>${esc(i.titre)}</option>`).join('')}</select></div></div>`).join('')}
-  ${sans.length&&MODELES.length?`<details class="card"><summary class="lbl" style="cursor:pointer">${sans.length} infraction(s) sans modèle</summary><ul style="font-size:12.5px;margin:6px 0 0 18px">${sans.map(([,i])=>`<li>${esc(i.titre)}</li>`).join('')}</ul></details>`:''}
+  ${['statio','rgp','env',''].map(mt=>{const ms=MODELES.filter(m=>m.mat===mt);if(!mt&&!ms.length)return '';
+   const infs=mt?parInf(mt):[];
+   return `<details class="card" style="margin-bottom:10px;border-left:5px solid ${mt?MAT[mt].ac:'var(--border)'}" ${ms.length||mt==='statio'?'open':''}><summary class="lbl" style="cursor:pointer">${mt?esc(MAT[mt].nom):'À classer'} · ${ms.length} modèle(s)</summary>
+    ${mt&&mt!=='statio'?`<div class="note n-info" style="margin-top:6px">Rangement prêt. Pour l'instant, le Word ${esc(MAT[mt].nom)} reste la version provisoire : l'utilisation de vos modèles sera branchée et testée dès réception de vos modèles ${esc(MAT[mt].nom)}.</div>`:''}
+    ${!mt?`<div class="note n-info" style="margin-top:6px">Choisissez la matière de chaque modèle, puis son infraction.</div>`:''}
+    ${ms.map(m=>`<div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;word-break:break-word"><b>${esc(m.nom)}</b></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delmod="${esc(m.cle)}" aria-label="Retirer le modèle">✕</button></div>
+     <div class="row" style="margin-top:6px"><div class="f" style="flex:0 0 30%"><label for="mt_${esc(m.cle)}">Matière</label><select id="mt_${esc(m.cle)}" data-modmat="${esc(m.cle)}"><option value="">— à classer —</option>${['statio','rgp','env'].map(x=>`<option value="${x}" ${m.mat===x?'selected':''}>${({statio:'Statio',rgp:'RGP',env:'Env.'})[x]}</option>`).join('')}</select></div>
+     <div class="f"><label for="as_${esc(m.cle)}">Infraction</label><select id="as_${esc(m.cle)}" data-assoc="${esc(m.cle)}" ${mt?'':'disabled'}><option value="">— non associé —</option>${infs.map(([k,i])=>`<option value="${k}" ${m.type===k?'selected':''}>${esc(i.titre)}</option>`).join('')}</select></div></div></div>`).join('')||'<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Aucun modèle.</div>'}
+    ${mt&&ms.length?(()=>{const sans=infs.filter(([k])=>!MODELES.some(m=>m.type===k));return sans.length?`<div style="font-size:12px;color:var(--muted);margin-top:8px">${sans.length} infraction(s) sans modèle : ${sans.map(([,i])=>esc(i.titre)).join(', ')}</div>`:''})():''}
+   </details>`}).join('')}
  </div>`}
 function modeleDe(type){return MODELES.find(m=>m.type===type)||null}
 /* Signature photographiée sur papier : fond clair rendu transparent, marges retirées (PNG). */
@@ -365,7 +384,7 @@ async function signatureNette(f){
  return await new Promise(res=>o.toBlob(b=>res({blob:b,w:o.width,h:o.height}),'image/png'));
 }
 async function chargerSignature(){try{const r=await AppSacWord.Stock.lire('photos',uid+'|signature');if(!r){MA_SIG='';return}let b='';const a=new Uint8Array(r.data);for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode.apply(null,a.subarray(i,i+8192));MA_SIG=`data:${/png/.test(r.type)?'image/png':'image/jpeg'};base64,${btoa(b)}`}catch(e){MA_SIG=''}}
-async function chargerModeles(){try{MODELES=(await AppSacWord.Stock.liste('modeles',uid+'|')).map(([cle,v])=>({cle,nom:v.nom,type:v.type||''})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'))}catch(e){MODELES=[]}}
+async function chargerModeles(){try{MODELES=(await AppSacWord.Stock.liste('modeles',uid+'|')).map(([cle,v])=>({cle,nom:v.nom,type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||''})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'))}catch(e){MODELES=[]}}
 function devinerType(nom){const n=AppSacWord.nomNormalise(nom);for(const [k,l] of Object.entries(MODELE_NOMS))if(l.some(x=>AppSacWord.nomNormalise(x)===n))return k;return ''}
 
 function matiere(){
@@ -414,10 +433,11 @@ function wizard(){
  }else if(nom==='Faits'){
   body=`<div class="lbl">Moment des faits</div><div class="row"><div class="f"><label for="date">Date</label><input type="date" id="date" data-k="date" value="${esc(d.date)}"></div><div class="f"><label for="heure">Heure</label><input type="time" id="heure" data-k="heure" value="${esc(d.heure)}"></div></div>
   ${d.photos.some(p=>p.date)?'<p class="lead">À l\'étape Photos, « Utiliser comme date des faits » reprend la date d\'une photo.</p>':''}`;
-  if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div><div class="f"><label for="plaque">Immatriculation</label><input type="text" id="plaque" data-k="plaque" value="${esc(d.plaque)}" placeholder="ex. 1-ABC-123" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
-   <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque)?'':PLAQ_WARN}</span></div>
+  if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div><div class="f"><label for="plaque">Immatriculation</label><div style="display:flex;gap:6px"><input type="text" id="plaque" data-k="plaque" value="${esc(plaqueD(d))}" placeholder="${d.plaqueBrut?'texte libre':'ex. 1-ABC-123'}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;flex:1;min-width:0">
+   <button type="button" class="btn bs2" id="plaqmode" title="Basculer entre plaque mise en forme et texte brut" aria-pressed="${d.plaqueBrut?'true':'false'}" style="flex:0 0 auto;padding:0 12px">${d.plaqueBrut?'Brut':'Formaté'}</button></div>
+   <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque,d.plaqueBrut)?'':PLAQ_WARN}</span></div>
   <div class="f"><label for="marque">Marque</label><input type="text" id="marque" data-k="marque" value="${esc(d.marque)}" list="marques" autocomplete="off"><datalist id="marques">${MARQUES.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div>
-  ${d.photos.length?`<button class="fill" id="ocr" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Lire la plaque sur la photo principale (essai)</button>`:''}
+  ${LECTURE_PLAQUE&&d.photos.length?`<button class="fill" id="ocr" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Lire la plaque sur la photo principale (essai)</button>`:''}
   <p class="lead" style="margin-top:6px">Lecture sur l'appareil, sans envoi de la photo. Le résultat est à vérifier avant de l'utiliser.</p>`;
  }else if(nom==='Lieu'){
   const g=S.geo;
@@ -463,7 +483,7 @@ function completude(d){
  it.push([!!d.type,'Infraction choisie','','infraction']);
  it.push([!!d.date&&!!d.heure,'Date et heure des faits','',at('Faits')]);
  if(d.mat==='statio'){
-  it.push([!!d.plaque,'Immatriculation',d.plaque&&!plaqueOk(d.plaque)?'Format inhabituel, à vérifier':'',at('Faits')]);
+  it.push([!!d.plaque,'Immatriculation',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Faits')]);
   it.push([!!d.marque,'Marque du véhicule','',at('Faits')]);
  }
  it.push([!!d.rue&&!!d.num,'Lieu complet (rue et n°)','',at('Lieu')]);
@@ -501,7 +521,7 @@ function paper(d,brut){
  if(d.mat==='statio') return `<h3>RAPPORT ADMINISTRATIF D’INFRACTION</h3><div class="sub">CODE DE LA ROUTE (A.R du 01/12/75)</div>
   <div class="ref">Réf. ${Vv(d.numero,'n° à attribuer')}</div>
   <p>Nous, ${agents}, ${agentsPhrase(d)} par la Ville de Tournai en vertu de l’article 21 §1er de la Loi du 24 juin 2013 relative aux sanctions administratives communales, certifions avoir constaté, sur base de l’article 250 du Règlement Général de Police de la Ville de Tournai, l’infraction routière suivante aux lieux, date et heure mentionnées ci-après :</p>
-  <div class="grid2" style="margin:10px 0"><div><b>MOMENT DES FAITS</b>${Vv(fr(d.date),'date')} à ${Vv(d.heure,'heure')}</div><div><b>IMMATRICULATION DU VEHICULE</b>${Vv(plaquePV(d.plaque),'à saisir')}</div>
+  <div class="grid2" style="margin:10px 0"><div><b>MOMENT DES FAITS</b>${Vv(fr(d.date),'date')} à ${Vv(d.heure,'heure')}</div><div><b>IMMATRICULATION DU VEHICULE</b>${Vv(plaqueD(d),'à saisir')}</div>
    <div><b>LIEU DES FAITS</b>${lieu}</div><div><b>MARQUE/MODELE</b>${Vv(d.marque,'à saisir')}</div></div>
   <h4>INFRACTION</h4><p>${INTRO_SA}</p>
   <p><b>${i.art?esc(i.art):Vv('','article à fournir par la hiérarchie')}</b></p>
@@ -596,7 +616,7 @@ async function exportWord(d){
   const nom=nomPV(),a2=agent2PV(d),abs=two?'absent à la clôture':''; // règle du service (Martin, 11/12) : le second agent ne signe jamais
   const pl=two?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné';
   const val={Initial:code,Numéro:numSeul,Nom:nom,Nom_2e_constatateur:two?'et '+a2:'',Pluriel_phrase_1:pl,Abs:abs,
-   Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||'',Plaque:plaquePV(d.plaque),Voiture__Marque:d.marque||'',
+   Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||'',Plaque:plaqueD(d),Voiture__Marque:d.marque||'',
    Ville_Village:villePV(d.ville),Rue_:d.rue||'',à_prox__opposé_au_:d.num?(d.qual||''):'',N_Maison_:d.num||'',
    // anciens modèles (ex. « -3m de passage ») : phrase complète dans un seul champ
    Paragraphe_1_:two?`${nom} et ${a2}, ${pl}`:`${nom}, ${pl}`,
@@ -611,7 +631,7 @@ async function exportWord(d){
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig);
   if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
-  journal('word_produit',d,{signe:!!(sig),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaquePV(d.plaque)===d.plaqueLue):''});
+  journal('word_produit',d,{signe:!!(sig),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):''});
   if(sig&&!r.signee)alert('La signature n\'a pas pu être placée dans ce modèle (ligne de signature introuvable). Signalez-le avec le nom du modèle.');
   toast((r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil')+(r.signee?' · signé':' · sans signature'));
  }catch(e){toast('Word impossible : '+(e&&e.message||e))}
@@ -655,7 +675,7 @@ function exportExcel(){
    const lieu={Ville_Village:d.ville||'',Rue_:d.rue||'',à_prox__opposé_au_:d.qual||'',N_Maison_:d.num||''};
    const ag={Nom_2e_constatateur:d.agent2?'et '+agent2PV(d):'',Pluriel_phrase_1:agentsPhrase(d),Abs:d.agent2?'absent à la clôture':''};
    const fin={Infraction:i.titre||'',Photos:(d.photos||[]).length,Cloture:fr(d.cloture)};
-   if(m==='statio') return Object.assign(base,{Plaque:(d.plaque||'').toUpperCase(),Voiture__Marque:d.marque||''},lieu,ag,fin);
+   if(m==='statio') return Object.assign(base,{Plaque:plaqueD(d),Voiture__Marque:d.marque||''},lieu,ag,fin);
    return Object.assign(base,lieu,{Nom_personne:d.pNom||'',Prenom_personne:d.pPrenom||'',Adresse_personne:d.pAdresse||'',Document:d.docDesc||'',Constatation:d.constatLibre||''},ag,fin);
   });
   if(rows.length){XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),MAT[m].nom.slice(0,28));n++;}
@@ -711,6 +731,7 @@ document.addEventListener('click',e=>{
  if(t.id==='prev'){if(S.step===1){return go('infraction')}return go('wizard',{step:S.step-1})}
  if(t.id==='geo')return proposerAdresse();
  if(t.id==='ocr')return ouvrirLecture();
+ if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k])d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
  if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
@@ -734,11 +755,18 @@ document.addEventListener('input',e=>{
  if(e.target.dataset.choix&&S.d){S.d.choix=S.d.choix||{};S.d.choix[e.target.dataset.choix]=e.target.value;render();return}
  const k=e.target.dataset.k;if(!k||!S.d)return;
  if(e.target.type==='checkbox'){if(k.startsWith('conf.'))S.d.conf[k.slice(5)]=e.target.checked;else S.d[k]=e.target.checked;render();return}
- S.d[k]=k==='plaque'?e.target.value.toUpperCase().replace(/\s+/g,''):e.target.value;
+ if(k==='plaque'){const el=e.target;
+  if(S.d.plaqueBrut){S.d.plaque=el.value.toUpperCase().replace(/\s+/g,' ').trimStart()}
+  else{S.d.plaque=plaqueNue(el.value);const auBout=el.selectionStart===el.value.length,f=plaqueForme(S.d.plaque);
+   // reformatage seulement si le curseur est en fin de saisie et hors effacement, pour ne pas gêner une correction
+   if(auBout&&e.inputType!=='deleteContentBackward'&&el.value!==f){el.value=f;el.setSelectionRange(f.length,f.length)}}
+  const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque,S.d.plaqueBrut))?'':PLAQ_WARN;
+ }else S.d[k]=e.target.value;
  if(k==='agent2'){if(!S.d.agent2)S.d.abs2=false;render()}
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
+ if(e.target.dataset.modmat){const cle=e.target.dataset.modmat;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.mat=e.target.value;if((INF[v.type]||{}).mat!==v.mat)v.type='';await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Matière enregistrée')}return}
  if(e.target.dataset.assoc){const cle=e.target.dataset.assoc;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.type=e.target.value;await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Association enregistrée')}return}
  if(e.target.id==='sigf'){const f=e.target.files[0];if(!f)return;
   try{const n=await signatureNette(f);await AppSacWord.Stock.poser('photos',uid+'|signature',{data:await n.blob.arrayBuffer(),type:'image/png',w:n.w,h:n.h});await chargerSignature();render();toast('Signature enregistrée sur cet appareil')}catch(err){toast('Signature non enregistrée')}
@@ -753,7 +781,7 @@ document.addEventListener('change',async e=>{
   if(refus.length)alert(`${ok} modèle(s) ajouté(s).\n\nRefusé(s) :\n${refus.join('\n')}`);else toast(`${ok} modèle(s) ajouté(s) sur cet appareil`);
   return;
  }
- if(e.target.dataset.k==='plaque'){const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque))?'':PLAQ_WARN;}
+ if(e.target.dataset.k==='plaque'){const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque,S.d.plaqueBrut))?'':PLAQ_WARN;}
  if(e.target.id==='ph'){
   const files=[...e.target.files].slice(0,MAX_PHOTOS-S.d.photos.length);
   for(const f of files){const dt=await exifDate(f);const h=await sha256(f);
