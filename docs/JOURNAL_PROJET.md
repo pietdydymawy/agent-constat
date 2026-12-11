@@ -85,3 +85,4 @@
 - 11/12 : Martin précise que les chiffres du journal pendant la phase de test sont peu fiables et **exclus de toute étude** (à filtrer par date ou purger au passage en version finale).
 - 11/12 (17 h 50) : retour de Martin « il manque encore de qualité dans l'image ». Contrôles : les photos sont bien intégrées au Word octet pour octet (taille identique au fichier d'origine). Ajouts : résolution affichée pour chaque photo (ou alerte « qualité réduite » pour une photo ajoutée avant la mise à jour), alerte au moment du Word si une photo n'existe qu'en vignette, zoom de plaque jamais agrandi sous 150 ppp.
 - 11/12 (17 h 50) : zoom de plaque retiré du Word à la demande de Martin ; seules les photos d'origine sont intégrées (vérifié : tailles identiques aux fichiers source).
+- 11/12 (18 h) : signature déplacée dans « Mes modèles Word et ma signature » ; photo de signature sur papier acceptée (fond rendu transparent).

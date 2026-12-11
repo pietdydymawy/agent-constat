@@ -321,11 +321,8 @@ function redac(){
   <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
   <button class="pick" id="journal"><div><div class="t">Exporter mon journal d'utilisation</div><div class="s">Constats, Word produits, durées, lecture de plaque ; sans plaque ni nom</div></div></button>
   ${drafts.length?`<button class="pick" id="xlsx"><div><div class="t">Exporter en Excel (publipostage)</div><div class="s">Une feuille par matière, créée sur l'appareil</div></div></button>`:''}
-  <button class="pick" data-go="modeles"><div><div class="t">Mes modèles Word</div><div class="s">${MODELES.length?`${MODELES.length} modèle(s) chargé(s) sur cet appareil`:'Aucun modèle chargé : nécessaire pour produire le Word'}</div></div><span class="chev">${ic('chev')}</span></button>
+  <button class="pick" data-go="modeles"><div><div class="t">Mes modèles Word et ma signature</div><div class="s">${MODELES.length?`${MODELES.length} modèle(s)`:'Aucun modèle'}${MA_SIG?' · signature enregistrée':' · pas de signature'}</div></div><span class="chev">${ic('chev')}</span></button>
   <details class="card" ${!CFG.codeStatio?'open':''}><summary class="lbl" style="cursor:pointer">Mes numéros de constat</summary>
-   <div class="lbl" style="margin-top:8px">Ma signature</div>
-   <div id="sigzone" style="font-size:12.5px;margin-bottom:8px">${MA_SIG?`<img src="${esc(MA_SIG)}" alt="Ma signature" style="max-height:60px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px"> <button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delsig">Retirer</button>`:`<label class="hbtn" for="sigf" style="color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">Ajouter l'image de ma signature</label><input type="file" id="sigf" accept="image/png,image/jpeg" style="display:none">`}
-    <div style="color:var(--muted);margin-top:4px">Gardée sur cet appareil uniquement. Elle n'est jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu.</div></div>
    <div class="f" style="margin-top:8px"><label for="nomPV">Mon nom sur les PV</label><input type="text" id="nomPV" value="${esc(nomPV())}" placeholder="ex. Dupont J."></div>
    <div class="row" style="margin-top:8px"><div class="f"><label for="codeStatio">Code agent (stationnement)</label><input type="text" inputmode="numeric" id="codeStatio" value="${esc(CFG.codeStatio)}" placeholder="ex. 7"></div>
     <div class="f"><label for="initiales">Initiales (RGP / Env.)</label><input type="text" id="initiales" value="${esc(CFG.initiales||initialesDe(MOI))}" style="text-transform:uppercase"></div></div>
@@ -341,7 +338,11 @@ function modeles(){
  const statio=Object.entries(INF).filter(([,i])=>i.mat==='statio').sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
  const sans=statio.filter(([k])=>!MODELES.some(m=>m.type===k));
  return `<button class="back" data-go="redac">${ic('back')}Mes constats</button><div class="scr">
-  <h2>Mes modèles Word</h2>
+  <h2>Mes modèles et ma signature</h2>
+  <div class="card" style="margin-bottom:12px"><div class="lbl">Ma signature</div>
+   <div id="sigzone" style="font-size:12.5px">${MA_SIG?`<img src="${esc(MA_SIG)}" alt="Ma signature" style="max-height:70px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px;display:block;margin-bottom:6px"><label class="hbtn" for="sigf" style="color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">Remplacer</label> <button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delsig">Retirer</button>`:`<label class="fill" for="sigf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter l'image de ma signature (photo ou PNG)</label>`}<input type="file" id="sigf" accept="image/*" style="display:none">
+    <div style="color:var(--muted);margin-top:6px">Gardée sur cet appareil uniquement. Jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu (« Apposer ma signature »).</div></div></div>
+  <div class="lbl">Mes modèles Word</div>
   <div class="note n-info">Chargez ici vos modèles de publipostage (.docx ou .docm, avec les champs «Nom», «Plaque»…). Ils restent <b>sur cet appareil</b> : rien n'est envoyé ni publié. Le Word du constat est produit à partir du modèle, sans modifier sa mise en page. Les macros des .docm ne sont jamais exécutées.</div>
   <label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm" multiple style="display:none">
   ${MODELES.map(m=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;word-break:break-word"><b>${esc(m.nom)}</b></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delmod="${esc(m.cle)}" aria-label="Retirer le modèle">✕</button></div>
@@ -349,6 +350,18 @@ function modeles(){
   ${sans.length&&MODELES.length?`<details class="card"><summary class="lbl" style="cursor:pointer">${sans.length} infraction(s) sans modèle</summary><ul style="font-size:12.5px;margin:6px 0 0 18px">${sans.map(([,i])=>`<li>${esc(i.titre)}</li>`).join('')}</ul></details>`:''}
  </div>`}
 function modeleDe(type){return MODELES.find(m=>m.type===type)||null}
+/* Signature photographiée sur papier : fond clair rendu transparent, marges retirées (PNG). */
+async function signatureNette(f){
+ const im=await imgDe(f);const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight));
+ const W=Math.round(im.naturalWidth*k),H=Math.round(im.naturalHeight*k);const c=document.createElement('canvas');c.width=W;c.height=H;const cx=c.getContext('2d');cx.drawImage(im,0,0,W,H);URL.revokeObjectURL(im.src);
+ const d=cx.getImageData(0,0,W,H);let x0=W,y0=H,x1=-1,y1=-1;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,a=d.data[i+3],l=.299*d.data[i]+.587*d.data[i+1]+.114*d.data[i+2];
+  if(a<20||l>185){d.data[i+3]=0}else{d.data[i+3]=Math.min(a,Math.round((185-l)*255/120)+60);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<0)throw new Error('signature vide');
+ cx.putImageData(d,0,0);const m=6;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(W-1,x1+m);y1=Math.min(H-1,y1+m);
+ const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
+ return await new Promise(res=>o.toBlob(b=>res({blob:b,w:o.width,h:o.height}),'image/png'));
+}
 async function chargerSignature(){try{const r=await AppSacWord.Stock.lire('photos',uid+'|signature');if(!r){MA_SIG='';return}let b='';const a=new Uint8Array(r.data);for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode.apply(null,a.subarray(i,i+8192));MA_SIG=`data:${/png/.test(r.type)?'image/png':'image/jpeg'};base64,${btoa(b)}`}catch(e){MA_SIG=''}}
 async function chargerModeles(){try{MODELES=(await AppSacWord.Stock.liste('modeles',uid+'|')).map(([cle,v])=>({cle,nom:v.nom,type:v.type||''})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'))}catch(e){MODELES=[]}}
 function devinerType(nom){const n=AppSacWord.nomNormalise(nom);for(const [k,l] of Object.entries(MODELE_NOMS))if(l.some(x=>AppSacWord.nomNormalise(x)===n))return k;return ''}
@@ -499,7 +512,7 @@ function apercu(){
  return `<div class="leg"><span><span class="v">saisi</span></span><span><span class="x">manquant</span></span></div>
  <div class="paper">${paper(d,false)}</div>
  ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}</div></div>`:''}
- ${d.mat==='statio'?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes numéros de constat » (écran d\'accueil).</div>'):''}
+ ${d.mat==='statio'?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
   <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
  ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,CFG.next[d.mat],d.date))}</button>`}
@@ -707,7 +720,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
  if(e.target.dataset.assoc){const cle=e.target.dataset.assoc;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.type=e.target.value;await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Association enregistrée')}return}
  if(e.target.id==='sigf'){const f=e.target.files[0];if(!f)return;
-  try{const dim=await dimensions(f);await AppSacWord.Stock.poser('photos',uid+'|signature',{data:await f.arrayBuffer(),type:f.type,w:dim.w,h:dim.h});await chargerSignature();render();toast('Signature enregistrée sur cet appareil')}catch(err){toast('Signature non enregistrée')}
+  try{const n=await signatureNette(f);await AppSacWord.Stock.poser('photos',uid+'|signature',{data:await n.blob.arrayBuffer(),type:'image/png',w:n.w,h:n.h});await chargerSignature();render();toast('Signature enregistrée sur cet appareil')}catch(err){toast('Signature non enregistrée')}
   return}
  if(e.target.id==='modf'){
   let ok=0;const refus=[];
