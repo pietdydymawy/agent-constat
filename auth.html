@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#192438">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AppSac">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AppSac — Connexion</title>
@@ -228,6 +236,16 @@
       font-size: 11px;
       color: #BABCC4;
     }
+
+    /* Installation de l'appli */
+    .install-card{display:none;margin:12px 0 16px;background:#fff;border:1px solid #E0D9CE;border-radius:16px;padding:14px 16px;box-shadow:0 2px 10px rgba(25,36,56,.08);align-items:center;gap:13px;}
+    .install-card.show{display:flex;}
+    .install-card img{width:48px;height:48px;border-radius:12px;flex-shrink:0;}
+    .install-txt{flex:1;min-width:0;}
+    .install-title{font-size:14px;font-weight:800;color:#192438;}
+    .install-sub{font-size:12px;color:#6b7280;margin-top:2px;line-height:1.35;}
+    .install-btn{background:#192438;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;}
+    .install-x{background:none;border:none;color:#9B8E7A;font-size:18px;cursor:pointer;padding:2px 4px;flex-shrink:0;}
   </style>
 </head>
 <body>
@@ -243,6 +261,18 @@
       <div class="brand-name">AppSac</div>
       <div class="brand-sub">Constat · Terrain · SAC</div>
     </div>
+  </div>
+
+
+  <!-- Installer l'application -->
+  <div class="install-card" id="installCard">
+    <img src="icon-192.png" alt="AppSac">
+    <div class="install-txt">
+      <div class="install-title">Installer AppSac</div>
+      <div class="install-sub" id="installSub">Ajoute l'appli sur ton écran d'accueil pour l'ouvrir en un geste.</div>
+    </div>
+    <button class="install-btn" id="installBtn" style="display:none" onclick="doInstall()">Installer</button>
+    <button class="install-x" onclick="hideInstall()" aria-label="Fermer">✕</button>
   </div>
 
   <!-- Card -->
@@ -508,6 +538,30 @@
       await redirectBasedOnProfile(session.user);
     }
   })();
+</script>
+
+<script>
+// ── Installation de l'appli (PWA) ──
+(function(){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let masque=false; try{ masque = localStorage.getItem('appsac_install_off')==='1'; }catch(e){}
+  const ua=navigator.userAgent, ios=/iphone|ipad|ipod/i.test(ua), mobile=/android|iphone|ipad|ipod/i.test(ua);
+  const card=document.getElementById('installCard'), sub=document.getElementById('installSub'), btn=document.getElementById('installBtn');
+  let evt=null;
+  window.hideInstall=function(){ card.classList.remove('show'); try{localStorage.setItem('appsac_install_off','1');}catch(e){} };
+  window.doInstall=async function(){ if(!evt) return; evt.prompt(); try{ await evt.userChoice; }catch(e){} evt=null; card.classList.remove('show'); };
+  if(standalone || masque || !mobile) return;
+  window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); evt=e; btn.style.display=''; sub.textContent="Ajoute l'appli sur ton écran d'accueil pour l'ouvrir en un geste."; card.classList.add('show'); });
+  window.addEventListener('appinstalled',()=>card.classList.remove('show'));
+  if(ios){
+    sub.innerHTML="Dans Safari : touche <b>Partager</b> (carré avec flèche) puis <b>« Sur l'écran d'accueil »</b>.";
+    card.classList.add('show');
+  } else {
+    // Android : si le navigateur ne propose pas le bouton tout seul, on explique le menu
+    setTimeout(()=>{ if(!evt){ sub.innerHTML="Dans le menu du navigateur <b>⋮</b>, choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>."; card.classList.add('show'); } },2500);
+  }
+})();
 </script>
 </body>
 </html>
