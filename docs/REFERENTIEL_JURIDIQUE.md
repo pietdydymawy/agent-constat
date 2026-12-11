@@ -1,0 +1,50 @@
+# Référentiel juridique — inventaire initial
+
+> **Aucune référence de ce document n'est juridiquement vérifiée.** Elles sont relevées telles qu'elles apparaissent dans les modèles transmis par la hiérarchie (statut `issu_modele`). Les textes sources (RGP de Tournai, règlement « délinquance environnementale », Code de l'environnement, Code de la route) n'ont pas été fournis. Ni leur version ni leur date d'application n'ont pu être contrôlées.
+
+## 1. Statuts de validation proposés
+
+`issu_modele` → `a_verifier` → `divergence_signalee` → `valide_hierarchie` (ou `rejete`).
+Seules les références au statut `valide_hierarchie` permettront une finalisation automatique. Une référence en `divergence_signalee` bloque la finalisation (§5.2 du brief).
+
+## 2. Inventaire
+
+| ID proposé | Matière | Intitulé | Référence (telle quelle) | Texte | Modèles | Statut |
+|---|---|---|---|---|---|---|
+| STAT-BASE | Stationnement | Base communale | RGP Tournai art. 250 | non fourni | A1–A9 | issu_modele |
+| STAT-24-1-1 | Stationnement | Trottoir / accotement en saillie | AR 01/12/1975 art. 24, al. 1er, 1° | citation dans le modèle | A1, A7 | issu_modele |
+| STAT-24-1-4 | Stationnement | Passage piéton / à moins de 3 m | art. 24, al. 1er, 4° (2) | citation | A2, A3 | issu_modele |
+| STAT-24-1-5 | Stationnement | Chaussée, passages inférieurs, tunnels, ponts | art. 24, al. 1er, 5e (sic) | citation | A6 | a_verifier (notation) |
+| STAT-25-1-10 | Stationnement | Ligne jaune discontinue | art. 25.1, 10° | citation | A4 | issu_modele |
+| STAT-25-1-14 | Stationnement | Emplacement PMR | art. 25.1, 14° | citation | A5 | issu_modele |
+| STAT-22BIS-4A | Stationnement | Zone résidentielle / de rencontre | art. 22bis 4° a) | citation | A8 | **a_verifier** |
+| STAT-22SEXIES-2 | Stationnement | Zone piétonne | art. 22sexies2 | citation | A9 | issu_modele |
+| STAT-77-4 | Stationnement | Zone hachurée (présumé) | art. 77.4 | — | Hachuré (non fourni) | manquant |
+| RGP-176A | RGP | Dépôt anticipé ou tardif | RGP art. 176 A | citation | B1, B2 | issu_modele |
+| RGP-176D | RGP | Tri sélectif, points de collecte | RGP art. 176 D | citation | B1–B4 | issu_modele |
+| RGP-166 | RGP | Dépôt sur immeuble bâti ou non | RGP art. 166 §1–§4 | citation | B5, B6 | issu_modele |
+| RGP-50 | RGP | Propreté du trottoir / filet d'eau | RGP art. 50 | citation | B7 | issu_modele |
+| RGP-148 | RGP | Écoulement des eaux, filets d'eau | RGP art. 148 | citation | B7 | issu_modele |
+| SAC-HAB | Transversal | Habilitation de l'agent SAC | Loi du 24/06/2013 art. 21 §1er (1°) | — | A, B | issu_modele |
+| ENV-1-2 | Environnement | Abandon de déchets (2e catégorie) | Règl. délinquance environnementale art. 1er, 2° | citation | C1–C5 | issu_modele |
+| ENV-2-1 | Environnement | Matières autres qu'eaux usées dans les égouts | Règl. art. 2.1° | citation | C6 | issu_modele |
+| ENV-BASE-DECRET | Environnement | Base légale | Décret du 9 mars 2023, art. 33 et 204 | — | C1–C6 | issu_modele |
+| ENV-BASE-CODE | Environnement | Base légale | Code de l'environnement, art. 194 et s. | — | C1–C6 | issu_modele |
+| ENV-HAB | Environnement | Habilitation de l'agent | Code de l'environnement, art. D140 §3 | — | C1–C6 | issu_modele |
+
+## 3. Divergences et points à soumettre (sans correction appliquée)
+
+| # | Document | Constat | Proposition (à valider) |
+|---|---|---|---|
+| J1 | Zone de rencontre.docx | Le modèle s'intitule « zone de rencontre », mais la citation de l'art. 22bis 4° a) ne mentionne que les « zones résidentielles ». | Vérifier dans la version en vigueur du Code de la route si l'art. 22bis vise les deux zones ; adapter la citation ou l'intitulé selon la décision. |
+| J2 | Place Reine Astrid.docx | « 5e » au lieu de « 5° ». | Probable coquille typographique ; confirmer. |
+| J3 | Saillie.docx | Mention « Signalisation conforme en lieux et forme » alors que l'infraction repose sur l'absence de signal E9e/E9f. | Confirmer si cette mention doit figurer dans ce modèle. |
+| J4 | 20 ) Introduction… égouts | Le fait visé (art. 2.1°) et la constatation (mégot jeté dans un avaloir, recherche BCE) mélangent deux situations. | Faire valider un texte de constatation propre à ce modèle. |
+| J5 | RGP Dépôt sauvage (B3, B4) vs Env. Dépôt sauvage (C2–C5) | Mêmes faits, deux bases (RGP 176 D / Règl. env. art. 1er 2°), destinataires différents (FS / Procureur). | Définir le critère de choix (nature, volume, lieu ?). |
+| J6 | 16. Dépôt sauvage (absence de RN) | Pas d'identification, mais un bloc « Suspect » et le mot « susnommée ». | Faire valider une formulation sans personne concernée. |
+| J7 | Modèles environnementaux | Libellé « Suspect » utilisé aussi pour une personne identifiée (C4) et pour un auteur constaté directement (C1). | Libellé distinct selon la qualification (§7.3 du brief). |
+| J8 | Tous | Les mentions « transmis au Fonctionnaire Sanctionnateur » et « Transmis le » figurent dès la génération. | Rendre la mention conditionnelle à une transmission réelle enregistrée. |
+
+## 4. Versionnement prévu
+
+Chaque disposition aura une version avec un texte, une date de début et une date de fin d'application. Un constat finalisé mémorise l'identifiant de la version utilisée et une copie du texte cité. Une modification ultérieure du référentiel n'a donc pas d'effet rétroactif.
