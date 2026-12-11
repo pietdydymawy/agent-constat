@@ -181,7 +181,7 @@ const DEMO={plaque:'1-DEM-001',marque:'Voiture fictive',ville:'Tournai',rue:'Rue
 /* ── Stockage local (par compte) ── */
 const uid=(user&&user.id)||'anon';
 const K_DRAFTS='appsac-redac-test-brouillons-'+uid, K_BIN='appsac-redac-test-binome-'+uid, K_CFG='appsac-redac-test-reglages-'+uid;
-let MOI='Agent', AGENTS=[], PROFIL={prenom:'',nom:''}, AG_PV={}, MODELES=[];
+let MA_SIG='', MOI='Agent', AGENTS=[], PROFIL={prenom:'',nom:''}, AG_PV={}, MODELES=[];
 // Nom tel qu'il figure sur les PV : « Nom P. »
 const nomCourt=(prenom,nom)=>[nom,prenom?prenom.trim()[0].toUpperCase()+'.':''].filter(Boolean).join(' ');
 const nomPV=()=>CFG.nomPV||nomCourt(PROFIL.prenom,PROFIL.nom)||MOI;
@@ -275,7 +275,7 @@ function vignette(file){
  });
 }
 const ROLE_PHOTO=['Photo du cas (preuve)','Photo de l\'identifiant retrouvé'];
-const rolePhoto=(d,k)=>d.depuisSignalement&&k<2?ROLE_PHOTO[k]:`Photo ${k+1}`;
+const rolePhoto=(d,k)=>d.depuisSignalement&&k<2?ROLE_PHOTO[k]:(d.mat==='statio'&&k===0?'Photo principale : plaque arrière (en grand dans le Word)':`Photo ${k+1}`);
 const thumbOk=u=>/^data:image\/jpeg;base64,/.test(u||'');
 
 /* ── Écrans ── */
@@ -287,6 +287,9 @@ function redac(){
   ${drafts.length?`<button class="pick" id="xlsx"><div><div class="t">Exporter en Excel (publipostage)</div><div class="s">Une feuille par matière, créée sur l'appareil</div></div></button>`:''}
   <button class="pick" data-go="modeles"><div><div class="t">Mes modèles Word</div><div class="s">${MODELES.length?`${MODELES.length} modèle(s) chargé(s) sur cet appareil`:'Aucun modèle chargé : nécessaire pour produire le Word'}</div></div><span class="chev">${ic('chev')}</span></button>
   <details class="card" ${!CFG.codeStatio?'open':''}><summary class="lbl" style="cursor:pointer">Mes numéros de constat</summary>
+   <div class="lbl" style="margin-top:8px">Ma signature</div>
+   <div id="sigzone" style="font-size:12.5px;margin-bottom:8px">${MA_SIG?`<img src="${esc(MA_SIG)}" alt="Ma signature" style="max-height:60px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px"> <button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delsig">Retirer</button>`:`<label class="hbtn" for="sigf" style="color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">Ajouter l'image de ma signature</label><input type="file" id="sigf" accept="image/png,image/jpeg" style="display:none">`}
+    <div style="color:var(--muted);margin-top:4px">Gardée sur cet appareil uniquement. Elle n'est jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu.</div></div>
    <div class="f" style="margin-top:8px"><label for="nomPV">Mon nom sur les PV</label><input type="text" id="nomPV" value="${esc(nomPV())}" placeholder="ex. Dupont J."></div>
    <div class="row" style="margin-top:8px"><div class="f"><label for="codeStatio">Code agent (stationnement)</label><input type="text" inputmode="numeric" id="codeStatio" value="${esc(CFG.codeStatio)}" placeholder="ex. 7"></div>
     <div class="f"><label for="initiales">Initiales (RGP / Env.)</label><input type="text" id="initiales" value="${esc(CFG.initiales||initialesDe(MOI))}" style="text-transform:uppercase"></div></div>
@@ -310,6 +313,7 @@ function modeles(){
   ${sans.length&&MODELES.length?`<details class="card"><summary class="lbl" style="cursor:pointer">${sans.length} infraction(s) sans modèle</summary><ul style="font-size:12.5px;margin:6px 0 0 18px">${sans.map(([,i])=>`<li>${esc(i.titre)}</li>`).join('')}</ul></details>`:''}
  </div>`}
 function modeleDe(type){return MODELES.find(m=>m.type===type)||null}
+async function chargerSignature(){try{const r=await AppSacWord.Stock.lire('photos',uid+'|signature');if(!r){MA_SIG='';return}let b='';const a=new Uint8Array(r.data);for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode.apply(null,a.subarray(i,i+8192));MA_SIG=`data:${/png/.test(r.type)?'image/png':'image/jpeg'};base64,${btoa(b)}`}catch(e){MA_SIG=''}}
 async function chargerModeles(){try{MODELES=(await AppSacWord.Stock.liste('modeles',uid+'|')).map(([cle,v])=>({cle,nom:v.nom,type:v.type||''})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'))}catch(e){MODELES=[]}}
 function devinerType(nom){const n=AppSacWord.nomNormalise(nom);for(const [k,l] of Object.entries(MODELE_NOMS))if(l.some(x=>AppSacWord.nomNormalise(x)===n))return k;return ''}
 
@@ -334,8 +338,8 @@ function wizard(){
  let body='';
  if(nom==='Photos'){
   body=`<div class="note n-info">Au moins <b>1 photo</b> de la preuve est obligatoire, jusqu'à ${MAX_PHOTOS}. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
-  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…</span></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
-  ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" style="display:none">`:''}`;
+  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''}</div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
+  ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" multiple style="display:none">`:''}`;
  }else if(nom==='Agents'){
   const opts=AGENTS.filter(a=>a!==MOI);
   if(d.agent2&&!opts.includes(d.agent2)) opts.unshift(d.agent2);
@@ -350,7 +354,9 @@ function wizard(){
   if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div><div class="f"><label for="plaque">Immatriculation</label><input type="text" id="plaque" data-k="plaque" value="${esc(d.plaque)}" placeholder="ex. 1-ABC-123" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
    <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque)?'':PLAQ_WARN}</span></div>
   <div class="f"><label for="marque">Marque</label><input type="text" id="marque" data-k="marque" value="${esc(d.marque)}" list="marques" autocomplete="off"><datalist id="marques">${MARQUES.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div>
-  <div class="note n-info">La lecture automatique de la plaque sur la photo (sur l'appareil) arrive dans une prochaine version.</div>`;
+  ${d.photos.length?`<button class="fill" id="ocr" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Lire la plaque sur la photo principale (essai)</button>`:''}
+  ${d.zoom?`<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" data-k="zoomWord" ${d.zoomWord!==false?'checked':''}> Ajouter le zoom de la plaque dans le Word, à côté de la photo</label>`:''}
+  <p class="lead" style="margin-top:6px">Lecture sur l'appareil, sans envoi de la photo. Le résultat est à vérifier avant de l'utiliser.</p>`;
  }else if(nom==='Lieu'){
   const g=S.geo;
   body=`<button class="fill" id="geo" style="border-color:var(--blue);color:var(--blue)">📍 Proposer l'adresse d'après ma position</button>
@@ -458,11 +464,12 @@ function apercu(){
  return `<div class="leg"><span><span class="v">saisi</span></span><span><span class="x">manquant</span></span></div>
  <div class="paper">${paper(d,false)}</div>
  ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}</div></div>`:''}
+ ${d.mat==='statio'?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes numéros de constat » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
   <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
  ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,CFG.next[d.mat],d.date))}</button>`}
  ${d.mat==='statio'&&!CFG.codeStatio?'<div class="note n-warn">Code agent stationnement non réglé : voir « Mes numéros de constat » sur l\'écran d\'accueil.</div>':''}
- ${d.mat==='statio'?(modeleDe(d.type)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDe(d.type).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature manuscrite du modèle n'est pas reprise.</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
+ ${d.mat==='statio'?(modeleDe(d.type)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDe(d.type).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature présente dans le modèle est retirée ; la vôtre n'est ajoutée que si vous cochez « Apposer ma signature ».</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
  <div class="card"><div class="lbl">${c.manque===0?'Tous les points obligatoires sont remplis':c.manque+' point(s) obligatoire(s) à compléter'}</div><ul class="chkl">${c.items.map(([ok,t,s,etape,info])=>`<li><span class="dot" style="color:${ok?'var(--green)':info?'var(--orange)':'var(--red)'}">${ok?'✓':info?'!':'✕'}</span><div style="flex:1">${esc(t)}${s?`<div style="font-size:11.5px;color:var(--muted)">${esc(s)}</div>`:''}</div>${etape!==null&&etape!==undefined?`<button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;align-self:center" ${etape==='infraction'?'data-goinf="1"':`data-step="${etape}"`}>${ok?'Modifier':'Corriger'}</button>`:''}</li>`).join('')}</ul>
  <p style="font-size:12px;color:var(--muted);margin-top:6px">${d.mat==='statio'?'Version de test : relisez le Word avant toute utilisation.':'RGP / Environnement : Word provisoire simplifié en attendant les modèles.'}</p></div>`;
 }
@@ -470,6 +477,42 @@ function apercu(){
 function render(){
  const v=S.view;
  $('#view').innerHTML=v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():wizard();
+}
+
+/* ── Lecture de plaque : l'agent encadre la plaque, la lecture se fait sur l'appareil ── */
+const imgDe=blob=>new Promise((res,rej)=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>res(im);im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Photo illisible'))};im.src=u});
+async function blobPhoto(p){const b=p&&p.hash&&window.AppSacWord?await AppSacWord.Stock.lire('photos',uid+'|'+p.hash):null;return b||(p&&thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null)}
+async function ouvrirLecture(){
+ const d=S.d,p=d.photos[0];const blob=await blobPhoto(p);if(!blob){toast('Photo introuvable sur cet appareil');return}
+ const img=await imgDe(blob);let rect=d.zoom&&d.zoom.hash===p.hash?{x:d.zoom.x,y:d.zoom.y,w:d.zoom.w,h:d.zoom.h}:null;
+ const ov=document.createElement('div');ov.id='ocrbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.92);z-index:9999;display:flex;flex-direction:column;padding:12px;gap:10px;color:#fff;overflow:auto';
+ ov.innerHTML=`<div style="font-weight:600">Tracez un cadre autour de la plaque arrière</div><div style="font-size:12.5px;opacity:.85">Glissez le doigt d'un coin à l'autre de la plaque. Le cadre sert aussi au zoom dans le Word.</div>
+  <div id="ocrzone" style="position:relative;touch-action:none;user-select:none;align-self:center;max-width:100%"><img alt="Photo principale" style="display:block;max-width:100%;max-height:60vh"><div id="ocrrect" style="position:absolute;border:3px solid #FFD400;box-shadow:0 0 0 9999px rgba(0,0,0,.35);display:none;pointer-events:none"></div></div>
+  <div id="ocrres" style="font-size:14px;min-height:22px"></div>
+  <div style="display:flex;gap:8px"><button class="btn bs2" id="ocrno" style="flex:1">Fermer</button><button class="btn bp" id="ocrgo" style="flex:1">Lire la plaque</button></div>`;
+ document.body.appendChild(ov);
+ const zone=ov.querySelector('#ocrzone'),im=zone.querySelector('img'),rc=ov.querySelector('#ocrrect'),res=ov.querySelector('#ocrres');
+ im.src=img.src;
+ const dessine=()=>{if(!rect){rc.style.display='none';return}rc.style.display='block';rc.style.left=rect.x*100+'%';rc.style.top=rect.y*100+'%';rc.style.width=rect.w*100+'%';rc.style.height=rect.h*100+'%'};
+ im.onload=dessine;dessine();
+ let o=null;const pos=e=>{const b=im.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),y:Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))}};
+ const bouge=e=>{if(!o)return;e.preventDefault();const q=pos(e);rect={x:Math.min(o.x,q.x),y:Math.min(o.y,q.y),w:Math.abs(q.x-o.x),h:Math.abs(q.y-o.y)};dessine()};
+ const lache=e=>{if(!o)return;bouge(e);o=null};
+ zone.addEventListener('pointerdown',e=>{e.preventDefault();o=pos(e);rect={x:o.x,y:o.y,w:0,h:0};dessine()});
+ window.addEventListener('pointermove',bouge);window.addEventListener('pointerup',lache);window.addEventListener('pointercancel',lache);
+ const fermer=()=>{window.removeEventListener('pointermove',bouge);window.removeEventListener('pointerup',lache);window.removeEventListener('pointercancel',lache);URL.revokeObjectURL(img.src);ov.remove();render()};
+ ov.querySelector('#ocrno').onclick=fermer;
+ ov.querySelector('#ocrgo').onclick=async()=>{
+  if(!rect||rect.w<0.01||rect.h<0.005){res.textContent='Tracez d\'abord un cadre autour de la plaque.';return}
+  d.zoom=Object.assign({hash:p.hash},rect);if(d.zoomWord===undefined)d.zoomWord=true;
+  res.textContent='Lecture en cours… (la première fois, le module de lecture se télécharge)';
+  try{const r=await AppSacPlaque.lire(img,rect);
+   if(r.plaque){res.innerHTML=`Plaque lue : <b style="font-size:18px;letter-spacing:1px">${esc(r.plaque)}</b> <span style="opacity:.8">(à vérifier)</span> <button class="btn bg" id="ocrok" style="margin-left:8px">Utiliser</button>`;
+    ov.querySelector('#ocrok').onclick=()=>{d.plaque=r.plaque.replace(/-/g,'');toast('Plaque reprise : vérifiez-la');fermer()};}
+   else if(r.partiel){res.innerHTML=`Lecture partielle : <b>…${esc(r.partiel)}</b>. Le début n'a pas été lu : saisissez la plaque complète à la main.`}
+   else{res.textContent='Plaque non reconnue. Resserrez le cadre ou saisissez-la à la main.'}
+  }catch(err){res.textContent='Lecture impossible : '+(err&&err.message||err)}
+ };
 }
 
 /* ── Exports (générés sur l'appareil) ── */
@@ -495,21 +538,34 @@ async function exportWord(d){
    Paragraphe_1_:two?`${nom} et ${a2}, ${pl}`:`${nom}, ${pl}`,
    Cloture_PV:`${nom}, Agent constatateur communal${two?' et '+a2+(abs?' '+abs:''):''}.`,
    __dateCloture:fr(d.cloture)};
-  const photos=[];for(const p of d.photos||[]){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h});}}
-  const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos);
+  const photos=[];for(const p of d.photos||[]){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
+  if(d.zoom&&d.zoomWord!==false&&photos.length){const ph=(d.photos||[]).find(x=>x.hash===d.zoom.hash);const b=await blobPhoto(ph);if(b){try{const im=await imgDe(b);const z=await AppSacPlaque.zoom(im,d.zoom);URL.revokeObjectURL(im.src);photos.splice(1,0,{data:new Uint8Array(await z.blob.arrayBuffer()),w:z.w,h:z.h,type:'image/jpeg'})}catch(err){}}}
+  let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
+  const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
   toast(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil : relisez-le avant utilisation');
  }catch(e){toast('Word impossible : '+(e&&e.message||e))}
 }
 function dataUrlEnBlob(u){const [h,b]=u.split(',');const bin=atob(b);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]})}
 function dimensions(blob){return new Promise(res=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res({w:im.naturalWidth||4,h:im.naturalHeight||3})};im.onerror=()=>{URL.revokeObjectURL(u);res({w:4,h:3})};im.src=u})}
-/* Photo pour le Word : 1600 px max, gardée dans IndexedDB (pas dans le brouillon) */
-function photoPV(file){
+/* Photo pour le Word : qualité d'origine (fichier tel quel). Ré-encodée en pleine résolution seulement
+ * si Word risquait de l'afficher mal : rotation EXIF (photo prise en portrait) ou format autre que JPEG/PNG. */
+async function exifOrientation(file){
+ try{const v=new DataView(await file.slice(0,131072).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return 1;let o=2;
+  while(o<v.byteLength-4){const mk=v.getUint16(o),len=v.getUint16(o+2);
+   if(mk===0xFFE1&&v.getUint32(o+4)===0x45786966){const t=o+10,le=v.getUint16(t)===0x4949,ifd=t+v.getUint32(t+4,le),n=v.getUint16(ifd,le);
+    for(let i=0;i<n;i++){const e=ifd+2+i*12;if(v.getUint16(e,le)===0x0112)return v.getUint16(e+8,le)}return 1}
+   if((mk&0xFF00)!==0xFF00)break;o+=2+len}}catch(e){}
+ return 1;
+}
+async function photoPV(file){
+ const ori=await exifOrientation(file);
+ if((/^image\/(jpeg|png)$/.test(file.type))&&ori===1)return file;
  return new Promise(res=>{
   const url=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>res(b),'image/jpeg',0.85)};
-  img.onerror=()=>{URL.revokeObjectURL(url);res(null)};img.src=url;
+  img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+   c.getContext('2d').drawImage(img,0,0);URL.revokeObjectURL(url);c.toBlob(b=>res(b||file),'image/jpeg',0.95)};
+  img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url;
  });
 }
 function exportWordProvisoire(d){
@@ -579,10 +635,12 @@ document.addEventListener('click',e=>{
  if(t.dataset.goinf!==undefined)return go('infraction');
  if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d){const c=clone(d);go('wizard',{d:c,step:steps(c).length-1,geo:null});}return}
  if(t.dataset.usephoto){const p=S.d.photos[+t.dataset.usephoto];if(p&&p.date){S.d.date=p.date;S.d.heure=p.heure;render();toast('Date et heure des faits reprises de la photo')}return}
+ if(t.dataset.mainphoto){const k=+t.dataset.mainphoto;const [ph]=S.d.photos.splice(k,1);S.d.photos.unshift(ph);render();return toast('Photo placée en premier : elle sera en grand dans le Word')}
  if(t.dataset.delphoto){S.d.photos.splice(+t.dataset.delphoto,1);render();return}
  if(t.id==='next')return suivant();
  if(t.id==='prev'){if(S.step===1){return go('infraction')}return go('wizard',{step:S.step-1})}
  if(t.id==='geo')return proposerAdresse();
+ if(t.id==='ocr')return ouvrirLecture();
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k])d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
  if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
@@ -590,6 +648,7 @@ document.addEventListener('click',e=>{
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='xlsx')return exportExcel();
  if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
+ if(t.id==='delsig'){if(confirm('Retirer votre signature de cet appareil ?')){AppSacWord.Stock.oter('photos',uid+'|signature').then(()=>{MA_SIG='';render()})}return}
  if(t.dataset.delmod){if(confirm('Retirer ce modèle de cet appareil ?')){AppSacWord.Stock.oter('modeles',t.dataset.delmod).then(chargerModeles).then(render)}return}
  if(t.id==='purge'){if(confirm('Effacer tous vos brouillons de test sur cet appareil ?')){drafts=[];saveDrafts();render()}return}
 });
@@ -608,6 +667,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
  if(e.target.dataset.assoc){const cle=e.target.dataset.assoc;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.type=e.target.value;await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Association enregistrée')}return}
+ if(e.target.id==='sigf'){const f=e.target.files[0];if(!f)return;
+  try{const dim=await dimensions(f);await AppSacWord.Stock.poser('photos',uid+'|signature',{data:await f.arrayBuffer(),type:f.type,w:dim.w,h:dim.h});await chargerSignature();render();toast('Signature enregistrée sur cet appareil')}catch(err){toast('Signature non enregistrée')}
+  return}
  if(e.target.id==='modf'){
   let ok=0;const refus=[];
   for(const f of [...e.target.files]){
@@ -634,7 +696,7 @@ document.addEventListener('change',async e=>{
 (async()=>{
  try{const {data:p}=await sb.from('profiles').select('prenom,nom').eq('id',uid).maybeSingle();PROFIL={prenom:(p&&p.prenom)||'',nom:(p&&p.nom)||''};MOI=[p&&p.prenom,p&&p.nom].filter(Boolean).join(' ')||(user.email||'Agent').split('@')[0];}catch(e){}
  try{const {data}=await sb.rpc('appsac_partenaires');AGENTS=(data||[]).map(a=>{if(typeof a==='string')return a;const n=[a.prenom,a.nom].filter(Boolean).join(' ');if(n&&a.nom)AG_PV[n]=nomCourt(a.prenom,a.nom);return n}).filter(Boolean);}catch(e){}
- if(window.AppSacWord)await chargerModeles();
+ if(window.AppSacWord){await chargerModeles();await chargerSignature();}
  render();
 })();
 render();

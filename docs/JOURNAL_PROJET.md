@@ -79,3 +79,4 @@
 - Photos : copie 1600 px conservée dans IndexedDB pour l'annexe du Word (la vignette reste dans le brouillon).
 - Détails, règles et points à valider : `REGLES_METIER_TEST.md`.
 - Version finale envisagée : modèles dans un stockage Supabase privé (RLS sur la permission), à valider avant toute modification de production.
+- 11/12 (17 h) : signature de l'agent (sur demande explicite par constat, stockée sur l'appareil), photos en qualité d'origine sur la page 2 (une feuille recto verso), photo principale = plaque arrière + zoom de la plaque, lecture de plaque sur l'appareil (Tesseract.js, essai). Nouveau fichier `plaque-ocr.js`. Tests navigateur : parcours complet modèle + 3 photos + cadre + signature → Word valide de 2 pages ; Word sans case cochée = sans signature ; tests précédents rejoués sans erreur. Détails : `REGLES_METIER_TEST.md`.

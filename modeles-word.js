@@ -124,20 +124,69 @@ function retirerSignature(xml,relsXml,zip){
  return {xml,relsXml,retirees:n};
 }
 
+function imageInline(id,cx,cy,k,nom){
+ return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${9001+k}" name="${nom} ${k}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${9001+k}" name="${nom}${k}"/><pic:cNvPicPr><a:picLocks noChangeAspect="1"/></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+}
+const ext=ph=>/png/i.test(ph.type||'')?'png':'jpeg';
+function poserImage(zip,rels,ct,id,nom,ph){
+ const e=ext(ph);zip.file(`word/media/${nom}.${e}`,ph.data,{createFolders:false});
+ rels=rels.replace('</Relationships>',`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${nom}.${e}"/></Relationships>`);
+ if(!new RegExp(`Extension="${e}"`,'i').test(ct))ct=ct.replace('</Types>',`<Default Extension="${e}" ContentType="image/${e}"/></Types>`);
+ return {rels,ct};
+}
+const ajuste=(w,h,bw,bh)=>{const k=Math.min(bw/(w||4),bh/(h||3));return [Math.round((w||4)*k),Math.round((h||3)*k)]};
+
+/* Paragraphes vides laissés en fin de zone de signature (ancienne signature retirée) : ils feraient
+ * déborder la première page. Les photos commencent de toute façon sur une nouvelle page. */
+function viderFinZone(xml){
+ const z=zoneSignature(xml);if(!z)return xml;
+ const ps=paragraphes(xml).filter(p=>p.i>=z.debut&&p.i<z.fin);
+ let k=ps.length-1;const ote=[];
+ while(k>=0&&!ps[k].t&&!/<w:drawing|<w:pict|<w:sectPr|<w:br\b/.test(ps[k].s)){ote.push(ps[k]);k--}
+ ote.forEach(p=>{xml=xml.slice(0,p.i)+xml.slice(p.i+p.s.length)});
+ return xml;
+}
+
+/* Signature de l'agent : seulement si l'agent l'a demandée pour CE constat (opts.signature fourni par l'appli).
+ * Placée sous la ligne de signature, à la taille des PV validés (≈ 1,8 cm de haut). */
+function ajouterSignature(xml,rels,ct,zip,sig){
+ if(!sig)return {xml,rels,ct,ok:false};
+ const z=zoneSignature(xml);if(!z)return {xml,rels,ct,ok:false};
+ const ps=paragraphes(xml).filter(p=>p.i>z.debut&&p.i<z.fin&&p.t);
+ const ligne=ps.find(p=>/Agent constatateur/i.test(p.t))||ps[0];if(!ligne)return {xml,rels,ct,ok:false};
+ const r=poserImage(zip,rels,ct,'rIdAppsacSignature','appsac-signature',sig);
+ const [cx,cy]=ajuste(sig.w,sig.h,2400000,660323);
+ const par=`<w:p><w:pPr><w:jc w:val="both"/></w:pPr>${imageInline('rIdAppsacSignature',cx,cy,0,'Signature')}</w:p>`;
+ const at=ligne.i+ligne.s.length;
+ return {xml:xml.slice(0,at)+par+xml.slice(at),rels:r.rels,ct:r.ct,ok:true};
+}
+
+/* Photos : seconde page (recto verso = une feuille). Photo principale (plaque arrière) en grand,
+ * les autres en dessous, deux par ligne, dimensionnées pour que tout tienne sur cette page. */
 function ajouterPhotos(xml,relsXml,ctXml,zip,photos){
  if(!photos||!photos.length)return {xml,relsXml,ctXml};
- const LARG=5753735,HMAX=6480000;let corps='<w:p/><w:p/><w:p/>';
- photos.forEach((ph,k)=>{
-  const id=`rIdAppsacPhoto${k+1}`,nom=`media/appsac-photo${k+1}.jpeg`;
-  zip.file('word/'+nom,ph.data);
-  relsXml=relsXml.replace('</Relationships>',`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${nom}"/></Relationships>`);
-  let cx=LARG,cy=Math.round(LARG*(ph.h||3)/(ph.w||4));if(cy>HMAX){cx=Math.round(cx*HMAX/cy);cy=HMAX}
-  corps+=`<w:p><w:pPr><w:jc w:val="both"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${9001+k}" name="Photo ${k+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${9001+k}" name="photo${k+1}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p/>`;
- });
- if(!/Extension="jpeg"/i.test(ctXml))ctXml=ctXml.replace('</Types>','<Default Extension="jpeg" ContentType="image/jpeg"/></Types>');
+ const LARG=5753735,HAUT=8892540-200000,ECART=180000,DEMI=Math.floor((LARG-ECART)/2);
+ const autres=photos.slice(1),lignes=Math.ceil(autres.length/2);
+ const dispo=HAUT-ECART*(lignes+1)-lignes*120000;
+ const p0=photos[0];
+ let [cx0,cy0]=ajuste(p0.w,p0.h,LARG,lignes?Math.round(dispo*(lignes>1?0.5:0.6)):dispo);
+ const resteH=lignes?Math.floor((dispo-cy0)/lignes):0;
+ let corps='';let r={rels:relsXml,ct:ctXml};
+ r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto1','appsac-photo1',p0);
+ corps+=`<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/></w:pPr>${imageInline('rIdAppsacPhoto1',cx0,cy0,1,'Photo')}</w:p>`;
+ for(let l=0;l<lignes;l++){
+  let ligne='';
+  autres.slice(l*2,l*2+2).forEach((ph,j)=>{
+   const k=2+l*2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
+   const [cx,cy]=ajuste(ph.w,ph.h,DEMI,resteH);
+   if(j===1)ligne+=`<w:r><w:t xml:space="preserve">  </w:t></w:r>`;
+   ligne+=imageInline(id,cx,cy,k,'Photo');
+  });
+  corps+=`<w:p><w:pPr><w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/></w:pPr>${ligne}</w:p>`;
+ }
  // les photos suivent la signature, comme dans les PV validés (avant un éventuel courrier joint au modèle)
  const z=zoneSignature(xml);let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
- return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml,ctXml};
+ return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
 }
 
 /* Lecture et contrôle d'un modèle chargé par l'agent. */
@@ -150,8 +199,9 @@ async function analyser(buf){
  return {champs,macro:!!zip.file('word/vbaProject.bin'),constatation:ps.some(p=>/^INFORMATIONS\s*[-–]\s*CONSTATATIONS/i.test(p.t))};
 }
 
-/* Remplit le modèle. val = {Champ: valeur, __dateCloture}, constatation = texte complet, photos = [{data:Uint8Array, w, h}] */
-async function remplir(buf,val,constatation,photos){
+/* Remplit le modèle. val = {Champ: valeur, __dateCloture}, constatation = texte complet,
+ * photos = [{data, w, h, type}] (la première = plaque arrière), signature = {data, w, h, type} ou null (choix explicite de l'agent). */
+async function remplir(buf,val,constatation,photos,signature){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);const manquants=new Set();
  let xml=await zip.file('word/document.xml').async('string');
  let rels=await zip.file('word/_rels/document.xml.rels').async('string');
@@ -163,20 +213,22 @@ async function remplir(buf,val,constatation,photos){
  ['word/vbaProject.bin','word/vbaData.xml','word/_rels/vbaProject.bin.rels'].forEach(n=>zip.remove(n));
  // liaison de publipostage retirée
  const st=zip.file('word/settings.xml');
- if(st){zip.file('word/settings.xml',(await st.async('string')).replace(/<w:mailMerge>[\s\S]*?<\/w:mailMerge>/,''));}
+ if(st){zip.file('word/settings.xml',(await st.async('string')).replace(/<w:mailMerge>[\s\S]*?<\/w:mailMerge>/,''),{createFolders:false});}
  const sr=zip.file('word/_rels/settings.xml.rels');
  if(sr){const s=(await sr.async('string')).replace(/<Relationship\b[^>]*Type="[^"]*\/(mailMergeSource|recipientData|attachedTemplate)"[^>]*\/>/g,'');
-  if(/<Relationship\b/.test(s))zip.file('word/_rels/settings.xml.rels',s);else zip.remove('word/_rels/settings.xml.rels');}
+  if(/<Relationship\b/.test(s))zip.file('word/_rels/settings.xml.rels',s,{createFolders:false});else zip.remove('word/_rels/settings.xml.rels');}
  zip.remove('word/recipientData.xml');ct=ct.replace(/<Override\b[^>]*PartName="\/word\/recipientData.xml"[^>]*\/>/,'');
  // contenu
  xml=remplacerChamps(xml,val,manquants);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
  xml=remplacerConstatation(xml,constatation);
  const sig=retirerSignature(xml,rels,zip);xml=sig.xml;rels=sig.relsXml;
+ xml=viderFinZone(xml);
+ const sg=ajouterSignature(xml,rels,ct,zip,signature);xml=sg.xml;rels=sg.rels;ct=sg.ct;
  const ph=ajouterPhotos(xml,rels,ct,zip,photos);xml=ph.xml;rels=ph.relsXml;ct=ph.ctXml;
- zip.file('word/document.xml',xml);zip.file('word/_rels/document.xml.rels',rels);zip.file('[Content_Types].xml',ct);
+ zip.file('word/document.xml',xml,{createFolders:false});zip.file('word/_rels/document.xml.rels',rels,{createFolders:false});zip.file('[Content_Types].xml',ct,{createFolders:false});
  const out=await zip.generateAsync({type:(typeof document!=='undefined')?'blob':'nodebuffer',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
- return {fichier:out,manquants:[...manquants],signaturesRetirees:sig.retirees};
+ return {fichier:out,manquants:[...manquants],signaturesRetirees:sig.retirees,signee:sg.ok};
 }
 
 /* Stockage des modèles et des photos sur l'appareil (IndexedDB), par compte. */
