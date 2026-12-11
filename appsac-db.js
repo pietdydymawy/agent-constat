@@ -15,6 +15,14 @@ window.AppDB = function(sb){
   }
   const chk = r => { if(r.error) throw r.error; return r.data; };
 
+  // Notification sur les téléphones (via /api/notify). Ne bloque jamais l'enregistrement.
+  async function notifyPush(payload){
+    try{
+      const s = (await sb.auth.getSession()).data.session; if(!s) return;
+      fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify(payload),keepalive:true}).catch(()=>{});
+    }catch(e){}
+  }
+
   // ── SIGNALEMENTS ──
   const sigFromRow = r => ({
     id:r.id, addr:r.adresse||'', desc:r.description||'', photo:r.photo_url||null,
@@ -38,6 +46,7 @@ window.AppDB = function(sb){
         source:it.source||null
       });
       chk(r);
+      notifyPush({type:'signalement', adresse:it.addr});
     },
     async patch(id, f){
       const u={};
@@ -100,6 +109,7 @@ window.AppDB = function(sb){
         source:m.source||'chef', archivee:false, photo_requise:false,
         cree_le:new Date().toISOString()
       }));
+      notifyPush({type:'mission', titre:m.titre, cible:m.cible||'tous'});
       return id;
     },
     async archive(id){ chk(await sb.from('missions').update({archivee:true}).eq('id',id)); },

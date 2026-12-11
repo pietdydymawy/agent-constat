@@ -1,0 +1,10 @@
+{
+  "name": "appsac",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AppSac - Service SAC Tournai",
+  "dependencies": {
+    "web-push": "^3.6.7",
+    "@supabase/supabase-js": "^2.45.0"
+  }
+}
