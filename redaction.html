@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#192438">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>AppSac</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="appsac-perms.js"></script>
+<style>
+  :root{--navy:#192438;--cream:#F4F2EC;--gold:#E8B84B;--border:#E3DED3;--muted:#6b7280;--redac:#8A6512;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--cream);font-family:'DM Sans',sans-serif;color:var(--navy);min-height:100%;}
+  /* Rien n'est affiché tant que l'accès n'est pas confirmé par la base */
+  body:not(.ok) .page{display:none;}
+  .page{max-width:980px;margin:0 auto;padding:0 0 32px;}
+  .head{background:var(--navy);border-bottom:3px solid var(--gold);padding:16px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5;}
+  .back{background:rgba(255,255,255,.1);border:none;color:#fff;border-radius:10px;padding:9px 12px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:44px;}
+  .h1{font-size:18px;font-weight:800;color:#fff;}
+  .h2{font-size:12px;color:#C9B27A;font-weight:600;margin-top:2px;}
+  .banner{margin:14px 16px 0;background:#FFF8E6;border:1px solid #E8D9A8;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.4;}
+  .sec{margin:18px 16px 0;}
+  .sec-t{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8A8070;margin-bottom:10px;}
+  .grid{display:grid;grid-template-columns:1fr;gap:10px;}
+  @media(min-width:760px){.grid{grid-template-columns:repeat(3,1fr);}}
+  .card{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--border);border-left:5px solid var(--ac);border-radius:14px;background:#fff;min-height:76px;text-align:left;font-family:inherit;color:inherit;width:100%;}
+  .card[disabled]{opacity:.75;cursor:not-allowed;}
+  .ico{width:46px;height:46px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,#fff);flex-shrink:0;}
+  .ct{font-size:15px;font-weight:700;}
+  .cs{font-size:12.5px;color:var(--muted);margin-top:2px;}
+  .tag{margin-left:auto;font-size:10.5px;font-weight:700;color:#8A6512;background:#FBF1DC;border-radius:6px;padding:3px 7px;white-space:nowrap;}
+  .empty{background:#fff;border:1px dashed var(--border);border-radius:14px;padding:18px;font-size:13px;color:var(--muted);text-align:center;}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <button class="back" onclick="window.location.href='agent.html'">← Retour</button>
+    <div><div class="h1">Rédaction</div><div class="h2">Constats · Documents Word · Module expérimental</div></div>
+  </div>
+
+  <div class="banner"><b>Module en développement.</b> Utiliser uniquement des données fictives. Aucun constat réel ne doit être encodé à ce stade.</div>
+
+  <div class="sec">
+    <div class="sec-t">Nouveau constat</div>
+    <div class="grid">
+      <button class="card" style="--ac:#1F4E8C" disabled>
+        <div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5 M3 16h18 M7 16v3 M17 16v3"/></svg></div>
+        <div><div class="ct">Stationnement</div><div class="cs">Arrêt et stationnement</div></div><span class="tag">En préparation</span>
+      </button>
+      <button class="card" style="--ac:#6B4FA0" disabled>
+        <div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18 M12 8h8v13 M8 7v.01 M8 11v.01 M8 15v.01 M16 12v.01 M16 16v.01"/></svg></div>
+        <div><div class="ct">Règlement général de police</div><div class="cs">Cartons, dépôts, entretien</div></div><span class="tag">En préparation</span>
+      </button>
+      <button class="card" style="--ac:#157347" disabled>
+        <div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z M5 19l6-6"/></svg></div>
+        <div><div class="ct">Environnement</div><div class="cs">Délinquance environnementale</div></div><span class="tag">En préparation</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">Mes brouillons</div>
+    <div class="empty">Aucun brouillon. La création de constats sera disponible à la phase 4 (modèle Trottoir).</div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
+  const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+  // Contrôle d'accès : la base décide (appsac_mes_permissions, SQL-35).
+  // Les futures données du module seront en plus protégées par la RLS.
+  async function verifierAcces(){
+    try{
+      const { data:{ session } } = await sb.auth.getSession();
+      if(!session){ window.location.replace('auth.html'); return false; }
+      if(!(await AppSacPerms.accesRedaction(sb, true))){ window.location.replace('auth.html'); return false; }
+      return true;
+    }catch(e){ window.location.replace('auth.html'); return false; }
+  }
+  (async()=>{
+    if(await verifierAcces()) document.body.classList.add('ok');
+  })();
+  // Révocation prise en compte sans attendre une reconnexion
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) verifierAcces(); });
+  setInterval(()=>{ if(!document.hidden) verifierAcces(); }, 5*60*1000);
+</script>
+</body>
+</html>
