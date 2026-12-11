@@ -192,6 +192,27 @@ drafts.forEach(d=>{if(!d.mat)d.mat='statio';d.qual=qualMigre(d.qual);if(!d.photo
 const saveDrafts=()=>{try{localStorage.setItem(K_DRAFTS,JSON.stringify(drafts));return true}catch(e){toast('Mémoire du téléphone pleine : supprimez des brouillons ou des photos');return false}};
 let CFG={codeStatio:'',initiales:'',nomPV:'',next:{statio:1,rgp:1,env:1}};
 try{const c=JSON.parse(localStorage.getItem(K_CFG)||'{}');CFG=Object.assign(CFG,c);CFG.next=Object.assign({statio:1,rgp:1,env:1},c.next||{})}catch(e){}
+/* Journal d'utilisation (sur l'appareil) : pour mesurer l'intérêt de l'application.
+   Aucune donnée sur les contrevenants : ni plaque, ni nom, ni adresse ; seulement des événements et des durées. */
+const K_LOG='appsac-redac-test-journal-'+uid;
+function journal(evt,d,extra){
+ try{const l=JSON.parse(localStorage.getItem(K_LOG)||'[]');const now=Date.now();
+  l.push(Object.assign({quand:new Date(now).toISOString(),evenement:evt,matiere:d?d.mat:'',infraction:d&&d.type||'',constat:d?String(d.id):'',minutes_depuis_creation:d&&d.id?Math.round((now-d.id)/600)/100:'',photos:d&&d.photos?d.photos.length:''},extra||{}));
+  while(l.length>5000)l.shift();localStorage.setItem(K_LOG,JSON.stringify(l));}catch(e){}
+}
+function exportJournal(){
+ let l=[];try{l=JSON.parse(localStorage.getItem(K_LOG)||'[]')}catch(e){}
+ if(!l.length){toast('Journal vide');return}
+ if(!window.XLSX){toast('Bibliothèque Excel non chargée');return}
+ const par={};l.forEach(e=>{par[e.evenement]=(par[e.evenement]||0)+1});
+ const words=l.filter(e=>e.evenement==='word_produit'&&e.minutes_depuis_creation!=='');
+ const moy=words.length?Math.round(words.reduce((a,e)=>a+e.minutes_depuis_creation,0)/words.length*10)/10:'';
+ const lus=l.filter(e=>e.evenement==='plaque_lue'),ok=l.filter(e=>e.evenement==='word_produit'&&e.plaque_lue_conservee===true).length,ko=l.filter(e=>e.evenement==='word_produit'&&e.plaque_lue_conservee===false).length;
+ const syn=[['Période',`${fr(l[0].quand.slice(0,10))} → ${fr(l[l.length-1].quand.slice(0,10))}`],['Constats commencés',par.constat_cree||0],['Word produits',par.word_produit||0],['Durée moyenne création → Word (min)',moy],
+  ['Lectures de plaque lancées',lus.length],['Plaques proposées',lus.filter(e=>e.resultat==='proposee').length],['Plaques lues gardées telles quelles dans le Word',ok],['Plaques lues puis corrigées',ko],['Exports Excel',par.excel_exporte||0]];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Indicateur','Valeur'],...syn]),'Synthèse');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(l),'Journal');
+ telecharger(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`journal-redaction-${today()}.xlsx`);
+}
 const saveCfg=()=>{try{localStorage.setItem(K_CFG,JSON.stringify(CFG))}catch(e){}};
 const lastBinome=()=>{try{return localStorage.getItem(K_BIN)||''}catch(e){return ''}};
 const binomeDuJour=()=>{try{const p=localStorage.getItem('agent_partenaire');return p&&p!=='seul'?p:''}catch(e){return ''}};
@@ -284,6 +305,7 @@ function redac(){
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  return `<div class="scr">
   <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
+  <button class="pick" id="journal"><div><div class="t">Exporter mon journal d'utilisation</div><div class="s">Constats, Word produits, durées, lecture de plaque ; sans plaque ni nom</div></div></button>
   ${drafts.length?`<button class="pick" id="xlsx"><div><div class="t">Exporter en Excel (publipostage)</div><div class="s">Une feuille par matière, créée sur l'appareil</div></div></button>`:''}
   <button class="pick" data-go="modeles"><div><div class="t">Mes modèles Word</div><div class="s">${MODELES.length?`${MODELES.length} modèle(s) chargé(s) sur cet appareil`:'Aucun modèle chargé : nécessaire pour produire le Word'}</div></div><span class="chev">${ic('chev')}</span></button>
   <details class="card" ${!CFG.codeStatio?'open':''}><summary class="lbl" style="cursor:pointer">Mes numéros de constat</summary>
@@ -507,8 +529,9 @@ async function ouvrirLecture(){
   d.zoom=Object.assign({hash:p.hash},rect);if(d.zoomWord===undefined)d.zoomWord=true;
   res.textContent='Lecture en cours… (la première fois, le module de lecture se télécharge)';
   try{const r=await AppSacPlaque.lire(img,rect);
+   journal('plaque_lue',d,{resultat:r.plaque?'proposee':r.partiel?'partielle':'non_lue'});
    if(r.plaque){res.innerHTML=`Plaque lue : <b style="font-size:18px;letter-spacing:1px">${esc(r.plaque)}</b> <span style="opacity:.8">(à vérifier)</span> <button class="btn bg" id="ocrok" style="margin-left:8px">Utiliser</button>`;
-    ov.querySelector('#ocrok').onclick=()=>{d.plaque=r.plaque.replace(/-/g,'');toast('Plaque reprise : vérifiez-la');fermer()};}
+    ov.querySelector('#ocrok').onclick=()=>{d.plaque=r.plaque.replace(/-/g,'');d.plaqueLue=r.plaque;journal('plaque_utilisee',d);toast('Plaque reprise : vérifiez-la');fermer()};}
    else if(r.partiel){res.innerHTML=`Lecture partielle : <b>…${esc(r.partiel)}</b>. Le début n'a pas été lu : saisissez la plaque complète à la main.`}
    else{res.textContent='Plaque non reconnue. Resserrez le cadre ou saisissez-la à la main.'}
   }catch(err){res.textContent='Lecture impossible : '+(err&&err.message||err)}
@@ -543,6 +566,7 @@ async function exportWord(d){
   let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
+  journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!(d.zoom&&d.zoomWord!==false),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaquePV(d.plaque)===d.plaqueLue):''});
   toast(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil : relisez-le avant utilisation');
  }catch(e){toast('Word impossible : '+(e&&e.message||e))}
 }
@@ -629,7 +653,7 @@ function lireCfgForm(){
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.go)return go(t.dataset.go);
- if(t.dataset.mat)return go('wizard',{d:blank(t.dataset.mat),step:0,geo:null});
+ if(t.dataset.mat){const nd=blank(t.dataset.mat);journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
  if(t.dataset.type){S.d.type=t.dataset.type;S.d.conf={};return go('wizard',{step:1})}
  if(t.dataset.step!==undefined)return go('wizard',{step:+t.dataset.step});
  if(t.dataset.goinf!==undefined)return go('infraction');
@@ -643,10 +667,11 @@ document.addEventListener('click',e=>{
  if(t.id==='ocr')return ouvrirLecture();
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k])d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
- if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
- if(t.id==='save'){const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
+ if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
+ if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
- if(t.id==='xlsx')return exportExcel();
+ if(t.id==='xlsx'){journal('excel_exporte',null,{brouillons:drafts.length});return exportExcel()}
+ if(t.id==='journal')return exportJournal();
  if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
  if(t.id==='delsig'){if(confirm('Retirer votre signature de cet appareil ?')){AppSacWord.Stock.oter('photos',uid+'|signature').then(()=>{MA_SIG='';render()})}return}
  if(t.dataset.delmod){if(confirm('Retirer ce modèle de cet appareil ?')){AppSacWord.Stock.oter('modeles',t.dataset.delmod).then(chargerModeles).then(render)}return}

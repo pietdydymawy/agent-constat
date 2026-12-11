@@ -24,3 +24,4 @@
 | D-18 | Figer `supabase-js` et ajouter SRI / CSP (S7) | oui, petite branche dédiée | sécurité |
 | D-19 | admin.html accessible au chef (S3) : voulu ? | à confirmer | — |
 | D-20 | PMR non visible : base légale. L'en-tête du modèle cite l'art. 25.1, 14° (stationner sur un emplacement PMR) et la citation l'art. 27 bis (ne pas avoir apposé la carte). Carte présente mais cachée : laquelle retenir ? | **Tranché par Martin le 11/12 : art. 25.1, 14°** ; la citation de l'art. 27 bis est remplacée par celle de l'art. 25.1, 14° (texte du modèle PMR) | juridique |
+| D-21 | Journal d'utilisation en base (efficacité des agents) : indicateurs globaux ou détail par agent ? | proposition : global par défaut ; détail par agent seulement après information des agents et avis du DPO ; table Supabase + RLS à valider avant toute migration | RGPD |
