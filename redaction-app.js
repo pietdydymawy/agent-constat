@@ -185,12 +185,14 @@ let MA_SIG='', MOI='Agent', AGENTS=[], PROFIL={prenom:'',nom:''}, AG_PV={}, MODE
 // Nom tel qu'il figure sur les PV : « Nom P. »
 const nomCourt=(prenom,nom)=>[nom,prenom?prenom.trim()[0].toUpperCase()+'.':''].filter(Boolean).join(' ');
 const nomPV=()=>CFG.nomPV||nomCourt(PROFIL.prenom,PROFIL.nom)||MOI;
-const agent2PV=d=>d.agent2?(AG_PV[d.agent2]||d.agent2):'';
+/* Nom du second agent sur le PV : réglage de l'agent rédacteur (CFG.nomsPV) d'abord, sinon « Nom P. » tiré de la liste des collègues.
+   Aucun nom n'est écrit dans le code : un profil incomplet (prénom vide) se corrige ici ou dans le profil. */
+const agent2PV=d=>d.agent2?((CFG.nomsPV||{})[d.agent2]||AG_PV[d.agent2]||d.agent2):'';
 let drafts=[];try{drafts=JSON.parse(localStorage.getItem(K_DRAFTS)||'[]')}catch(e){}
 // anciens brouillons de la première version de test (sans matière)
 drafts.forEach(d=>{if(!d.mat)d.mat='statio';d.qual=qualMigre(d.qual);if(!d.photos||!Array.isArray(d.photos))d.photos=[];if(!d.conf)d.conf={cRisque:!!d.cRisque,cCharg:!!d.cCharg,cSignal:!!d.cSignal};});
 const saveDrafts=()=>{try{localStorage.setItem(K_DRAFTS,JSON.stringify(drafts));return true}catch(e){toast('Mémoire du téléphone pleine : supprimez des brouillons ou des photos');return false}};
-let CFG={codeStatio:'',initiales:'',nomPV:'',next:{statio:1,rgp:1,env:1}};
+let CFG={codeStatio:'',initiales:'',nomPV:'',nomsPV:{},next:{statio:1,rgp:1,env:1}};
 try{const c=JSON.parse(localStorage.getItem(K_CFG)||'{}');CFG=Object.assign(CFG,c);CFG.next=Object.assign({statio:1,rgp:1,env:1},c.next||{})}catch(e){}
 /* Journal d'utilisation (sur l'appareil) : pour mesurer l'intérêt de l'application.
    Aucune donnée sur les contrevenants : ni plaque, ni nom, ni adresse ; seulement des événements et des durées. */
@@ -373,12 +375,24 @@ function matiere(){
   ${opts.map(m=>`<button class="pick" data-mat="${m}" style="border-left:5px solid ${MAT[m].ac}"><span style="color:${MAT[m].ac}">${ic(MAT[m].ic)}</span><div><div class="t">${MAT[m].nom}</div><div class="s">${MAT[m].sous}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
+const normCherche=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9.]+/g,' ');
+// Synonymes usuels ajoutés au texte cherché (n'apparaissent nulle part à l'écran).
+const SYN_CHERCHE=[[/\bpmr\b/,'handicape handicap invalide mobilite reduite'],[/passage pieton/,'zebra clous'],[/trottoir/,'accotement']];
+const texteCherche=t=>{let n=normCherche(t);for(const [re,plus] of SYN_CHERCHE)if(re.test(n))n+=' '+plus;return n};
+/* Filtre sur place (sans redessiner l'écran, pour garder le clavier ouvert). Tous les mots tapés doivent être présents. */
+function filtrerInfractions(){
+ const el=$('#cherche');if(!el)return;S.cherche=el.value;const mots=normCherche(el.value).split(' ').filter(Boolean);let n=0;
+ document.querySelectorAll('.pick[data-cherche]').forEach(b=>{const ok=mots.every(m=>b.dataset.cherche.includes(m));b.style.display=ok?'':'none';if(ok)n++});
+ const r=$('#rien');if(r)r.style.display=n?'none':'';
+}
 function infraction(){
  const d=S.d;
  const list=Object.entries(INF).filter(([,i])=>i.mat===d.mat).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
  return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">
   <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)}</p>
-  ${list.map(([k,i])=>`<button class="pick" data-type="${k}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
+  <div class="f"><label for="cherche">Rechercher</label><input type="search" id="cherche" placeholder="ex. trottoir, PMR, E9, 24.1…" autocomplete="off" value="${esc(S.cherche||'')}"></div>
+  <div id="rien" class="card empty" style="display:none">Aucune infraction ne correspond. Essayez un autre mot.</div>
+  ${list.map(([k,i])=>`<button class="pick" data-type="${k}" data-cherche="${esc(texteCherche([i.titre,i.sous,i.art,(MODELE_NOMS[k]||[]).join(' '),i.constat||'',(i.conf||[]).map(c=>c.label).join(' ')].join(' ')))}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
 function wizard(){
@@ -395,7 +409,7 @@ function wizard(){
   body=`<div class="f"><label>Agent constatateur</label><input type="text" value="${esc(MOI)}" disabled></div>
   <div class="f"><label for="agent2">Second agent présent lors des faits</label><select id="agent2" data-k="agent2"><option value="">Aucun (constat en solo)</option>${opts.map(a=>`<option ${d.agent2===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
   ${!AGENTS.length?'<div class="note n-warn">Liste des collègues indisponible (hors connexion ?).</div>':''}
-  ${d.agent2?`<div class="note n-info">Sur le PV : <b>${esc(agent2PV(d))}</b>, mentionné « absent à la clôture ». Règle du service : seul l'agent rédacteur signe ; le second agent est cité pour le lien avec ses déclarations en audition.</div>`:'<div class="note n-info">Constat en solo : le PV est rédigé au singulier (« agent constatateur communal légalement désigné »).</div>'}
+  ${d.agent2?`<div class="note n-info">Sur le PV : <b>${esc(agent2PV(d))}</b>, mentionné « absent à la clôture ». Règle du service : seul l'agent rédacteur signe ; le second agent est cité pour le lien avec ses déclarations en audition.</div><div class="f"><label for="nom2PV">Nom de ce collègue sur les PV (mémorisé sur cet appareil)</label><input type="text" id="nom2PV" value="${esc(agent2PV(d))}" placeholder="ex. Dupont J."></div>`:'<div class="note n-info">Constat en solo : le PV est rédigé au singulier (« agent constatateur communal légalement désigné »).</div>'}
   <div class="note n-info">Proposé d'office : votre binôme du jour, sinon le dernier collègue choisi.</div>`;
  }else if(nom==='Faits'){
   body=`<div class="lbl">Moment des faits</div><div class="row"><div class="f"><label for="date">Date</label><input type="date" id="date" data-k="date" value="${esc(d.date)}"></div><div class="f"><label for="heure">Heure</label><input type="time" id="heure" data-k="heure" value="${esc(d.heure)}"></div></div>
@@ -483,7 +497,7 @@ function paper(d,brut){
  const lieu=`${Vv(villePV(d.ville))}<br>${Vv(d.rue,'rue')},<br>${esc(d.qual)} ${d.num?esc(d.num):''}`;
  const annexes=d.photos&&d.photos.length?`${d.photos.length} photographie(s)`:'Néant';
  const sign=d.mat==='statio'?`<p><b>${Vv(nomPV())}</b>, Agent constatateur communal${two?' et '+Vv(agent2PV(d))+' absent à la clôture':''}.</p>`
-  :`<p>${Vv(MOI)}, Agent constatateur${two?'<br>'+Vv(d.agent2)+', Agent constatateur (absent à la clôture)':''}.</p>`;
+  :`<p>${Vv(MOI)}, Agent constatateur${two?'<br>'+Vv(agent2PV(d))+', Agent constatateur (absent à la clôture)':''}.</p>`;
  if(d.mat==='statio') return `<h3>RAPPORT ADMINISTRATIF D’INFRACTION</h3><div class="sub">CODE DE LA ROUTE (A.R du 01/12/75)</div>
   <div class="ref">Réf. ${Vv(d.numero,'n° à attribuer')}</div>
   <p>Nous, ${agents}, ${agentsPhrase(d)} par la Ville de Tournai en vertu de l’article 21 §1er de la Loi du 24 juin 2013 relative aux sanctions administratives communales, certifions avoir constaté, sur base de l’article 250 du Règlement Général de Police de la Ville de Tournai, l’infraction routière suivante aux lieux, date et heure mentionnées ci-après :</p>
@@ -525,6 +539,7 @@ function apercu(){
 function render(){
  const v=S.view;
  $('#view').innerHTML=v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():wizard();
+ if(v==='infraction')filtrerInfractions();
 }
 
 /* ── Lecture de plaque : l'agent encadre la plaque, la lecture se fait sur l'appareil ── */
@@ -685,7 +700,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.go)return go(t.dataset.go);
  if(t.dataset.mat){const nd=blank(t.dataset.mat);journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
- if(t.dataset.type){S.d.type=t.dataset.type;S.d.conf={};return go('wizard',{step:1})}
+ if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.conf={};return go('wizard',{step:1})}
  if(t.dataset.step!==undefined)return go('wizard',{step:+t.dataset.step});
  if(t.dataset.goinf!==undefined)return go('infraction');
  if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d){const c=clone(d);go('wizard',{d:c,step:steps(c).length-1,geo:null});}return}
@@ -709,7 +724,9 @@ document.addEventListener('click',e=>{
  if(t.id==='purge'){if(confirm('Effacer tous vos brouillons de test sur cet appareil ?')){drafts=[];saveDrafts();render()}return}
 });
 document.addEventListener('input',e=>{
+ if(e.target.id==='cherche')return filtrerInfractions();
  if(e.target.id==='nomPV')return;
+ if(e.target.id==='nom2PV'){if(!S.d||!S.d.agent2)return;const v=e.target.value.trim();CFG.nomsPV=Object.assign({},CFG.nomsPV);if(v&&v!==(AG_PV[S.d.agent2]||S.d.agent2))CFG.nomsPV[S.d.agent2]=v;else delete CFG.nomsPV[S.d.agent2];saveCfg();if($('.paper'))$('.paper').innerHTML=paper(S.d,false);return}
  if(['codeStatio','initiales','next_statio','next_rgp','next_env'].includes(e.target.id)){
   const c=lireCfgForm();for(const m of ['statio','rgp','env']){const ex=$('#ex_'+m);if(ex)ex.textContent=formatNumero(m,c.next[m],null,c);}
   return;
