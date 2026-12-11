@@ -2690,6 +2690,7 @@ function partenaireKey() {
   return `partenaire_${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
 }
 
+let _premiereConnexion = false;
 async function checkPartenaireOverlay() {
   // Vérifier si déjà choisi aujourd'hui
   const stored = localStorage.getItem(partenaireKey());
@@ -2710,6 +2711,7 @@ async function checkPartenaireOverlay() {
       return;
     }
   } catch(e) { console.warn('partenaire du jour', e); }
+  _premiereConnexion = true;   // 1re connexion de la journée : on affichera aussi le rappel des collectes
   await loadAgentsList();
   renderAgentsLists();
   document.getElementById('partOverlayName').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
@@ -2755,6 +2757,7 @@ function setPartenaire(nom) {
   document.getElementById('changePartenaireOverlay').style.display = 'none';
   updatePartenaireDisplay();
   updateSessionPartenaire(nom);
+  if (_premiereConnexion) { _premiereConnexion = false; showIpalleDaily(); }
   showToast(nom === 'seul' ? '🧑‍💼 Journée en solo' : `👥 Avec ${nom}`);
 }
 
