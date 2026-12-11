@@ -997,7 +997,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div id="geoDepotStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px;min-height:16px;"></div>
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Ou tapez l'adresse</div>
     <input id="depotAddrInput" type="text" placeholder="Ex: Rue de la Clef 12, Tournai"
-      style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:16px;">
+      style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--navy);outline:none;margin-bottom:12px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:700;color:var(--navy);">Déjà signalé ?</div>
+      <div id="dejaSig" style="display:flex;background:#EAE6DF;border-radius:10px;padding:3px;gap:3px;">
+        <button type="button" id="dejaNon" onclick="setDejaSig(false)" style="padding:8px 22px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Non</button>
+        <button type="button" id="dejaOui" onclick="setDejaSig(true)" style="padding:8px 22px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Oui</button>
+      </div>
+    </div>
     <div style="display:flex;gap:10px;">
       <button onclick="closeDepotModal()"
         style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
@@ -1945,7 +1952,15 @@ async function saveSignalements(targetKey){
 // ── DÉPÔTS FOUILLÉS ──
 let depots = [];
 
+let _dejaSig=false;
+function setDejaSig(v){
+  _dejaSig=!!v;
+  const on='background:#192438;color:#fff;box-shadow:0 1px 3px rgba(25,36,56,.25)', off='background:transparent;color:#5F6B7A';
+  document.getElementById('dejaNon').style.cssText+=';'+(_dejaSig?off:on);
+  document.getElementById('dejaOui').style.cssText+=';'+(_dejaSig?on:off);
+}
 function openDepotModal(){
+  setDejaSig(false);
   document.getElementById('depotModal').classList.add('open');
   document.getElementById('depotAddrInput').value='';
   document.getElementById('geoDepotStatus').textContent='';
@@ -2009,7 +2024,7 @@ function saveDepot(){
   if(!addr){showToast('⚠️ Veuillez indiquer une adresse');return;}
   const now=new Date();
   const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  const dep={addr, time:hm, id:Date.now()};
+  const dep={addr, time:hm, id:Date.now(), deja:_dejaSig};
   depots.push(dep);
   DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm})
     .then(id=>{dep.dbId=id;saveLocal();})
@@ -2035,7 +2050,7 @@ function deleteDepot(id){
 function texteDepots(){
   const d=new Date();
   const jour=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  const lignes=depots.map(x=>'- '+x.addr).join('\n');
+  const lignes=depots.map(x=>'- '+x.addr+(x.deja?' (déjà signalé)':'')).join('\n');
   return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
 }
 async function copierDepots(){
@@ -2079,7 +2094,7 @@ function renderDepots(){
     <div class="depot-item">
       <div class="depot-num">#${i+1}</div>
       <div class="depot-info">
-        <div class="depot-addr">${d.addr}</div>
+        <div class="depot-addr">${d.addr}${d.deja?' <span style="font-size:10.5px;font-weight:700;color:#B54708;background:#FDF0E8;border-radius:6px;padding:2px 6px;margin-left:4px;white-space:nowrap">déjà signalé</span>':''}</div>
         <div class="depot-meta">⏱ ${d.time}</div>
       </div>
       <button class="depot-del" onclick="deleteDepot(${d.id})" title="Supprimer">✕</button>
