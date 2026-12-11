@@ -139,11 +139,20 @@ window.AppDB = function(sb){
   const depot = {
     async add(it){
       const c = await ctx();
-      const r = await sb.from('depots').insert({
+      const row = {
         org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom, binome_key:it.binome||it.agentNom,
         day_key:dk(), adresse:it.addr, heure:it.heure, envoye:false
-      }).select('id').maybeSingle();
+      };
+      let r = await sb.from('depots').insert({...row, deja_signale:!!it.deja}).select('id').maybeSingle();
+      // colonne deja_signale absente (SQL-33 pas encore lancé) : on enregistre quand même le dépôt
+      if(r.error && /deja_signale/.test(r.error.message||'')) r = await sb.from('depots').insert(row).select('id').maybeSingle();
       return chk(r) && r.data.id;
+    },
+    // dépôts du jour de mon binôme (et les miens), via la fonction sécurisée appsac_depots_binome
+    async binome(){
+      const r = await sb.rpc('appsac_depots_binome',{p_day:dk()});
+      if(r.error) throw r.error;
+      return r.data||[];
     },
     async remove(id){ chk(await sb.from('depots').delete().eq('id',id)); }
   };

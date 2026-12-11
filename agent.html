@@ -1650,7 +1650,7 @@ function showTab(name){
   { const p=(signalements||[]).filter(s=>s.statut==='en_attente').length; if(p) showTabNotif(p); else clearTabNotif(); }
   if(name!=='missions' && agentName) loadMissions();
   if(agentName) majBadgeSuivi();
-  if(name==='depots') renderDepots();
+  if(name==='depots'){ renderDepots(); chargerDepotsBinome(); }
   if(name==='missions'){loadMissions();renderPM();}
   if(name==='suivi'){showSuiviTab('encombrants');}
   if(name==='histo') loadHistorique();
@@ -1958,7 +1958,22 @@ async function saveSignalements(targetKey){
 }
 
 // ── DÉPÔTS FOUILLÉS ──
-let depots = [];
+let depots = [];            // mes dépôts (gardés aussi sur le téléphone)
+let depotsPartenaire = [];  // dépôts du binôme du jour (lus sur le serveur)
+function tousDepots(){ return depots.concat(depotsPartenaire); }
+function majCompteDepots(){ const h=document.getElementById('headSignalements'); if(h) h.textContent=tousDepots().length; }
+async function chargerDepotsBinome(){
+  if(!currentUser) return;
+  try{
+    const rows=await DB.depot.binome();
+    const connus=new Set(depots.map(x=>x.dbId&&String(x.dbId)).filter(Boolean));
+    depotsPartenaire=rows.filter(x=>!connus.has(String(x.id))).map(x=>({
+      id:'r'+x.id, dbId:x.id, addr:x.adresse, time:x.heure||'', deja:!!x.deja,
+      auteur:x.agent_nom, mine:x.agent_id===currentUser.id
+    }));
+    renderDepots(); majCompteDepots();
+  }catch(e){ console.warn('depots binome',e); }
+}
 
 let _dejaSig=false;
 function setDejaSig(v){
@@ -2033,16 +2048,16 @@ function saveDepot(){
   const now=new Date();
   const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
   const dep={addr, time:hm, id:Date.now(), deja:_dejaSig};
+  const dejaNow=_dejaSig;
   depots.push(dep);
-  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm})
+  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm,deja:dejaNow})
     .then(id=>{dep.dbId=id;saveLocal();})
     .catch(e=>showError('⚠️ Dépôt gardé sur ton téléphone mais NON envoyé au chef : '+(e.message||e)));
   saveLocal();
   renderDepots();
   closeDepotModal();
   showToast('✅ Dépôt enregistré');
-  // Mettre à jour le compteur header
-  document.getElementById('headSignalements').textContent=depots.length;
+  majCompteDepots();
 }
 
 function deleteDepot(id){
@@ -2051,18 +2066,23 @@ function deleteDepot(id){
   depots=depots.filter(d=>d.id!==id);
   saveLocal();
   renderDepots();
-  document.getElementById('headSignalements').textContent=depots.length;
+  majCompteDepots();
   showToast('🗑️ Dépôt supprimé');
 }
 
+function deleteDepotRemote(dbId){
+  DB.depot.remove(dbId).catch(()=>{});
+  depotsPartenaire=depotsPartenaire.filter(x=>String(x.dbId)!==String(dbId));
+  renderDepots(); majCompteDepots(); showToast('🗑️ Dépôt supprimé');
+}
 function texteDepots(){
   const d=new Date();
   const jour=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  const lignes=depots.map(x=>'- '+x.addr+(x.deja?' (déjà signalé)':'')).join('\n');
+  const lignes=tousDepots().map(x=>'- '+x.addr+(x.deja?' (déjà signalé)':'')).join('\n');
   return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
 }
 async function copierDepots(){
-  if(!depots.length){showToast('⚠️ La liste est vide');return;}
+  if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
   const t=texteDepots();
   try{ await navigator.clipboard.writeText(t); }
   catch(e){
@@ -2074,18 +2094,20 @@ async function copierDepots(){
   showToast('📋 Liste copiée — colle-la dans ton mail');
 }
 function mailDepots(){
-  if(!depots.length){showToast('⚠️ La liste est vide');return;}
+  if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
   const jour=new Date().toLocaleDateString('fr-FR');
   location.href='mailto:?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
 }
 function viderDepots(){
-  if(!depots.length){showToast('La liste est déjà vide');return;}
-  if(!confirm('Vider toute la liste des dépôts ? (pense à la copier avant)')) return;
+  if(!tousDepots().length){showToast('La liste est déjà vide');return;}
+  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)\nLes dépôts saisis par ton partenaire ne sont pas supprimés.')) return;
   depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
+  depotsPartenaire.filter(x=>x.mine).forEach(x=>DB.depot.remove(x.dbId).catch(()=>{}));
+  depotsPartenaire=depotsPartenaire.filter(x=>!x.mine);
   depots=[];
   saveLocal();
   renderDepots();
-  document.getElementById('headSignalements').textContent=0;
+  majCompteDepots();
   showToast('🗑️ Liste vidée');
 }
 
@@ -2093,21 +2115,24 @@ function renderDepots(){
   const list=document.getElementById('depotsList');
   const count=document.getElementById('depotsCount');
   if(!list)return;
-  count.textContent=depots.length;
-  if(depots.length===0){
+  const all=tousDepots();
+  count.textContent=all.length;
+  if(all.length===0){
     list.innerHTML='<div class="empty-depots">Aucun dépôt enregistré</div>';
     return;
   }
-  list.innerHTML=depots.map((d,i)=>`
+  list.innerHTML=all.map((d,i)=>{
+    const autre=d.auteur&&!d.mine;
+    const del=autre?'':(d.dbId&&d.mine?`<button class="depot-del" onclick="deleteDepotRemote('${d.dbId}')" title="Supprimer">✕</button>`:`<button class="depot-del" onclick="deleteDepot(${d.id})" title="Supprimer">✕</button>`);
+    return `
     <div class="depot-item">
       <div class="depot-num">#${i+1}</div>
       <div class="depot-info">
-        <div class="depot-addr">${d.addr}${d.deja?' <span style="font-size:10.5px;font-weight:700;color:#B54708;background:#FDF0E8;border-radius:6px;padding:2px 6px;margin-left:4px;white-space:nowrap">déjà signalé</span>':''}</div>
-        <div class="depot-meta">⏱ ${d.time}</div>
+        <div class="depot-addr">${escH(d.addr)}${d.deja?' <span style="font-size:10.5px;font-weight:700;color:#B54708;background:#FDF0E8;border-radius:6px;padding:2px 6px;margin-left:4px;white-space:nowrap">déjà signalé</span>':''}</div>
+        <div class="depot-meta">⏱ ${d.time}${autre?' · par '+escH(d.auteur):''}</div>
       </div>
-      <button class="depot-del" onclick="deleteDepot(${d.id})" title="Supprimer">✕</button>
-    </div>
-  `).join('');
+      ${del}
+    </div>`;}).join('');
 }
 
 // ── PLANNING & HORAIRES ──
@@ -2811,7 +2836,7 @@ async function deconnexion(){
   if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
-  loadMissions(); majBadgeSuivi(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); } },60000);
+  loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); } },60000);
 
   // Date en français : "Sam. 28 novembre 2026"
   const now = new Date();
