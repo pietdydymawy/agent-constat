@@ -201,6 +201,11 @@ function todayLabel() {
   return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
 }
 
+// Identifiant sûr dans un attribut onclick (uuid, nombre, sig_123) : tout autre caractère est retiré
+function jsId(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,'');}
+function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// URL sûre pour src/href : uniquement https, images/PDF en data:, blob: (sinon vide)
+function safeUrl(u){u=String(u==null?'':u).trim();return /^(https:\/\/|data:image\/|data:application\/pdf|blob:)/i.test(u)?escH(u):'';}
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -234,19 +239,19 @@ function renderDepots(list) {
   el.innerHTML = sorted.map(s => {
     const pillClass = s.statut === 'fouille' ? 'pill-fouille' : s.statut === 'absent' ? 'pill-absent' : 'pill-attente';
     const pillLabel = s.statut === 'fouille' ? '✅ Fouillé' : s.statut === 'absent' ? '🚫 Absent' : '⏳ En attente';
-    const descHtml = s.desc ? `<span>💬 ${s.desc}</span>` : '';
-    const agentHtml = s.agentNom ? `<span>👤 ${s.agentNom}</span>` : '';
-    const fouilleHtml = s.fouillePar ? `<span>🔍 ${s.fouillePar}</span>` : '';
-    const photoHtml = s.photo ? `<img class="depot-photo" src="${s.photo}" alt="Photo dépôt">` : '';
+    const descHtml = s.desc ? `<span>💬 ${escH(s.desc)}</span>` : '';
+    const agentHtml = s.agentNom ? `<span>👤 ${escH(s.agentNom)}</span>` : '';
+    const fouilleHtml = s.fouillePar ? `<span>🔍 ${escH(s.fouillePar)}</span>` : '';
+    const photoHtml = s.photo ? `<img class="depot-photo" src="${safeUrl(s.photo)}" alt="Photo dépôt">` : '';
     const opacity = s.statut !== 'en_attente' ? 'opacity:0.72;' : '';
 
     return `<div class="depot-card" style="${opacity}">
       <div class="depot-addr">
-        <span class="depot-addr-text">📍 ${s.addr}</span>
+        <span class="depot-addr-text">📍 ${escH(s.addr)}</span>
         <span class="status-pill ${pillClass}">${pillLabel}</span>
       </div>
       <div class="depot-meta">
-        <span>⏱ ${s.heure || ''}</span>
+        <span>⏱ ${escH(s.heure || '')}</span>
         ${agentHtml}${descHtml}${fouilleHtml}
       </div>
       ${photoHtml}

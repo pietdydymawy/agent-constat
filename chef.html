@@ -480,6 +480,11 @@ let allSignaux = [];
 let agentsList = [];
 
 // ── HELPERS ──
+// Identifiant sûr dans un attribut onclick (uuid, nombre, sig_123) : tout autre caractère est retiré
+function jsId(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,'');}
+function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// URL sûre pour src/href : uniquement https, images/PDF en data:, blob: (sinon vide)
+function safeUrl(u){u=String(u==null?'':u).trim();return /^(https:\/\/|data:image\/|data:application\/pdf|blob:)/i.test(u)?escH(u):'';}
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -582,14 +587,14 @@ async function loadPointsNoirs() {
       const lastDates = [...new Set(item.dates)].sort().reverse().slice(0,3)
         .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
       return `<div class="pn-item">
-        <div class="pn-addr">📍 ${item.addr}</div>
+        <div class="pn-addr">📍 ${escH(item.addr)}</div>
         <div class="pn-row">
           <div class="pn-count">${item.count}×</div>
           <div style="flex:1;">
             <div class="pn-bar-wrap"><div class="pn-bar" style="width:${pct}%"></div></div>
           </div>
         </div>
-        ${lastDates ? `<div class="pn-dates">${lastDates}</div>` : ''}
+        ${lastDates ? `<div class="pn-dates">${escH(lastDates)}</div>` : ''}
       </div>`;
     }).join('');
   } catch(e) {
@@ -685,7 +690,7 @@ async function loadRecap() {
 
   } catch(e) {
     console.error(e);
-    document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">⚠️ Erreur: ' + (e.message||e) + '</td></tr>';
+    document.getElementById('recapBody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">⚠️ Erreur: ' + escS(e.message||e) + '</td></tr>';
   }
 }
 
@@ -740,7 +745,7 @@ function renderSignaux() {
       '<div style="font-size:11px;color:var(--muted);margin-top:4px">' + (s.source==='chef' ? '⚡ Chef' : '👤 ' + escS(s.agent_nom||'')) + ' · ' + escS(s.heure||'') + '</div>' +
       '<div style="font-size:12px;margin-top:4px">' + st + '</div>' +
       (s.fouille_commentaire ? '<div style="font-size:12px;color:var(--navy);margin-top:2px">📝 ' + escS(s.fouille_commentaire) + '</div>' : '') +
-      (s.photo_url ? '<img src="' + s.photo_url + '" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:6px">' : '') +
+      (s.photo_url ? '<img src="' + safeUrl(s.photo_url) + '" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:6px">' : '') +
       '</div>';
   }).join('');
 }
@@ -835,7 +840,7 @@ function renderSuivi() {
       (x.desc?'<div style="font-size:12px;color:var(--muted);margin-top:2px;">'+escS(x.desc)+'</div>':'')+
       '<div style="font-size:11px;color:var(--muted);margin-top:4px;">'+(x.type==='velo'?'🏷️ Étiquette':'📮 Courrier')+' le '+fdt(x.date)+' · '+escS(x.agent||'')+' · rappel '+new Date(x.rappel).toLocaleDateString('fr-FR')+'</div>'+
       '<div style="font-size:11px;font-weight:700;margin-top:4px;color:'+(x.statut==='actif'?'#E67E22':'#27AE60')+'">'+(x.statut==='actif'?'⏳ En cours':'✅ Clôturé')+'</div>'+
-      (x.photo?'<img src="'+x.photo+'" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-top:6px;">':'')+ver+'</div>';
+      (x.photo?'<img src="'+safeUrl(x.photo)+'" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-top:6px;">':'')+ver+'</div>';
   }).join('');
 }
 function exportSuivi() {
@@ -888,7 +893,7 @@ function renderAgentsGrid() {
   const grid = document.getElementById('agentsGrid');
   const tous = `<div class="agent-check ${selectedAgents.has('tous')?'selected':''}" data-agent="tous" onclick="toggleAgent(this)">👥 Tous</div>`;
   const agents = agentsList.map(name =>
-    `<div class="agent-check ${selectedAgents.has(name)?'selected':''}" data-agent="${name}" onclick="toggleAgent(this)">${name}</div>`
+    `<div class="agent-check ${selectedAgents.has(name)?'selected':''}" data-agent="${escH(name)}" onclick="toggleAgent(this)">${escH(name)}</div>`
   ).join('');
   grid.innerHTML = tous + agents;
 }
@@ -947,13 +952,13 @@ async function loadMissionsActives() {
       const badgeLabel = m.type==='perm' ? '♻️ Permanente' : m.type==='plan' ? '📅 Planifiée' : '🔁 Unique';
       const expires = m.dateFin ? ` · Jusqu'au ${(() => { const [y,mo,j]=m.dateFin.split('-'); return `${j}/${mo}/${y}`; })()}` : '';
       return `<div class="mission-item">
-        <div class="mission-titre">🎯 ${m.titre}</div>
-        ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${m.desc}</div>` : ''}
-        <div class="mission-meta">👤 ${m.cible}${expires}</div>
+        <div class="mission-titre">🎯 ${escH(m.titre)}</div>
+        ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${escH(m.desc)}</div>` : ''}
+        <div class="mission-meta">👤 ${escH(m.cible)}${escH(expires)}</div>
         ${validsHTML(m)}
         <div class="mission-footer">
           <span class="mission-badge ${badgeClass}">${badgeLabel}</span>
-          <button class="btn-retirer" onclick="retirerMission('${m.id}')">🗑 Retirer</button>
+          <button class="btn-retirer" onclick="retirerMission('${jsId(m.id)}')">🗑 Retirer</button>
         </div>
       </div>`;
     }).join('');
@@ -985,9 +990,9 @@ function validsHTML(m) {
   return '<div style="margin-top:8px;border-top:1px dashed var(--border);padding-top:6px;">' + v.map(x => {
     const [Y,Mo,J] = String(x.dayKey||'').split('_');
     const dh = x.valideLe ? fdt(x.valideLe) : (J ? J+'/'+Mo+'/'+Y+' à '+x.heure : x.heure);
-    return '<div style="font-size:12px;margin-top:6px;padding-left:8px;border-left:3px solid #27AE60"><b style="color:#27AE60">✅ Validée par '+escS(x.agent)+'</b> · '+dh+
+    return '<div style="font-size:12px;margin-top:6px;padding-left:8px;border-left:3px solid #27AE60"><b style="color:#27AE60">✅ Validée par '+escS(x.agent)+'</b> · '+escS(dh)+
       (x.commentaire ? '<div style="color:var(--muted)">💬 '+escS(x.commentaire)+'</div>' : '')+
-      (x.photo ? '<img src="'+x.photo+'" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:4px;">' : '')+'</div>';
+      (x.photo ? '<img src="'+safeUrl(x.photo)+'" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:4px;">' : '')+'</div>';
   }).join('') + '</div>';
 }
 
@@ -1011,7 +1016,7 @@ async function loadMissionsHisto() {
         <div class="mission-titre">🎯 ${escS(m.titre)}</div>
         ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${escS(m.desc)}</div>` : ''}
         <div class="mission-meta">👤 ${escS(m.cible)} · ${etat} · créée le ${m.creeLe ? fdt(m.creeLe) : ''}</div>
-        <span class="mission-badge ${badgeClass}">${m.type||'unique'}</span>
+        <span class="mission-badge ${badgeClass}">${escH(m.type||'unique')}</span>
         ${validsHTML(m) || '<div style="font-size:11px;color:var(--muted);margin-top:6px;">Aucune validation enregistrée</div>'}
       </div>`;
     }).join('');
@@ -1077,10 +1082,10 @@ async function loadPDF(type) {
       return;
     }
     const src = val.url || val.b64;
-    if (src) contentEl.innerHTML = `<iframe src="${src}" class="pdf-frame"></iframe>`;
+    if (src) contentEl.innerHTML = `<iframe src="${safeUrl(src)}" class="pdf-frame"></iframe>`;
     else if (val.html) contentEl.innerHTML = `<div style="padding:14px;">${val.html}</div>`;
   } catch(e) {
-    contentEl.innerHTML = '<div class="pdf-empty">⚠️ Erreur de chargement : ' + (e.message||'') + '</div>';
+    contentEl.innerHTML = '<div class="pdf-empty">⚠️ Erreur de chargement : ' + escS(e.message||'') + '</div>';
   }
 }
 

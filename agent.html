@@ -1755,7 +1755,7 @@ async function loadHistorique(){
       <div style="font-weight:800;font-size:13px;color:var(--navy);text-transform:capitalize;">${lib}</div>
       <div style="font-size:13px;margin-top:4px;">👥 ${col}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn} · ${formatDist(d.dist)}</div>
-      ${d.lie?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">Journée saisie par ${d.lie} — chiffres de ${d.lie}</div>`:''}
+      ${d.lie?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">Journée saisie par ${escH(d.lie)} — chiffres de ${escH(d.lie)}</div>`:''}
     </div>`;
   }).join('');
 }
@@ -1899,30 +1899,30 @@ function renderFouillerList(){
     return;
   }
   el.innerHTML=[...pending].reverse().map(s=>{
-    const descHtml=s.desc?`<div class="fouiller-meta" style="margin-top:6px;font-size:12px;color:#555;">💬 ${s.desc}</div>`:'';
-    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:'';
+    const descHtml=s.desc?`<div class="fouiller-meta" style="margin-top:6px;font-size:12px;color:#555;">💬 ${escH(s.desc)}</div>`:'';
+    const photoHtml=s.photo?`<img src="${safeUrl(s.photo)}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:'';
     const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
-    return `<div class="fouiller-card" id="fc_${s.id}">
+    return `<div class="fouiller-card" id="fc_${jsId(s.id)}">
       <div style="display:flex;align-items:flex-start;gap:10px;">
         <div style="font-size:22px;line-height:1;flex-shrink:0;">📍</div>
         <div style="flex:1;min-width:0;">
-          <div class="fouiller-addr">${s.addr}</div>
-          <div class="fouiller-meta">⏱ ${s.heure||'—'} &nbsp;·&nbsp; 👤 ${s.agentNom||'?'}</div>
+          <div class="fouiller-addr">${escH(s.addr)}</div>
+          <div class="fouiller-meta">⏱ ${escH(s.heure||'—')} &nbsp;·&nbsp; 👤 ${escH(s.agentNom||'?')}</div>
           ${descHtml}
         </div>
       </div>
       ${photoHtml}
       <a class="maps-link" href="${mapsUrl}" target="_blank" style="margin-top:12px;">🧭 Itinéraire Google Maps</a>
       <div class="fouiller-actions">
-        <button class="btn-fouille btn-fouille-ok" onclick="demanderConfirm('${s.id}','fouille')">✅ Fouillé</button>
-        <button class="btn-fouille btn-fouille-absent" onclick="demanderConfirm('${s.id}','absent')">🚫 Absent</button>
+        <button class="btn-fouille btn-fouille-ok" onclick="demanderConfirm('${jsId(s.id)}','fouille')">✅ Fouillé</button>
+        <button class="btn-fouille btn-fouille-absent" onclick="demanderConfirm('${jsId(s.id)}','absent')">🚫 Absent</button>
       </div>
-      <div class="confirm-box" id="confirm_${s.id}">
-        <div class="confirm-title" id="confirm_label_${s.id}">⚠️ Confirmer ?</div>
-        <textarea class="fouiller-comment" id="confirm_comment_${s.id}" placeholder="Commentaire (optionnel)…"></textarea>
+      <div class="confirm-box" id="confirm_${jsId(s.id)}">
+        <div class="confirm-title" id="confirm_label_${jsId(s.id)}">⚠️ Confirmer ?</div>
+        <textarea class="fouiller-comment" id="confirm_comment_${jsId(s.id)}" placeholder="Commentaire (optionnel)…"></textarea>
         <div class="confirm-actions">
-          <button class="btn-confirm btn-confirm-ok" onclick="confirmerStatut('${s.id}')">✅ Confirmer</button>
-          <button class="btn-confirm btn-confirm-cancel" onclick="annulerConfirm('${s.id}')">↩ Annuler</button>
+          <button class="btn-confirm btn-confirm-ok" onclick="confirmerStatut('${jsId(s.id)}')">✅ Confirmer</button>
+          <button class="btn-confirm btn-confirm-cancel" onclick="annulerConfirm('${jsId(s.id)}')">↩ Annuler</button>
         </div>
       </div>
     </div>`;
@@ -2138,13 +2138,13 @@ function renderDepots(){
   }
   list.innerHTML=all.map((d,i)=>{
     const autre=d.auteur&&!d.mine;
-    const del=autre?'':(d.dbId&&d.mine?`<button class="depot-del" onclick="deleteDepotRemote('${d.dbId}')" title="Supprimer">✕</button>`:`<button class="depot-del" onclick="deleteDepot(${d.id})" title="Supprimer">✕</button>`);
+    const del=autre?'':(d.dbId&&d.mine?`<button class="depot-del" onclick="deleteDepotRemote('${jsId(d.dbId)}')" title="Supprimer">✕</button>`:`<button class="depot-del" onclick="deleteDepot(${jsId(d.id)})" title="Supprimer">✕</button>`);
     return `
     <div class="depot-item">
       <div class="depot-num">#${i+1}</div>
       <div class="depot-info">
         <div class="depot-addr">${escH(d.addr)}${d.deja?' <span style="font-size:10.5px;font-weight:700;color:#B54708;background:#FDF0E8;border-radius:6px;padding:2px 6px;margin-left:4px;white-space:nowrap">déjà signalé</span>':''}</div>
-        <div class="depot-meta">⏱ ${d.time}${autre?' · par '+escH(d.auteur):''}</div>
+        <div class="depot-meta">⏱ ${escH(d.time)}${autre?' · par '+escH(d.auteur):''}</div>
       </div>
       ${del}
     </div>`;}).join('');
@@ -2155,7 +2155,7 @@ function renderDoc(v){
   if(v&&v.html) return v.html;
   const src=v&&(v.url||v.b64);
   if(!src) return null;
-  return `<a href="${src}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;background:var(--navy);color:#fff;border-radius:12px;font-weight:700;font-size:13px;text-decoration:none;margin-bottom:10px;">📄 Ouvrir le PDF en plein écran</a><iframe src="${src}" style="width:100%;height:70vh;border:none;border-radius:12px;background:#fff;"></iframe>`;
+  return `<a href="${safeUrl(src)}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;background:var(--navy);color:#fff;border-radius:12px;font-weight:700;font-size:13px;text-decoration:none;margin-bottom:10px;">📄 Ouvrir le PDF en plein écran</a><iframe src="${safeUrl(src)}" style="width:100%;height:70vh;border:none;border-radius:12px;background:#fff;"></iframe>`;
 }
 async function loadDoc(cle,contentId,labelId,emoji,vide,labelKey){
   const content=document.getElementById(contentId), label=document.getElementById(labelId);
@@ -2226,21 +2226,21 @@ function renderMissions(missions){
   el.innerHTML=missions.map(m=>{
     const dv=m.validations&&m.validations[dayKey]?m.validations[dayKey]:{};
     const isValidated=agentName&&!!dv[agentName];
-    const finLabel=m.dateFin?`<div style="font-size:10px;color:var(--muted);margin-bottom:6px">📅 Échéance : ${m.dateFin}</div>`:'';
+    const finLabel=m.dateFin?`<div style="font-size:10px;color:var(--muted);margin-bottom:6px">📅 Échéance : ${escH(m.dateFin)}</div>`:'';
     const mine=(m.valList||[]).find(v=>v.dayKey===dayKey&&v.agent===agentName);
     const dh=mine&&mine.valideLe?new Date(mine.valideLe).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):(mine?mine.heure:'');
     const validateBtn=isValidated
-      ?`<div class="mission-status ms-done">✅ Validé par ${escH(agentName)}${dh?' le '+dh:''}</div>${mine&&mine.commentaire?`<div style="font-size:12px;color:var(--muted);margin-top:4px">💬 ${escH(mine.commentaire)}</div>`:''}${mine&&mine.photo?`<img src="${mine.photo}" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:6px">`:''}`
+      ?`<div class="mission-status ms-done">✅ Validé par ${escH(agentName)}${dh?' le '+escH(dh):''}</div>${mine&&mine.commentaire?`<div style="font-size:12px;color:var(--muted);margin-top:4px">💬 ${escH(mine.commentaire)}</div>`:''}${mine&&mine.photo?`<img src="${safeUrl(mine.photo)}" style="width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:6px">`:''}`
       :`<div>
-          <textarea class="comment-input" id="mc_${m.id}" placeholder="Commentaire (optionnel)…"></textarea>
-          <label id="mpl_${m.id}" for="mf_${m.id}" style="display:block;padding:10px;border:1.5px dashed var(--border);border-radius:10px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;margin:6px 0">📷 Joindre une photo (optionnel)</label>
-          <input type="file" id="mf_${m.id}" accept="image/*" capture="environment" style="display:none" onchange="previewMissionPhoto('${m.id}',this)">
-          <img id="mp_${m.id}" style="display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-bottom:6px">
-          <button class="btn-validate" onclick="validerMission('${m.id}')">✅ Valider la mission</button>
+          <textarea class="comment-input" id="mc_${jsId(m.id)}" placeholder="Commentaire (optionnel)…"></textarea>
+          <label id="mpl_${jsId(m.id)}" for="mf_${jsId(m.id)}" style="display:block;padding:10px;border:1.5px dashed var(--border);border-radius:10px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;margin:6px 0">📷 Joindre une photo (optionnel)</label>
+          <input type="file" id="mf_${jsId(m.id)}" accept="image/*" capture="environment" style="display:none" onchange="previewMissionPhoto('${jsId(m.id)}',this)">
+          <img id="mp_${jsId(m.id)}" style="display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-bottom:6px">
+          <button class="btn-validate" onclick="validerMission('${jsId(m.id)}')">✅ Valider la mission</button>
         </div>`;
     return `<div class="mission-card">
-      <div class="mission-title">🎯 ${m.titre}</div>
-      ${m.desc?`<div class="mission-desc">💬 ${m.desc}</div>`:''}
+      <div class="mission-title">🎯 ${escH(m.titre)}</div>
+      ${m.desc?`<div class="mission-desc">💬 ${escH(m.desc)}</div>`:''}
       ${finLabel}
       ${validateBtn}
     </div>`;
@@ -2271,7 +2271,7 @@ function renderPM(){
   if(!l.length){el.innerHTML='<div style="font-size:11px;color:var(--muted)">Aucun rappel</div>';return;}
   el.innerHTML=l.map((m,i)=>`
     <div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(107,79,160,0.15)">
-      <span style="flex:1;font-size:12px;color:${m.done?'#aaa':''};text-decoration:${m.done?'line-through':'none'}">${m.text}</span>
+      <span style="flex:1;font-size:12px;color:${m.done?'#aaa':''};text-decoration:${m.done?'line-through':'none'}">${escH(m.text)}</span>
       <button onclick="togglePM(${i})" style="background:none;border:none;cursor:pointer;font-size:14px">${m.done?'↩':'✅'}</button>
       <button onclick="deletePM(${i})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--red)">🗑</button>
     </div>`).join('');
@@ -2328,15 +2328,15 @@ function renderMySignalements(){
   }
   el.innerHTML=mySignalements.map(s=>{
     const stClass=s.statut==='fouille'?'ss-fouille':s.statut==='absent'?'ss-absent':'ss-attente';
-    const stLabel=s.statut==='fouille'?`✅ Fouillé par ${s.fouillePar}`:s.statut==='absent'?`🚫 Absent — ${s.fouillePar}`:'⏳ En attente';
+    const stLabel=s.statut==='fouille'?`✅ Fouillé par ${escH(s.fouillePar)}`:s.statut==='absent'?`🚫 Absent — ${escH(s.fouillePar)}`:'⏳ En attente';
     const opacity=s.statut!=='en_attente'?'opacity:0.72;':'';
     return `<div class="sig-item" style="${opacity}">
-      <div class="sig-addr">📍 ${s.addr}</div>
+      <div class="sig-addr">📍 ${escH(s.addr)}</div>
       <div class="sig-meta">
-        <span>⏱ ${s.heure||''} — ${s.dateLabel||''}</span>
+        <span>⏱ ${escH(s.heure||'')} — ${escH(s.dateLabel||'')}</span>
         <span class="sig-status ${stClass}">${stLabel}</span>
       </div>
-      ${s.desc?`<div style="font-size:11px;color:var(--muted);margin-top:3px">💬 ${s.desc}</div>`:''}
+      ${s.desc?`<div style="font-size:11px;color:var(--muted);margin-top:3px">💬 ${escH(s.desc)}</div>`:''}
       ${s.fouilleCommentaire?`<div style="font-size:11px;color:var(--navy);margin-top:3px">📝 ${escH(s.fouilleCommentaire)}</div>`:''}
     </div>`;
   }).join('');
@@ -2414,7 +2414,11 @@ function showSuiviTab(tab) {
 
 // ─── VÉRIFICATION AU RAPPEL (historique conservé) ───
 let _verif=null;
-function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+// Identifiant sûr dans un attribut onclick (uuid, nombre, sig_123) : tout autre caractère est retiré
+function jsId(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,'');}
+function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// URL sûre pour src/href : uniquement https, images/PDF en data:, blob: (sinon vide)
+function safeUrl(u){u=String(u==null?'':u).trim();return /^(https:\/\/|data:image\/|data:application\/pdf|blob:)/i.test(u)?escH(u):'';}
 const _adrV={};
 function openVerifModal(type,id){
   const adresse=_adrV[type+id]||'';
@@ -2581,15 +2585,15 @@ function renderVelos(list, verifs) {
     const statusColor=expire?'#E74C3C':urgent?'#E67E22':'#27AE60';
     const statusTxt=expire?`⚠️ Délai expiré (J+${Math.abs(joursRestants)})`:urgent?`🔔 ${joursRestants}j restants`:`✅ ${joursRestants}j restants`;
     return `<div style="background:#fff;border-radius:14px;border:1.5px solid ${expire?'#F5B7B1':urgent?'#FAD7A0':'var(--border)'};margin-bottom:10px;overflow:hidden;">
-      ${v.photo?`<img src="${v.photo}" style="width:100%;height:120px;object-fit:cover;border-radius:12px 12px 0 0;">`:''}
+      ${v.photo?`<img src="${safeUrl(v.photo)}" style="width:100%;height:120px;object-fit:cover;border-radius:12px 12px 0 0;">`:''}
       <div style="padding:12px 14px;">
-        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
-        ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${escH(v.adresse)}</div>
+        ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${escH(v.description)}</div>`:''}
         <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🏷️ Étiquette posée le ${dateEtiqStr}</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📅 Rappel le ${dateRappelStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
-          ${v.statut==='actif'?`<button onclick="openVerifModal('velo',${v.id})" style="padding:6px 12px;border-radius:8px;border:none;background:${expire?'#E74C3C':'var(--navy)'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerVelo(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
+          ${v.statut==='actif'?`<button onclick="openVerifModal('velo',${jsId(v.id)})" style="padding:6px 12px;border-radius:8px;border:none;background:${expire?'#E74C3C':'var(--navy)'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerVelo(${jsId(v.id)})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
         </div>
       </div>
     </div>`;
@@ -2701,14 +2705,14 @@ function renderEncombrants(list, verifs) {
     const statusColor=urgent?'#E74C3C':'#E67E22';
     const statusTxt=urgent?`🔔 À vérifier aujourd'hui !`:`⏳ Vérification demain (${dateRappelStr})`;
     return `<div style="background:#fff;border-radius:14px;border:1.5px solid ${urgent?'#F5B7B1':'var(--border)'};margin-bottom:10px;overflow:hidden;">
-      ${v.photo?`<img src="${v.photo}" style="width:100%;height:120px;object-fit:cover;border-radius:12px 12px 0 0;">`:''}
+      ${v.photo?`<img src="${safeUrl(v.photo)}" style="width:100%;height:120px;object-fit:cover;border-radius:12px 12px 0 0;">`:''}
       <div style="padding:12px 14px;">
-        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
-        ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${escH(v.adresse)}</div>
+        ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${escH(v.description)}</div>`:''}
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📮 Courrier déposé le ${dateCourStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
-          ${v.statut==='actif'?`<button onclick="openVerifModal('enc',${v.id})" style="padding:6px 12px;border-radius:8px;border:none;background:${urgent?'#E74C3C':'#7B3FA0'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerEncombrant(${v.id})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
+          ${v.statut==='actif'?`<button onclick="openVerifModal('enc',${jsId(v.id)})" style="padding:6px 12px;border-radius:8px;border:none;background:${urgent?'#E74C3C':'#7B3FA0'};font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;cursor:pointer;margin-right:6px;">🔎 Vérifier</button><button onclick="cloturerEncombrant(${jsId(v.id)})" style="padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;">Clôturer</button>`:'<span style="font-size:11px;color:var(--muted);font-style:italic;">Clôturé</span>'}
         </div>
       </div>
     </div>`;
@@ -2792,14 +2796,14 @@ function renderAgentsLists() {
   ['partSel','partSel2'].forEach(id => {
     const el = document.getElementById(id); if (!el) return;
     el.innerHTML = '<option value="">' + (agentsList.length ? 'Choisir un collègue…' : 'Aucun collègue trouvé') + '</option>' +
-      agentsList.map(n => '<option value="' + n.replace(/"/g,'&quot;') + '"' + (n === currentPartenaire ? ' selected' : '') + '>' + n + '</option>').join('');
+      agentsList.map(n => '<option value="' + escH(n) + '"' + (n === currentPartenaire ? ' selected' : '') + '>' + escH(n) + '</option>').join('');
   });
 }
 function renderAgentsListsOld() {
   const html = agentsList.map(n => `
-    <button onclick="setPartenaire('${n.replace(/'/g,"\\'")}',this)" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;width:100%;transition:all .15s;" onmouseover="this.style.borderColor='#192438'" onmouseout="this.style.borderColor='#E0D9CE'">
+    <button data-nom="${escH(n)}" onclick="setPartenaire(this.dataset.nom,this)" style="display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid #E0D9CE;border-radius:12px;background:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;width:100%;transition:all .15s;" onmouseover="this.style.borderColor='#192438'" onmouseout="this.style.borderColor='#E0D9CE'">
       <span style="font-size:18px;">👤</span>
-      <div style="font-weight:600;font-size:13px;color:#192438;">${n}</div>
+      <div style="font-weight:600;font-size:13px;color:#192438;">${escH(n)}</div>
     </button>`).join('');
   const el1 = document.getElementById('agentsPartenaireList');
   const el2 = document.getElementById('agentsPartenaireList2');

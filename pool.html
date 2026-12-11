@@ -451,6 +451,11 @@ function nowLabel() {
   const d = new Date();
   return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ${nowHM()}`;
 }
+// Identifiant sûr dans un attribut onclick (uuid, nombre, sig_123) : tout autre caractère est retiré
+function jsId(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,'');}
+function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// URL sûre pour src/href : uniquement https, images/PDF en data:, blob: (sinon vide)
+function safeUrl(u){u=String(u==null?'':u).trim();return /^(https:\/\/|data:image\/|data:application\/pdf|blob:)/i.test(u)?escH(u):'';}
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -486,7 +491,7 @@ function ipInit(){
   const f=document.getElementById('ipVerifForm');
   if(f&&!f.children.length){ f.innerHTML=ipalleVerifFormHTML(); ipalleVerifType('cart'); ipSub('verif'); }
   const b=document.getElementById('ipZoneBtns'); if(b.children.length) return;
-  b.innerHTML=Object.keys(IPALLE).map(id=>{const z=IPALLE[id];return `<button onclick="ipZone('${id}')" id="ipzb${id}" style="padding:7px 12px;border-radius:10px;border:1.5px solid ${z.c};background:#fff;color:#1A2332;font-weight:700;font-size:12px;cursor:pointer">${z.nom}</button>`;}).join('');
+  b.innerHTML=Object.keys(IPALLE).map(id=>{const z=IPALLE[id];return `<button onclick="ipZone('${jsId(id)}')" id="ipzb${jsId(id)}" style="padding:7px 12px;border-radius:10px;border:1.5px solid ${z.c};background:#fff;color:#1A2332;font-weight:700;font-size:12px;cursor:pointer">${z.nom}</button>`;}).join('');
 }
 function ipZone(id,an){
   an=an||IPALLE_ANNEE;
@@ -592,25 +597,25 @@ function renderSignalHistory() {
   el.innerHTML = mySignalements.map(s => {
     const isDone = s.statut !== 'en_attente';
     const stClass = s.statut === 'fouille' ? 'status-fouille' : s.statut === 'absent' ? 'status-absent' : 'status-attente';
-    const stLabel = s.statut === 'fouille' ? `✅ Fouillé par ${s.fouillePar}${s.fouilleHeure ? ' · ' + s.fouilleHeure : ''}`
-                  : s.statut === 'absent'  ? `🚫 Absent — ${s.fouillePar}${s.fouilleHeure ? ' · ' + s.fouilleHeure : ''}`
+    const stLabel = s.statut === 'fouille' ? `✅ Fouillé par ${escH(s.fouillePar)}${s.fouilleHeure ? ' · ' + escH(s.fouilleHeure) : ''}`
+                  : s.statut === 'absent'  ? `🚫 Absent — ${escH(s.fouillePar)}${s.fouilleHeure ? ' · ' + escH(s.fouilleHeure) : ''}`
                   : '⏳ En attente';
-    const descHtml = s.desc ? `<div style="font-size:11px;color:var(--muted);margin:3px 0">💬 ${s.desc}</div>` : '';
+    const descHtml = s.desc ? `<div style="font-size:11px;color:var(--muted);margin:3px 0">💬 ${escH(s.desc)}</div>` : '';
     const comHtml = s.fouilleCommentaire ? `<div style="font-size:11px;color:#192438;margin:3px 0">📝 ${String(s.fouilleCommentaire).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</div>` : '';
-    const photoHtml = (s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover">` : '') + comHtml;
+    const photoHtml = (s.photo ? `<img src="${safeUrl(s.photo)}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover">` : '') + comHtml;
     const isOwn = s.agentNom === currentUserName;
     const actHtml = (s.statut === 'en_attente' && isOwn)
       ? `<div class="hist-actions">
-          <button class="btn-action btn-edit" onclick="editSignal('${s.id}')">✏️ Modifier</button>
-          <button class="btn-action btn-del" onclick="deleteSignal('${s.id}')">🗑 Annuler</button>
+          <button class="btn-action btn-edit" onclick="editSignal('${jsId(s.id)}')">✏️ Modifier</button>
+          <button class="btn-action btn-del" onclick="deleteSignal('${jsId(s.id)}')">🗑 Annuler</button>
          </div>`
       : '';
     const opacity = isDone ? 'opacity:0.72;' : '';
 
-    return `<div class="hist-item" id="shitem_${s.id}" style="${opacity}">
-      <div class="hist-addr">📍 ${s.addr}</div>
+    return `<div class="hist-item" id="shitem_${jsId(s.id)}" style="${opacity}">
+      <div class="hist-addr">📍 ${escH(s.addr)}</div>
       <div class="hist-meta">
-        <span>👤 ${s.agentNom || '?'} · ${s.dateLabel || s.heure || ''}</span>
+        <span>👤 ${escH(s.agentNom || '?')} · ${escH(s.dateLabel || s.heure || '')}</span>
         <span class="hist-status ${stClass}">${stLabel}</span>
       </div>
       ${descHtml}${photoHtml}${actHtml}
@@ -674,11 +679,11 @@ function editSignal(id) {
   form.className = 'edit-form'; form.id = 'ef_' + id;
   form.innerHTML = `
     <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600">✏️ Modifier</div>
-    <input class="edit-input" id="ea_${id}" value="${(s.addr||'').replace(/"/g,'&quot;')}" placeholder="Adresse">
-    <input class="edit-input" id="ed_${id}" value="${(s.desc||'').replace(/"/g,'&quot;')}" placeholder="Description">
+    <input class="edit-input" id="ea_${jsId(id)}" value="${escH(s.addr||'')}" placeholder="Adresse">
+    <input class="edit-input" id="ed_${jsId(id)}" value="${escH(s.desc||'')}" placeholder="Description">
     <div class="edit-actions">
-      <button class="btn-save" onclick="saveEdit('${id}')">✅ Sauvegarder</button>
-      <button class="btn-cancel" onclick="cancelEdit('${id}')">✕ Annuler</button>
+      <button class="btn-save" onclick="saveEdit('${jsId(id)}')">✅ Sauvegarder</button>
+      <button class="btn-cancel" onclick="cancelEdit('${jsId(id)}')">✕ Annuler</button>
     </div>`;
   item.appendChild(form);
 }
@@ -712,9 +717,9 @@ function renderPoolAgents() {
   const g = document.getElementById('missionAgentGrid'); if (!g) return;
   const chip = (name, label) => {
     const on = poolSel.has(name);
-    return '<button type="button" data-n="' + name.replace(/"/g,'&quot;') + '" onclick="togglePoolAgent(this.dataset.n)" style="padding:8px 12px;border-radius:9px;border:1.5px solid #192438;background:' + (on?'#192438':'#fff') + ';color:' + (on?'#fff':'#192438') + ';font-weight:600;font-size:12px;cursor:pointer">' + label + '</button>';
+    return '<button type="button" data-n="' + escH(name) + '" onclick="togglePoolAgent(this.dataset.n)" style="padding:8px 12px;border-radius:9px;border:1.5px solid #192438;background:' + (on?'#192438':'#fff') + ';color:' + (on?'#fff':'#192438') + ';font-weight:600;font-size:12px;cursor:pointer">' + label + '</button>';
   };
-  g.innerHTML = chip('tous','👥 Tous') + poolAgents.map(n => chip(n, n.replace(/</g,'&lt;'))).join('');
+  g.innerHTML = chip('tous','👥 Tous') + poolAgents.map(n => chip(n, escH(n))).join('');
 }
 function togglePoolAgent(n) {
   if (n === 'tous') { poolSel.clear(); poolSel.add('tous'); }
@@ -779,14 +784,14 @@ function renderMissionHisto(list) {
     const isVal = m.statut === 'validee';
     const stClass = isVal ? 'ms-validee' : 'ms-attente';
     const stLabel = isVal
-      ? `✅ Validée par ${m.validePar || '?'}${m.valideHeure ? ' · ' + m.valideHeure : ''}`
-      : `⏳ En attente — ${m.cible}`;
+      ? `✅ Validée par ${escH(m.validePar || '?')}${m.valideHeure ? ' · ' + escH(m.valideHeure) : ''}`
+      : `⏳ En attente — ${escH(m.cible)}`;
     const envDate = m.envoyeLe ? new Date(m.envoyeLe).toLocaleDateString('fr-BE') : '';
     const opacity = isVal ? 'opacity:0.75;' : '';
     return `<div class="mission-item" style="${opacity}">
-      <div class="mission-titre">🎯 ${m.titre}</div>
-      ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:3px">💬 ${m.desc}</div>` : ''}
-      <div class="mission-meta">👤 ${m.cible} · ${envDate}</div>
+      <div class="mission-titre">🎯 ${escH(m.titre)}</div>
+      ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:3px">💬 ${escH(m.desc)}</div>` : ''}
+      <div class="mission-meta">👤 ${escH(m.cible)} · ${escH(envDate)}</div>
       <div class="mission-status-bar ${stClass}">${stLabel}</div>
     </div>`;
   }).join('');
