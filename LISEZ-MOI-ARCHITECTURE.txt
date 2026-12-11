@@ -1,0 +1,204 @@
+APPSAC (Département Constat, Service SAC de Tournai)
+CONFIGURATION DU SITE ET HÉBERGEMENT
+=====================================================
+Document destiné à toute personne qui doit comprendre, reprendre ou
+dépanner le projet. À mettre à jour quand l'architecture change.
+
+Dernière mise à jour : 11/12/2026 (version de code : appsac-59)
+
+
+1. EN BREF
+----------
+AppSac est une application web (installable sur téléphone, type PWA) pour
+les agents constatateurs du service SAC de Tournai : signalements de
+dépôts, dépôts fouillés, missions, suivi des vélos abandonnés et
+encombrants, sacs, documents, notifications.
+
+Il n'y a PAS de serveur à gérer. Trois services en ligne suffisent :
+
+  GitHub  : stocke le code (dépôt privé "agent-constat")
+  Vercel  : héberge le site et deux petites fonctions serveur
+  Supabase: base de données, comptes utilisateurs, stockage de fichiers
+
+  Agent (navigateur / téléphone)
+        |
+        v
+  Vercel  -- pages HTML + dossier api/ (notifications, rappels)
+        |
+        v
+  Supabase -- base Postgres + connexion + fichiers
+
+Adresses : appsac.be (nom de domaine principal)
+           agent-constat.vercel.app (adresse Vercel, fonctionne aussi)
+
+
+2. COMMENT LE SITE EST HÉBERGÉ
+------------------------------
+- Le code est dans un dépôt GitHub privé nommé "agent-constat".
+- Vercel est relié à ce dépôt : à chaque "Push" sur la branche principale,
+  Vercel redéploie automatiquement le site (1 à 2 minutes).
+- Offre Vercel : Hobby (gratuite). Conséquences :
+    * les tâches planifiées (cron) ne peuvent tourner qu'UNE fois par jour ;
+    * les déploiements faits par une personne autre que le propriétaire du
+      projet peuvent être bloqués (à vérifier). Voir section 9.
+- Le site n'a pas d'étape de compilation : ce sont des fichiers HTML/JS
+  servis tels quels. Seul le dossier api/ est exécuté côté serveur
+  (Node.js), avec les paquets listés dans package.json.
+- Le nom de domaine appsac.be est branché sur le projet Vercel
+  (Vercel > projet > Settings > Domains). Le bureau de Tournai bloque
+  parfois ce domaine (pare-feu FortiGate, catégorie "Newly Observed
+  Domain") : il faut alors que le service informatique l'autorise.
+
+
+3. CONTENU DU PROJET (fichiers à la racine)
+-------------------------------------------
+Pages (une page = un écran, chacune contient son propre code JavaScript) :
+
+  index.html     Page d'accueil / redirection
+  auth.html      Connexion, inscription, menu de choix du rôle,
+                 bandeau d'installation de l'appli
+  agent.html     Interface de l'agent de terrain (signalement, dépôts,
+                 suivi, compteurs, missions, notifications)
+  chef.html      Tableau de bord du chef d'équipe
+  pool.html      Interface du pool administratif
+  admin.html     Administration (comptes, activation des utilisateurs)
+  proprete.html  Vue du Service Propreté
+
+Fichiers partagés :
+
+  appsac-db.js         Toute la communication avec Supabase (objet "DB") :
+                       signalements, missions, dépôts, suivi, config, push.
+  ipalle-data.js       Données des zones de collecte Ipalle.
+  export-tools.js, lib-jspdf.js, lib-autotable.js, lib-xlsx.js
+                       Exports PDF / Excel.
+
+Application installable (PWA) :
+
+  manifest.webmanifest  Nom, couleurs, icônes (démarre sur auth.html)
+  sw.js                 Service worker : rend l'appli installable et gère
+                        l'affichage des notifications. Ne met rien en cache.
+  icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png,
+  appsac-logo.png, badge-agent.png, badge-chef.png   Images
+
+Serveur (Vercel) :
+
+  package.json   Paquets : web-push, @supabase/supabase-js
+  vercel.json    Déclare la tâche planifiée (cron), voir section 6
+  api/_push.js   Fonctions communes (envoi de notifications)
+  api/notify.js  Envoie une notification quand un agent crée un
+                 signalement ou une mission
+  api/rappels.js Envoie chaque matin le rappel vélos / encombrants à
+                 vérifier
+
+
+4. SUPABASE (base de données et comptes)
+-----------------------------------------
+Projet Supabase : https://hfwnqtjwqcasqmqicxcy.supabase.co
+
+La clé "publishable" (sb_publishable_...) est écrite dans le code des
+pages : c'est normal, elle est publique. La sécurité repose sur les règles
+RLS (Row Level Security) de la base, pas sur le secret de cette clé.
+
+Comptes : Supabase Auth (e-mail + mot de passe). Chaque compte a une ligne
+dans la table "profiles" avec un rôle : agent, chef, admin, pool ou
+proprete, et un indicateur "actif". Un compte n'est utilisable qu'une fois
+activé par un administrateur.
+
+Tables principales :
+  profiles               Utilisateurs (prénom, nom, rôle, actif)
+  signalements           Dépôts signalés à fouiller
+  missions               Missions (types unique / permanente / planifiée)
+  mission_validations    Validations des missions par les agents
+  agent_sessions         Avec qui l'agent travaille chaque jour (binôme)
+  depots                 Dépôts fouillés (adresse, heure, "déjà signalé")
+  velos_abandonnes       Vélos abandonnés, rappel à 30 jours
+  encombrants            Encombrants, rappel à J+1
+  suivi_verifications    Vérifications faites sur vélos / encombrants
+  config                 Paramètres et données partagées (clé / valeur)
+  push_subscriptions     Abonnements aux notifications des téléphones
+Stockage de fichiers : un bucket "documents" (documents du chef).
+
+Fonctions SQL (RPC, SECURITY DEFINER) utilisées par l'appli :
+  appsac_partenaires()      Liste des collègues actifs
+  appsac_sessions_liees()   Retrouve qui a choisi l'agent comme binôme
+  appsac_depots_binome(jour) Dépôts partagés entre binômes
+
+Les modifications de la base se font en lançant des scripts SQL
+numérotés (SQL-xx) dans Supabase > SQL Editor. Ils sont à lancer une
+seule fois, dans l'ordre. Dernier script : SQL-34 (table
+push_subscriptions).
+
+
+5. VARIABLES D'ENVIRONNEMENT VERCEL
+-----------------------------------
+À définir dans Vercel > projet > Settings > Environment Variables
+(environnement Production). Les valeurs NE SONT PAS dans le code et ne
+doivent jamais être écrites dans un fichier du projet ni partagées.
+
+  VAPID_PRIVATE_KEY          Clé privée des notifications push
+  CRON_SECRET                Code qui protège l'appel du rappel quotidien
+  SUPABASE_SERVICE_ROLE_KEY  Clé secrète Supabase ("secret" / service_role).
+                             Donne tous les droits sur la base : à protéger.
+
+Après toute modification d'une variable, il faut faire un nouveau
+déploiement (Deployments > ... > Redeploy) pour qu'elle soit prise en compte.
+La clé publique des notifications (VAPID) est, elle, écrite dans
+api/_push.js et agent.html : elle correspond à la clé privée ci-dessus. Si
+l'une change, l'autre doit changer aussi.
+
+
+6. NOTIFICATIONS (PUSH)
+-----------------------
+- Chaque agent active les notifications depuis le bandeau de l'appli
+  (bouton "Activer"). Le téléphone enregistre un abonnement dans la table
+  push_subscriptions.
+- Nouveau signalement ou nouvelle mission : l'appli appelle /api/notify,
+  qui vérifie la connexion de l'envoyeur, puis notifie les agents, chefs et
+  admins actifs (sauf l'envoyeur). Une mission visant des agents nommés ne
+  notifie que ceux-là.
+- Rappels vélos / encombrants : Vercel appelle /api/rappels chaque jour à
+  06:00 UTC (vers 07:00-08:00 à Bruxelles), avec le CRON_SECRET. Un seul
+  message groupé par agent.
+- iPhone : les notifications ne fonctionnent que si l'appli est installée
+  sur l'écran d'accueil (iOS 16.4 ou plus récent).
+- Les abonnements périmés (téléphone désinstallé) sont supprimés
+  automatiquement à l'envoi.
+
+
+7. DÉPLOYER UNE MODIFICATION
+----------------------------
+1. Modifier les fichiers dans le dossier local du projet.
+2. GitHub Desktop (ou le site github.com) : Commit, puis Push.
+3. Vercel déploie tout seul. Attendre l'état "Ready" (Deployments).
+4. Dans le navigateur : Ctrl+F5 pour recharger sans le cache.
+5. Si la modification demande un script SQL : le lancer dans
+   Supabase > SQL Editor.
+Retour en arrière : Vercel > Deployments > choisir un ancien
+déploiement > "Promote to Production" (ou Redeploy).
+
+
+8. SAUVEGARDE ET REPRISE
+------------------------
+- Le code est sauvegardé par l'historique GitHub.
+- Les données sont dans Supabase (vérifier les sauvegardes proposées par
+  l'offre Supabase utilisée).
+- Pour reconstruire le projet à neuf : créer un projet Supabase, rejouer
+  les scripts SQL dans l'ordre, créer un projet Vercel relié au dépôt,
+  définir les trois variables d'environnement, brancher le domaine.
+  Attention : les scripts SQL anciens ne sont pas tous réunis dans ce
+  dépôt ; les conserver séparément.
+
+
+9. POINTS D'ATTENTION CONNUS
+----------------------------
+- Travail à plusieurs : un collaborateur peut proposer ses changements par
+  "pull request" ; le propriétaire fusionne (option "Create a merge
+  commit"). Sur Vercel Hobby, un déploiement déclenché par un autre
+  compte que le propriétaire peut être refusé.
+- Le rappel quotidien ne peut pas avoir d'heure précise (offre Hobby).
+- Pare-feu du bureau : voir section 2.
+- Les pages sont autonomes : une même fonction peut exister à plusieurs
+  endroits (par exemple dans agent.html et dans chef.html). Vérifier les
+  autres pages en cas de changement.
+- Ne jamais écrire de mots de passe ni de clés secrètes dans le code ou
+  dans ce fichier.
