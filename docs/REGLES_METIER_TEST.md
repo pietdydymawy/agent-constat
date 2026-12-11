@@ -33,3 +33,14 @@ Version de test : compteur par téléphone et par compte (réglable, corrigeable
 - PMR 2e emplacement : la phrase « deuxième emplacement, 6 à 12 m » est une constatation à cocher.
 - Contresens : base légale reprise du modèle (Art. 23.1, 1°).
 - Les modèles .docm ont été lus comme données ; aucune macro exécutée ni reprise.
+
+## Word du constat : le modèle officiel est rempli, pas reconstruit (11/12/2026)
+Retour de Martin : la mise en page des modèles (espacements, mise en page) est un travail validé par la hiérarchie et doit être respectée à l'identique. Référence : PV clôturés et validés fournis par Martin (non versionnés, données réelles).
+- L'agent charge ses modèles de publipostage (.docx/.docm) dans « Mes modèles Word ». Ils restent **sur l'appareil** (IndexedDB, par compte) : ni dépôt, ni Vercel, ni Supabase.
+- Association automatique modèle → infraction d'après le nom du fichier (`MODELE_NOMS`), corrigeable.
+- `modeles-word.js` remplit le modèle : champs de fusion (`Initial`, `Numéro`, `Nom`, `Nom_2e_constatateur`, `Pluriel_phrase_1`, `Abs`, date, heure, plaque, marque, lieu ; anciens champs `Paragraphe_1_` / `Cloture_PV`), paragraphe de constatation (texte coché par l'agent, mise en forme du modèle conservée), date de clôture (le champ TIME du modèle est figé à la date de clôture), photos après la signature (pleine largeur, comme les PV).
+- Valeurs alignées sur les PV validés : « Nous, **X**, et Y, agents constatateurs communaux légalement désignés » ; « X, Agent constatateur communal et Y absent à la clôture. » ; à un seul agent, la virgule orpheline des anciens PV (« X, , agent ») est retirée. Lieu : « 7500 Tournai » / rue / « à proximité du n° 12 ». Plaque au format 1-ABC-123. Nom sur le PV : « Nom P. » (réglable).
+- **Signature manuscrite** : toute image entre « Dont acte clos » et le saut de page suivant est retirée (et son fichier supprimé). Le courrier joint à certains modèles (PMR invalide / non conforme) est laissé tel quel, y compris la signature qu'il contient : point à valider.
+- Un fichier sans champ de fusion (PV déjà rempli) est refusé. Les .docm sont convertis en .docx sans macros (jamais exécutées). La liaison au classeur Excel de publipostage est retirée du fichier produit.
+- À valider : signature lorsque les deux agents sont présents à la clôture (le modèle donne « X, Agent constatateur communal et Y. ») ; code postal de Barry (7354 dans le tableau, 7534 retenu).
+- Tests : 46 fichiers modèles remplis sans erreur (contrôle de validité OOXML), rendu comparé visuellement au PV validé 7209 ; parcours complet dans le navigateur (chargement de 3 fichiers dont un faux refusé, association, constat à deux agents avec absent, téléchargement du .docx, aucune donnée réelle dans le résultat).
