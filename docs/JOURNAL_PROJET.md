@@ -43,3 +43,12 @@
 - Décision de Martin : **le dépôt reste public** ; incohérence avec la fiche d'architecture documentée (S12, D-02), visibilité non modifiée.
 - Documents ajoutés : `AUDIT_ACTUALISE.md`, `PROCEDURE_AUDIT_SUPABASE.md`, `PLAN_PHASE2.md`, `CHIFFREMENT.md` (proposition non implémentée), `DECISIONS_A_VALIDER.md` (D-01 à D-19), `CORRECTION_XSS.md` (sur la branche fix).
 - Déploiement par Martin sans pietdydy : le dépôt étant public, Vercel Hobby devrait accepter les déploiements issus de commits d'autres auteurs (à confirmer au premier essai). Toute fusion vers `main` reste soumise à la validation explicite de Martin.
+
+## 11/12/2026 — Version de test de la Rédaction (préversion Vercel de la branche)
+
+- À la demande de Martin (« je ne pourrai comprendre qu'à l'utilisation »), `redaction.html` devient un parcours utilisable (`redaction-app.js`), issu de la maquette validée : Passage piéton (dessus, -3 m) et Contresens (base légale « à fournir »).
+- Données : **uniquement sur l'appareil** (localStorage, par compte). Aucune écriture dans Supabase ; lectures : profil (nom) et `appsac_partenaires()`.
+- Fonctions testables : binôme du jour ou dernier collègue proposé ; date/heure lues dans la photo (EXIF, sur l'appareil) + empreinte SHA-256 ; contrôle du format de plaque belge ; liste de marques ; adresse proposée d'après la position **sur demande** (même service Nominatim qu'Agent Terrain) puis confirmée ; cases de constatation à cocher ; complétude ; numéro d'essai réglable et corrigible ; export Excel avec les en-têtes des champs de fusion ; Word d'essai simplifié (pas le modèle officiel).
+- Pas encore : OCR de plaque, gabarits Word officiels, numérotation serveur, chiffrement, RGP/Environnement.
+- Tests navigateur (faux Supabase, données fictives) : redirection sans permission, parcours complet, export Word/Excel, rechargement, mémorisation du binôme, nom piégé affiché échappé, aucune erreur JS.
+- Martin a choisi de lancer SQL-35/36 en production (11/12, 13 h 06) : fichiers prêts à coller fournis hors dépôt (adresses remplies). Les références légales restent « issu_modele », non validées.

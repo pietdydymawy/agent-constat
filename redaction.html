@@ -8,84 +8,124 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <title>AppSac</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-perms.js"></script>
+<script src="lib-xlsx.js"></script>
+<script src="redaction-app.js"></script>
 <style>
-  :root{--navy:#192438;--cream:#F4F2EC;--gold:#E8B84B;--border:#E3DED3;--muted:#6b7280;--redac:#8A6512;}
-  *{box-sizing:border-box;margin:0;padding:0;}
-  html,body{background:var(--cream);font-family:'DM Sans',sans-serif;color:var(--navy);min-height:100%;}
-  /* Rien n'est affiché tant que l'accès n'est pas confirmé par la base */
-  body:not(.ok) .page{display:none;}
-  .page{max-width:980px;margin:0 auto;padding:0 0 32px;}
-  .head{background:var(--navy);border-bottom:3px solid var(--gold);padding:16px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5;}
-  .back{background:rgba(255,255,255,.1);border:none;color:#fff;border-radius:10px;padding:9px 12px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:44px;}
-  .h1{font-size:18px;font-weight:800;color:#fff;}
-  .h2{font-size:12px;color:#C9B27A;font-weight:600;margin-top:2px;}
-  .banner{margin:14px 16px 0;background:#FFF8E6;border:1px solid #E8D9A8;border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.4;}
-  .sec{margin:18px 16px 0;}
-  .sec-t{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8A8070;margin-bottom:10px;}
-  .grid{display:grid;grid-template-columns:1fr;gap:10px;}
-  @media(min-width:760px){.grid{grid-template-columns:repeat(3,1fr);}}
-  .card{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--border);border-left:5px solid var(--ac);border-radius:14px;background:#fff;min-height:76px;text-align:left;font-family:inherit;color:inherit;width:100%;}
-  .card[disabled]{opacity:.75;cursor:not-allowed;}
-  .ico{width:46px;height:46px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,#fff);flex-shrink:0;}
-  .ct{font-size:15px;font-weight:700;}
-  .cs{font-size:12.5px;color:var(--muted);margin-top:2px;}
-  .tag{margin-left:auto;font-size:10.5px;font-weight:700;color:#8A6512;background:#FBF1DC;border-radius:6px;padding:3px 7px;white-space:nowrap;}
-  .empty{background:#fff;border:1px dashed var(--border);border-radius:14px;padding:18px;font-size:13px;color:var(--muted);text-align:center;}
+/* VOICE: outil de terrain sobre, celui d'agent.html, sans fioritures.
+   IDEA: le rapport administratif papier qui se remplit sous les yeux de l'agent.
+   PICTURE: l'écran d'appli lui-même ; l'aperçu du rapport en feuille blanche.
+   COLOUR and TYPE: charte AppSac existante (navy, crème, or), DM Sans.
+   LAYOUT: colonne mobile 520px max, header sticky, barre d'actions en bas. */
+:root{color-scheme:light;--cream:#F5F3EF;--cream2:#EAE6DF;--navy:#192438;--navy2:#1E3460;--gold:#FFD580;--gold-dark:#E8B84B;
+--green:#15803D;--green-light:#F0FDF4;--red:#DC2626;--red-light:#FEF2F2;--blue:#2563A0;--blue-light:#EAF0F8;--orange:#D97706;--orange-light:#FFFBEB;
+--border:#E0D9CE;--text:#192438;--muted:#7A6E5C}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--cream);color:var(--text);font-size:15px;line-height:1.45}
+.demo{background:var(--orange-light);border-bottom:1px solid #F1D79A;color:#7A4B00;font-size:12.5px;padding:7px 14px;text-align:center}
+.app{max-width:520px;margin:0 auto;background:var(--cream);min-height:100vh;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(25,36,56,.15)}
+.hd{background:linear-gradient(160deg,var(--navy),var(--navy2));padding:14px 18px 16px;position:sticky;top:0;z-index:20;color:#fff}
+.hd-row{display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:36px;height:36px;border-radius:50%}
+.bn{font-size:16px;font-weight:800;letter-spacing:-.5px;line-height:1}.bs{font-size:9px;font-weight:600;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase}
+.hbtn{background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 12px;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+.badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:12px;color:var(--navy);background:var(--gold)}
+.hname{font-size:26px;font-weight:800;letter-spacing:-1px;margin-top:12px;line-height:1.1}.hdate{font-size:11px;color:rgba(255,255,255,.5);margin-top:3px}
+.scr{flex:1;padding:12px 14px 24px;display:flex;flex-direction:column;gap:8px}
+.mb{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:none;cursor:pointer;text-align:left;color:#fff;box-shadow:0 1px 3px rgba(25,36,56,.15);font-family:inherit;position:relative;transition:transform .12s}
+.mb:active{transform:scale(.97)}
+.mi{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ic{width:22px;height:22px}
+.mt{font-weight:800;font-size:15px;letter-spacing:-.3px}.ms{font-size:11.5px;opacity:.75;margin-top:2px}
+.new{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--gold);color:var(--navy);font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g2 .mb{flex-direction:column;justify-content:center;gap:4px;text-align:center;padding:12px 8px}
+.b-ter{background:#1F4E8C}.b-sig{background:#9F2A2A}.b-red{background:#8A5A12;outline:2px dashed var(--gold-dark);outline-offset:2px}.b-pla{background:#13694A}.b-hor{background:#4B3A9A}.b-ipa{background:#1E7A45}
+.back{background:var(--navy);border:none;padding:12px 18px;font:700 12px 'DM Sans',sans-serif;color:rgba(255,255,255,.75);display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;letter-spacing:.3px}
+.back .ic{width:16px;height:16px}
+h2{font-size:19px;font-weight:800;letter-spacing:-.4px;margin:6px 2px 2px}
+.lead{font-size:13px;color:var(--muted);margin:0 2px 6px}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.lbl{font-size:10px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.pick{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-family:inherit;cursor:pointer;background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;color:var(--text);min-height:56px}
+.pick:active{background:var(--cream2)}.pick[disabled]{opacity:.5;cursor:not-allowed}
+.pick .t{font-weight:700;font-size:14.5px}.pick .s{font-size:12px;color:var(--muted);margin-top:1px}
+.pick .chev{margin-left:auto;color:var(--muted)}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:1px}
+.t-warn{background:var(--orange-light);color:#9A5B00;border:1px solid #F1D79A}.t-red{background:var(--red-light);color:var(--red);border:1px solid #F5C2C2}.t-ok{background:var(--green-light);color:var(--green);border:1px solid #BBE5C8}.t-mut{background:var(--cream2);color:var(--muted)}
+.steps{display:flex;gap:4px;padding:10px 14px 0}.steps i{flex:1;height:4px;border-radius:2px;background:var(--border)}.steps i.on{background:var(--navy)}.steps i.done{background:var(--gold-dark)}
+.stl{font-size:11px;color:var(--muted);padding:6px 16px 0;display:flex;justify-content:space-between}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f label{font-size:12.5px;font-weight:700}
+input[type=text],input[type=date],input[type=time],select,textarea{font:500 16px 'DM Sans',sans-serif;color:var(--text);background:#fff;border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1.5px solid var(--border);border-radius:12px;background:#fff;cursor:pointer;margin-bottom:8px}
+.chk input{width:22px;height:22px;flex-shrink:0;accent-color:var(--green);margin-top:1px}
+.chk.on{border-color:#9ED2AE;background:var(--green-light)}
+.chk .t{font-size:14px;font-weight:600}.chk .s{font-size:12px;color:var(--muted);margin-top:2px}
+.note{font-size:12.5px;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.n-warn{background:var(--orange-light);border:1px solid #F1D79A;color:#6E4300}.n-info{background:var(--blue-light);border:1px solid #C8D7EA;color:#1D4470}
+.bar{position:sticky;bottom:0;background:rgba(245,243,239,.96);backdrop-filter:blur(6px);border-top:1px solid var(--border);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:10}
+.btn{flex:1;min-height:46px;border-radius:12px;border:none;font:800 14.5px 'DM Sans',sans-serif;cursor:pointer;padding:0 14px}
+.bp{background:var(--navy);color:#fff}.bs2{background:#fff;color:var(--navy);border:1.5px solid var(--border)}.bg{background:var(--gold);color:var(--navy)}
+.btn[disabled]{background:var(--cream2);color:var(--muted);cursor:not-allowed}
+.fill{background:none;border:1.5px dashed var(--gold-dark);color:#7A4B00;border-radius:10px;padding:8px 12px;font:700 12.5px 'DM Sans',sans-serif;cursor:pointer;width:100%;margin-bottom:12px;min-height:44px}
+.paper{background:#fff;border:1px solid var(--border);border-radius:6px;padding:20px 18px;font-size:13px;line-height:1.55;box-shadow:0 2px 16px rgba(25,36,56,.08)}
+.paper h3{font-size:13.5px;text-align:center;font-weight:800;letter-spacing:.2px}.paper .sub{text-align:center;font-size:11.5px;margin-bottom:10px}
+.paper .ref{text-align:right;font-size:12px;margin-bottom:12px}
+.paper h4{font-size:11.5px;font-weight:800;letter-spacing:.8px;margin:14px 0 4px;border-bottom:1px solid var(--cream2);padding-bottom:2px}
+.paper p{margin-bottom:6px}.paper .cit{font-style:italic;color:#3A4558;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.grid2 b{display:block;font-size:10.5px;letter-spacing:.6px}
+.v{background:var(--blue-light);border-radius:3px;padding:0 2px}.c{background:var(--green-light);border-radius:3px;padding:0 2px;box-shadow:inset 0 -2px 0 #9ED2AE}.x{background:var(--red-light);color:var(--red);border-radius:3px;padding:0 3px;font-weight:700;font-style:normal}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--muted);margin:2px 2px 8px}
+.chkl li{list-style:none;display:flex;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--cream2)}.chkl li:last-child{border:0}
+.dot{width:18px;flex-shrink:0;text-align:center;font-weight:800}
+.draft{display:flex;gap:10px;align-items:center}.draft .t{font-weight:700;font-size:14px}.draft .s{font-size:12px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);font-size:13px;padding:22px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:380px){.row,.row3{grid-template-columns:1fr}}
+
+
+/* Rien n'est affiché tant que l'accès n'est pas confirmé par la base */
+body:not(.ok) .app,body:not(.ok) .demo{display:none}
+.hd-back{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:8px 12px;font:700 12px 'DM Sans',sans-serif;cursor:pointer;min-height:40px}
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="head">
-    <button class="back" onclick="window.location.href='agent.html'">← Retour</button>
-    <div><div class="h1">Rédaction</div><div class="h2">Constats · Documents Word · Module expérimental</div></div>
-  </div>
-
-  <div class="banner"><b>Module en développement.</b> Utiliser uniquement des données fictives. Aucun constat réel ne doit être encodé à ce stade.</div>
-
-  <div class="sec">
-    <div class="sec-t">Nouveau constat</div>
-    <div class="grid">
-      <button class="card" style="--ac:#1F4E8C" disabled>
-        <div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5 M3 16h18 M7 16v3 M17 16v3"/></svg></div>
-        <div><div class="ct">Stationnement</div><div class="cs">Arrêt et stationnement</div></div><span class="tag">En préparation</span>
-      </button>
-      <button class="card" style="--ac:#6B4FA0" disabled>
-        <div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18 M12 8h8v13 M8 7v.01 M8 11v.01 M8 15v.01 M16 12v.01 M16 16v.01"/></svg></div>
-        <div><div class="ct">Règlement général de police</div><div class="cs">Cartons, dépôts, entretien</div></div><span class="tag">En préparation</span>
-      </button>
-      <button class="card" style="--ac:#157347" disabled>
-        <div class="ico"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z M5 19l6-6"/></svg></div>
-        <div><div class="ct">Environnement</div><div class="cs">Délinquance environnementale</div></div><span class="tag">En préparation</span>
-      </button>
+<div class="demo"><b>Version de test.</b> Données fictives uniquement. Les brouillons restent sur cet appareil ; rien n'est enregistré dans la base.</div>
+<div class="app">
+  <header class="hd">
+    <div class="hd-row">
+      <div><div class="bn">Rédaction</div><div class="bs">Constats · version de test</div></div>
+      <button class="hd-back" onclick="window.location.href='agent.html'">← AppSac</button>
     </div>
-  </div>
-
-  <div class="sec">
-    <div class="sec-t">Mes brouillons</div>
-    <div class="empty">Aucun brouillon. La création de constats sera disponible à la phase 4 (modèle Trottoir).</div>
-  </div>
+  </header>
+  <main id="view"></main>
 </div>
-
+<div class="toast" id="toast"></div>
 <script>
   const SUPABASE_URL  = 'https://hfwnqtjwqcasqmqicxcy.supabase.co';
   const SUPABASE_ANON = 'sb_publishable_QbW775dj5CDK5bkuw5ehpg_tkhvdI1F';
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+  let demarre = false;
 
   // Contrôle d'accès : la base décide (appsac_mes_permissions, SQL-35).
-  // Les futures données du module seront en plus protégées par la RLS.
   async function verifierAcces(){
     try{
       const { data:{ session } } = await sb.auth.getSession();
-      if(!session){ window.location.replace('auth.html'); return false; }
-      if(!(await AppSacPerms.accesRedaction(sb, true))){ window.location.replace('auth.html'); return false; }
-      return true;
-    }catch(e){ window.location.replace('auth.html'); return false; }
+      if(!session){ window.location.replace('auth.html'); return null; }
+      if(!(await AppSacPerms.accesRedaction(sb, true))){ window.location.replace('auth.html'); return null; }
+      return session;
+    }catch(e){ window.location.replace('auth.html'); return null; }
   }
   (async()=>{
-    if(await verifierAcces()) document.body.classList.add('ok');
+    const s = await verifierAcces();
+    if(s && !demarre){ demarre = true; document.body.classList.add('ok'); RedacApp(sb, s.user); }
   })();
   // Révocation prise en compte sans attendre une reconnexion
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) verifierAcces(); });
