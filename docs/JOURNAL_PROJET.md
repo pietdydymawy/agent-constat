@@ -68,3 +68,4 @@
 - Numéro stationnement : format `7005` confirmé par le tableau (Numéro sur 3 chiffres). L'export Excel sépare `Initial` (code agent) et `Numéro`.
 - Particularités et divergences signalées sans correction : REFERENTIEL_JURIDIQUE J9 à J14.
 - Tests navigateur (faux Supabase, données fictives) : rendu des 32 infractions toutes cases cochées (aucun « undefined/null », citations et phrases conformes), choix E9a/E9j, phrase PMR 2e emplacement, tests v2 rejoués, aucune erreur JS.
+- 11/12, après accord de Martin (« oui tu peux corriger ») : coquilles corrigées (« nous avons constaté », « de la Pasture », « voire impossible », « apposée ») ; choix E9a/E9j validé ; PMR invalide / non conforme fusionnés ; base légale de PMR non visible soumise en D-20 (proposition art. 27 bis), non modifiée.

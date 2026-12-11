@@ -44,11 +44,11 @@ Seules les références au statut `valide_hierarchie` permettront une finalisati
 | J6 | 16. Dépôt sauvage (absence de RN) | Pas d'identification, mais un bloc « Suspect » et le mot « susnommée ». | Faire valider une formulation sans personne concernée. |
 | J7 | Modèles environnementaux | Libellé « Suspect » utilisé aussi pour une personne identifiée (C4) et pour un auteur constaté directement (C1). | Libellé distinct selon la qualification (§7.3 du brief). |
 | J8 | Tous | Les mentions « transmis au Fonctionnaire Sanctionnateur » et « Transmis le » figurent dès la génération. | Rendre la mention conditionnelle à une transmission réelle enregistrée. |
-| J9 | Chaussée (Bld oblique) | « ous avons constaté » (N manquant). | Coquille probable ; conservée dans la version de test. |
-| J10 | Chaussée (Place Roger de la Pasture) | « Place Roger de le Pasture » et « voir impossible » dans la phrase. | Coquilles probables ; conservées. |
-| J11 | E9a ou j avec panneau Ad. 30 min | Consigne interne « (enlever la formulation inutile) » dans la constatation. | La version de test fait choisir E9a ou E9j ; valider ce fonctionnement. Le modèle écrit aussi « Aucun chargement ou déchargement constaté » (sans « n'a été »). |
-| J12 | PMR non visible | En-tête Art. 25.1, 14° mais citation Art. 27 bis ; intro sans « en service sur notre territoire » ; « Une carte … est apposé ». | Déterminer l'article applicable (25.1, 14° ou 27 bis) et l'accord. |
-| J13 | PMR invalide / PMR non conforme | Deux modèles au texte identique. | Garder un seul modèle ou les différencier. |
+| J9 | Chaussée (Bld oblique) | « ous avons constaté » (N manquant). | **Corrigé le 11/12 avec l'accord de Martin** (« nous avons constaté »). |
+| J10 | Chaussée (Place Roger de la Pasture) | « Place Roger de le Pasture » et « voir impossible » dans la phrase. | **Corrigé le 11/12 avec l'accord de Martin** (« de la Pasture », « voire impossible »). |
+| J11 | E9a ou j avec panneau Ad. 30 min | Consigne interne « (enlever la formulation inutile) » dans la constatation. | **Validé par Martin le 11/12** : l'agent choisit E9a ou E9j. Le modèle écrit aussi « Aucun chargement ou déchargement constaté » (sans « n'a été »). |
+| J12 | PMR non visible | En-tête Art. 25.1, 14° mais citation Art. 27 bis ; intro sans « en service sur notre territoire » ; « Une carte … est apposé ». | Accord corrigé (« apposée ») avec l'accord de Martin ; article à trancher : D-20 (proposition 27 bis), en-tête inchangé. |
+| J13 | PMR invalide / PMR non conforme | Deux modèles au texte identique. | **Fusionnés en une seule infraction** (accord de Martin, 11/12). |
 | J14 | Parallèle / Chaussée (Bld oblique) | Même art. 23.2, al. 1er, 2° cité avec deux mises en forme (« 2° » / « 2e »). | Harmoniser la citation. |
 
 ## 4. Versionnement prévu
