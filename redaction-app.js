@@ -194,11 +194,25 @@ let CFG={codeStatio:'',initiales:'',nomPV:'',next:{statio:1,rgp:1,env:1}};
 try{const c=JSON.parse(localStorage.getItem(K_CFG)||'{}');CFG=Object.assign(CFG,c);CFG.next=Object.assign({statio:1,rgp:1,env:1},c.next||{})}catch(e){}
 /* Journal d'utilisation (sur l'appareil) : pour mesurer l'intérêt de l'application.
    Aucune donnée sur les contrevenants : ni plaque, ni nom, ni adresse ; seulement des événements et des durées. */
-const K_LOG='appsac-redac-test-journal-'+uid;
+const K_LOG='appsac-redac-test-journal-'+uid, K_LOGQ='appsac-redac-test-journal-envoi-'+uid;
 function journal(evt,d,extra){
  try{const l=JSON.parse(localStorage.getItem(K_LOG)||'[]');const now=Date.now();
   l.push(Object.assign({quand:new Date(now).toISOString(),evenement:evt,matiere:d?d.mat:'',infraction:d&&d.type||'',constat:d?String(d.id):'',minutes_depuis_creation:d&&d.id?Math.round((now-d.id)/600)/100:'',photos:d&&d.photos?d.photos.length:''},extra||{}));
-  while(l.length>5000)l.shift();localStorage.setItem(K_LOG,JSON.stringify(l));}catch(e){}
+  while(l.length>5000)l.shift();localStorage.setItem(K_LOG,JSON.stringify(l));
+  const e=l[l.length-1];
+  // copie ANONYME sur le serveur (SQL-37) : ni agent, ni constat, ni contrevenant ; envoyée plus tard si hors connexion
+  const q=JSON.parse(localStorage.getItem(K_LOGQ)||'[]');
+  q.push({p_evenement:e.evenement,p_matiere:e.matiere||null,p_infraction:e.infraction||null,p_minutes:e.minutes_depuis_creation===''?null:e.minutes_depuis_creation,p_photos:e.photos===''?null:Math.min(5,e.photos),
+   p_signe:typeof e.signe==='boolean'?e.signe:null,p_zoom:typeof e.zoom_plaque==='boolean'?e.zoom_plaque:null,p_plaque:e.resultat||null,p_plaque_gardee:typeof e.plaque_lue_conservee==='boolean'?e.plaque_lue_conservee:null});
+  while(q.length>500)q.shift();localStorage.setItem(K_LOGQ,JSON.stringify(q));envoyerJournal();
+ }catch(e){}
+}
+let ENVOI=false;
+async function envoyerJournal(){
+ if(ENVOI||!navigator.onLine)return;ENVOI=true;
+ try{let q=JSON.parse(localStorage.getItem(K_LOGQ)||'[]');
+  while(q.length){const {error}=await sb.rpc('appsac_journal_usage_ajouter',q[0]);if(error)break;q.shift();localStorage.setItem(K_LOGQ,JSON.stringify(q))}
+ }catch(e){}finally{ENVOI=false}
 }
 function exportJournal(){
  let l=[];try{l=JSON.parse(localStorage.getItem(K_LOG)||'[]')}catch(e){}
@@ -722,6 +736,7 @@ document.addEventListener('change',async e=>{
  try{const {data:p}=await sb.from('profiles').select('prenom,nom').eq('id',uid).maybeSingle();PROFIL={prenom:(p&&p.prenom)||'',nom:(p&&p.nom)||''};MOI=[p&&p.prenom,p&&p.nom].filter(Boolean).join(' ')||(user.email||'Agent').split('@')[0];}catch(e){}
  try{const {data}=await sb.rpc('appsac_partenaires');AGENTS=(data||[]).map(a=>{if(typeof a==='string')return a;const n=[a.prenom,a.nom].filter(Boolean).join(' ');if(n&&a.nom)AG_PV[n]=nomCourt(a.prenom,a.nom);return n}).filter(Boolean);}catch(e){}
  if(window.AppSacWord){await chargerModeles();await chargerSignature();}
+ envoyerJournal();
  render();
 })();
 render();
