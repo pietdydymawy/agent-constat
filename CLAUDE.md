@@ -9,7 +9,7 @@ Lire `docs/JOURNAL_PROJET.md`, puis `docs/AUDIT_EXISTANT.md`, `docs/AUDIT_ACTUAL
 - Ne jamais versionner les modèles Word ou les classeurs Excel originaux, ni aucune donnée personnelle (RN, identités, plaques, photos). Tests uniquement avec des données fictives.
 - Ne jamais exposer la clé `service_role` côté navigateur. La sécurité repose sur la RLS, pas sur le masquage dans l'interface.
 - Ne pas modifier une référence légale, une citation ou une formulation des modèles sans validation de la hiérarchie : signaler la divergence dans `docs/REFERENTIEL_JURIDIQUE.md`.
-- Ne jamais insérer un fait, une recherche ou une mesure sans confirmation explicite de l'agent. Ne jamais déduire l'absence d'un agent à la clôture.
+- Ne jamais insérer un fait, une recherche ou une mesure sans confirmation explicite de l'agent. Absence à la clôture : règle du service confirmée par Martin le 11/12/2026 — le second agent ne signe jamais et est toujours mentionné « absent à la clôture » ; ne rien déduire d'autre.
 - Aucune migration destructive, aucune migration de production et aucun déploiement en production sans validation explicite.
 - Ne pas présenter une fonctionnalité comme opérationnelle si elle n'a pas été testée.
 - Documenter chaque session dans `docs/JOURNAL_PROJET.md`.

@@ -393,9 +393,9 @@ function wizard(){
   const opts=AGENTS.filter(a=>a!==MOI);
   if(d.agent2&&!opts.includes(d.agent2)) opts.unshift(d.agent2);
   body=`<div class="f"><label>Agent constatateur</label><input type="text" value="${esc(MOI)}" disabled></div>
-  <div class="f"><label for="agent2">Second agent présent lors des faits</label><select id="agent2" data-k="agent2"><option value="">Aucun</option>${opts.map(a=>`<option ${d.agent2===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
+  <div class="f"><label for="agent2">Second agent présent lors des faits</label><select id="agent2" data-k="agent2"><option value="">Aucun (constat en solo)</option>${opts.map(a=>`<option ${d.agent2===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
   ${!AGENTS.length?'<div class="note n-warn">Liste des collègues indisponible (hors connexion ?).</div>':''}
-  ${d.agent2?chkHtml('abs2',d.abs2,`${esc(d.agent2)} est absent à la clôture`,'Jamais déduit automatiquement : à cocher seulement si c\'est le cas.'):''}
+  ${d.agent2?`<div class="note n-info">Sur le PV : <b>${esc(agent2PV(d))}</b>, mentionné « absent à la clôture ». Règle du service : seul l'agent rédacteur signe ; le second agent est cité pour le lien avec ses déclarations en audition.</div>`:'<div class="note n-info">Constat en solo : le PV est rédigé au singulier (« agent constatateur communal légalement désigné »).</div>'}
   <div class="note n-info">Proposé d'office : votre binôme du jour, sinon le dernier collègue choisi.</div>`;
  }else if(nom==='Faits'){
   body=`<div class="lbl">Moment des faits</div><div class="row"><div class="f"><label for="date">Date</label><input type="date" id="date" data-k="date" value="${esc(d.date)}"></div><div class="f"><label for="heure">Heure</label><input type="time" id="heure" data-k="heure" value="${esc(d.heure)}"></div></div>
@@ -482,8 +482,8 @@ function paper(d,brut){
  const agents=`<b>${Vv(nomPV())}</b>${two?', et '+Vv(agent2PV(d)):''}`;
  const lieu=`${Vv(villePV(d.ville))}<br>${Vv(d.rue,'rue')},<br>${esc(d.qual)} ${d.num?esc(d.num):''}`;
  const annexes=d.photos&&d.photos.length?`${d.photos.length} photographie(s)`:'Néant';
- const sign=d.mat==='statio'?`<p><b>${Vv(nomPV())}</b>, Agent constatateur communal${two?' et '+Vv(agent2PV(d))+(d.abs2?' absent à la clôture':''):''}.</p>`
-  :`<p>${Vv(MOI)}, Agent constatateur${two?'<br>'+Vv(d.agent2)+', Agent constatateur'+(d.abs2?' (absent à la clôture)':''):''}.</p>`;
+ const sign=d.mat==='statio'?`<p><b>${Vv(nomPV())}</b>, Agent constatateur communal${two?' et '+Vv(agent2PV(d))+' absent à la clôture':''}.</p>`
+  :`<p>${Vv(MOI)}, Agent constatateur${two?'<br>'+Vv(d.agent2)+', Agent constatateur (absent à la clôture)':''}.</p>`;
  if(d.mat==='statio') return `<h3>RAPPORT ADMINISTRATIF D’INFRACTION</h3><div class="sub">CODE DE LA ROUTE (A.R du 01/12/75)</div>
   <div class="ref">Réf. ${Vv(d.numero,'n° à attribuer')}</div>
   <p>Nous, ${agents}, ${agentsPhrase(d)} par la Ville de Tournai en vertu de l’article 21 §1er de la Loi du 24 juin 2013 relative aux sanctions administratives communales, certifions avoir constaté, sur base de l’article 250 du Règlement Général de Police de la Ville de Tournai, l’infraction routière suivante aux lieux, date et heure mentionnées ci-après :</p>
@@ -578,7 +578,7 @@ async function exportWord(d){
   const two=!!d.agent2,[y,mo,j]=(d.date||'').split('-'),[hh,mm]=(d.heure||'').split(':');
   const num=String(d.numero||''),code=CFG.codeStatio||'';
   const numSeul=code&&num.startsWith(code)?num.slice(code.length):num;
-  const nom=nomPV(),a2=agent2PV(d),abs=two&&d.abs2?'absent à la clôture':'';
+  const nom=nomPV(),a2=agent2PV(d),abs=two?'absent à la clôture':''; // règle du service (Martin, 11/12) : le second agent ne signe jamais
   const pl=two?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné';
   const val={Initial:code,Numéro:numSeul,Nom:nom,Nom_2e_constatateur:two?'et '+a2:'',Pluriel_phrase_1:pl,Abs:abs,
    Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||'',Plaque:plaquePV(d.plaque),Voiture__Marque:d.marque||'',
@@ -636,9 +636,9 @@ function exportExcel(){
   const rows=drafts.filter(d=>d.mat===m).map(d=>{const [y,mo,j]=(d.date||'').split('-');const [hh,mm]=(d.heure||'').split(':');const i=INF[d.type]||{};
    // Stationnement : le modèle Word affiche «Initial»«Numéro» (ex. 7 + 239) → Numéro sans le code agent
    const numSeul=m==='statio'&&CFG.codeStatio&&String(d.numero||'').startsWith(CFG.codeStatio)?String(d.numero).slice(CFG.codeStatio.length):(d.numero||'');
-   const base={Initial:m==='statio'?CFG.codeStatio:(CFG.initiales||initialesDe(MOI)),Numéro:numSeul,Nom:MOI,Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||''};
+   const base={Initial:m==='statio'?CFG.codeStatio:(CFG.initiales||initialesDe(MOI)),Numéro:numSeul,Nom:nomPV(),Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||''};
    const lieu={Ville_Village:d.ville||'',Rue_:d.rue||'',à_prox__opposé_au_:d.qual||'',N_Maison_:d.num||''};
-   const ag={Nom_2e_constatateur:d.agent2||'',Pluriel_phrase_1:agentsPhrase(d),Abs:d.agent2&&d.abs2?'absent à la clôture':''};
+   const ag={Nom_2e_constatateur:d.agent2?'et '+agent2PV(d):'',Pluriel_phrase_1:agentsPhrase(d),Abs:d.agent2?'absent à la clôture':''};
    const fin={Infraction:i.titre||'',Photos:(d.photos||[]).length,Cloture:fr(d.cloture)};
    if(m==='statio') return Object.assign(base,{Plaque:(d.plaque||'').toUpperCase(),Voiture__Marque:d.marque||''},lieu,ag,fin);
    return Object.assign(base,lieu,{Nom_personne:d.pNom||'',Prenom_personne:d.pPrenom||'',Adresse_personne:d.pAdresse||'',Document:d.docDesc||'',Constatation:d.constatLibre||''},ag,fin);
