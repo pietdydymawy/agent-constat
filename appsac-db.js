@@ -86,7 +86,9 @@ window.AppDB = function(sb){
           photo:x.photo||null, valideLe:x.valide_le||null
         })).sort((a,b)=>String(b.valideLe||b.dayKey+' '+b.heure).localeCompare(String(a.valideLe||a.dayKey+' '+a.heure)));
         return {id:r.id,titre:r.titre,desc:r.description||'',cible:r.cible||'tous',dateFin:r.date_fin||'',
-          type:r.type,source:r.source,archivee:r.archivee,creeLe:r.cree_le,validations,comments,valList};
+          type:r.type,source:r.source,archivee:r.archivee,creeLe:r.cree_le,validations,comments,valList,
+          // mission « unique » : dès qu'un agent la valide, elle est terminée pour tout le monde
+          terminee:(r.type!=='perm'&&r.type!=='plan'&&valList.length>0)};
       });
     },
     async add(m){

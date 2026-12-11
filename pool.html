@@ -761,6 +761,7 @@ async function loadMissionHisto() {
         const dv = (m.validations && m.validations[dk]) || {};
         const names = Object.keys(dv);
         if (names.length) return { ...m, envoyeLe: m.creeLe, statut: 'validee', validePar: names[0], valideHeure: dv[names[0]] };
+        if (m.terminee && m.valList && m.valList.length) { const v0 = m.valList[m.valList.length-1]; return { ...m, envoyeLe: m.creeLe, statut: 'validee', validePar: v0.agent, valideHeure: v0.heure }; }
         return { ...m, envoyeLe: m.creeLe, statut: m.archivee ? 'validee' : 'en_attente' };
       });
     document.getElementById('missionCount').textContent = hList.length;

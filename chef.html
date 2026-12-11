@@ -524,7 +524,7 @@ async function loadKpis() {
     document.getElementById('kpiSig').classList.toggle('kpi-alert', p>0);
   } catch(e) {}
   try {
-    const m = await DB.mis.list(); const dkk = dk;
+    const m = (await DB.mis.list()).filter(x => !x.terminee); const dkk = dk;
     const faites = m.filter(x => x.validations && x.validations[dkk] && Object.keys(x.validations[dkk]).length).length;
     set('kpiMis', m.length); set('kpiMisSub', faites+' validée(s) aujourd\'hui');
   } catch(e) {}
@@ -937,7 +937,7 @@ async function creerMission() {
 async function loadMissionsActives() {
   const el = document.getElementById('missionsActivesList');
   try {
-    const list = (await DB.mis.list()).reverse();
+    const list = (await DB.mis.list()).filter(m => !m.terminee).reverse();
     if (!list.length) {
       el.innerHTML = '<div class="empty-state">Aucune mission active</div>';
       return;
@@ -1006,7 +1006,7 @@ async function loadMissionsHisto() {
     }
     el.innerHTML = '<button onclick="exportMissions()" style="width:100%;padding:12px;border-radius:12px;border:none;background:var(--navy);color:#fff;font-weight:700;font-size:13px;cursor:pointer;margin-bottom:10px;">⬇️ Exporter (Excel ou PDF)</button>' + hist.map(m => {
       const badgeClass = m.type==='perm'?'badge-perm':m.type==='plan'?'badge-plan':'badge-unique';
-      const etat = m.archivee ? '<span style="color:var(--muted)">Retirée</span>' : (m.dateFin && m.dateFin < today ? '<span style="color:var(--red)">Expirée</span>' : '<span style="color:#27AE60">En cours</span>');
+      const etat = m.archivee ? '<span style="color:var(--muted)">Retirée</span>' : m.terminee ? '<span style="color:#157347">Terminée</span>' : (m.dateFin && m.dateFin < today ? '<span style="color:var(--red)">Expirée</span>' : '<span style="color:#27AE60">En cours</span>');
       return `<div class="mission-item">
         <div class="mission-titre">🎯 ${escS(m.titre)}</div>
         ${m.desc ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">💬 ${escS(m.desc)}</div>` : ''}

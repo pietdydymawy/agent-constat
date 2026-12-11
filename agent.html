@@ -2162,6 +2162,7 @@ async function loadMissions(){
   try{
     const list=await withTimeout(DB.mis.list());
     const myMissions=list.filter(m=>{
+      if(m.terminee) return false;
       const c=(m.cible||'').trim();
       if(!c||c.toLowerCase()==='tous') return true;
       return c.split(',').map(x=>x.trim().toLowerCase()).includes((agentName||'').trim().toLowerCase());
@@ -2697,6 +2698,18 @@ async function checkPartenaireOverlay() {
     updatePartenaireDisplay();
     return;
   }
+  // Déjà une journée ouverte aujourd'hui (autre appareil, appli installée…) ? alors on ne redemande pas.
+  try {
+    const d = new Date();
+    const dk = `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    const { data } = await withTimeout(sb.from('agent_sessions').select('partenaire,updated_at').eq('agent_id', currentUser.id).eq('date_key', dk).order('updated_at',{ascending:false}).limit(1));
+    if (data && data.length) {
+      currentPartenaire = data[0].partenaire || 'seul';
+      localStorage.setItem(partenaireKey(), currentPartenaire);
+      updatePartenaireDisplay();
+      return;
+    }
+  } catch(e) { console.warn('partenaire du jour', e); }
   await loadAgentsList();
   renderAgentsLists();
   document.getElementById('partOverlayName').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
@@ -2742,7 +2755,6 @@ function setPartenaire(nom) {
   document.getElementById('changePartenaireOverlay').style.display = 'none';
   updatePartenaireDisplay();
   updateSessionPartenaire(nom);
-  showIpalleDaily();
   showToast(nom === 'seul' ? '🧑‍💼 Journée en solo' : `👥 Avec ${nom}`);
 }
 
@@ -2797,7 +2809,6 @@ async function deconnexion(){
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
   loadMissions(); majBadgeSuivi(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); } },60000);
-  if(document.getElementById('partenaireOverlay').style.display!=='flex') showIpalleDaily();
 
   // Date en français : "Sam. 28 novembre 2026"
   const now = new Date();
