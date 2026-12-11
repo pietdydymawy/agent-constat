@@ -424,42 +424,59 @@
   }
 
   function showRoleMenu(role, profile) {
-    // Menu d'accueil compact : une ligne par interface
-    document.body.style.background = 'linear-gradient(180deg,#FFF8E7 0%,#FDEBC8 100%)';
+    // Menu d'accueil chef/admin : même style que les tableaux de bord
+    document.body.style.background = '#F4F2EC';
     document.body.style.alignItems = 'flex-start';
     const c = document.querySelector('.container');
-    c.style.maxWidth = '460px';
-    const card = 'display:flex;align-items:center;gap:16px;padding:12px 18px;border-radius:20px;text-decoration:none;color:#fff;box-shadow:0 6px 18px rgba(120,90,20,0.16);text-align:left;';
-    const ico = 'width:64px;flex:0 0 64px;display:flex;align-items:center;justify-content:center;font-size:38px;line-height:1;';
-    const ttl = 'font-weight:600;font-size:17px;letter-spacing:2.5px;text-transform:uppercase;';
-    const sub = 'font-size:13px;opacity:.78;margin-top:3px;';
-    const row = (href, bg, icon, title, subtitle) => `
-      <a href="${href}" style="${card}background:${bg};">
-        <div style="${ico}">${icon}</div>
-        <div><div style="${ttl}">${title}</div><div style="${sub}">${subtitle}</div></div>
+    c.style.maxWidth = '480px';
+    const prenom = (profile && profile.prenom) ? profile.prenom : '';
+    const row = (href, accent, icon, title, subtitle) => `
+      <a href="${href}" class="rm-card" style="--ac:${accent}">
+        <div class="rm-ico">${icon}</div>
+        <div class="rm-txt"><div class="rm-title">${title}</div><div class="rm-sub">${subtitle}</div></div>
+        <svg class="rm-chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
       </a>`;
     const adminCard = role === 'admin'
-      ? row('admin.html','linear-gradient(135deg,#1A2332,#2D4A6B)','⚙️','Administration','Agents · Statistiques') : '';
+      ? row('admin.html','#192438','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1"/></svg>','Administration','Agents · Statistiques') : '';
     c.innerHTML = `
-      <div style="width:100%;display:flex;flex-direction:column;align-items:center;padding:4px 0 16px;">
-        <img src="appsac-logo.png" alt="AppSac" style="width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 6px rgba(255,255,255,0.6),0 6px 16px rgba(120,90,20,0.2);margin:4px 0 14px;">
-        <div style="font-size:21px;font-weight:500;letter-spacing:4px;text-transform:uppercase;color:#1F2933;text-align:center;">Département Constat</div>
-        <div style="font-size:12px;letter-spacing:3.5px;text-transform:uppercase;color:#9A7B1E;margin:6px 0 18px;text-align:center;">Agents constatateurs</div>
-
-        <div style="width:100%;display:flex;flex-direction:column;gap:11px;">
-          ${row('agent.html','linear-gradient(135deg,#1F4E79,#2B87C4)','<img src="badge-agent.png" alt="" style="width:64px;height:auto;">','App Agent','Terrain · Signalement · GPS')}
-          ${row('chef.html','linear-gradient(135deg,#8A6508,#B8860B)','<img src="badge-chef.png" alt="" style="width:64px;height:auto;">','Dashboard Chef','Tableau de bord équipe')}
-          ${row('pool.html','linear-gradient(135deg,#4A1A7A,#7B2FBE)','🏢','Pool administratif','Signaler un dépôt · Bureau')}
-          ${row('proprete.html','linear-gradient(135deg,#1B5230,#27AE60)','🌿','Service propreté','Dépôts du jour · Temps réel')}
-          ${adminCard}
+      <style>
+        .rm-head{width:100%;background:#192438;border-radius:18px 18px 0 0;border-bottom:3px solid #E8B84B;padding:22px 20px 20px;display:flex;align-items:center;gap:16px;}
+        .rm-head img{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,213,128,.55);flex-shrink:0;}
+        .rm-h1{font-size:20px;font-weight:800;color:#fff;letter-spacing:-.3px;}
+        .rm-h2{font-size:12px;color:#C9B27A;font-weight:600;margin-top:3px;line-height:1.35;}
+        .rm-body{width:100%;background:#fff;border:1px solid #E3DED3;border-top:none;border-radius:0 0 18px 18px;padding:18px 16px 16px;box-shadow:0 4px 18px rgba(25,36,56,.08);}
+        .rm-hello{font-size:15px;font-weight:700;color:#192438;margin:0 4px 2px;}
+        .rm-hint{font-size:12.5px;color:#6b7280;margin:0 4px 14px;}
+        .rm-list{display:flex;flex-direction:column;gap:9px;}
+        .rm-card{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid #E3DED3;border-left:4px solid var(--ac);border-radius:13px;text-decoration:none;color:#192438;background:#fff;transition:transform .15s,box-shadow .15s,background .15s;}
+        .rm-card:hover{background:#FAF8F3;box-shadow:0 3px 12px rgba(25,36,56,.1);transform:translateY(-1px);}
+        .rm-ico{width:46px;height:46px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,#fff);flex-shrink:0;}
+        .rm-txt{flex:1;min-width:0;}
+        .rm-title{font-size:15px;font-weight:700;}
+        .rm-sub{font-size:12.5px;color:#6b7280;margin-top:2px;}
+        .rm-chev{color:#B9AE98;flex-shrink:0;transition:transform .15s;}
+        .rm-card:hover .rm-chev{transform:translateX(3px);color:var(--ac);}
+        .rm-foot{display:flex;justify-content:center;margin-top:16px;}
+        .rm-out{padding:9px 22px;background:#fff;border:1px solid #D9D1C0;border-radius:10px;color:#5F6B7A;font-size:12.5px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;}
+        .rm-out:hover{background:#F4F2EC;}
+      </style>
+      <div style="width:100%;">
+        <div class="rm-head">
+          <img src="appsac-logo.png" alt="AppSac">
+          <div><div class="rm-h1">AppSac</div><div class="rm-h2">Service des Sanctions Administratives<br>Département Constat · Tournai</div></div>
         </div>
-
-        <div style="margin-top:16px;font-size:12px;color:#9A7B1E;text-align:center;line-height:1.5;">
-          💡 Raccourci : <b>3 points ⋮ → Ajouter à l'écran d'accueil</b>
+        <div class="rm-body">
+          <div class="rm-hello">Bonjour${prenom ? ' ' + prenom.replace(/[<>&"]/g,'') : ''}</div>
+          <div class="rm-hint">Choisis l'espace que tu veux ouvrir.</div>
+          <div class="rm-list">
+            ${row('agent.html','#1F4E8C','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>','App agent','Terrain · Signalement · GPS')}
+            ${row('chef.html','#B8860B','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18 M8 14v2 M12 12v4 M16 15v1"/></svg>','Tableau de bord chef','Équipe · Missions · Récap')}
+            ${row('pool.html','#6B4FA0','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18 M12 8h8v13 M4 21h16 M7 8h2 M7 12h2 M7 16h2 M15 12h2 M15 16h2"/></svg>','Pool administratif','Signaler un dépôt · Bureau')}
+            ${row('proprete.html','#157347','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"/><path d="M5 19c2-4 5-7 9-9"/></svg>','Service propreté','Dépôts du jour · Temps réel')}
+            ${adminCard}
+          </div>
+          <div class="rm-foot"><button class="rm-out" onclick="decoAdmin()">Se déconnecter</button></div>
         </div>
-        <button onclick="decoAdmin()" style="margin-top:12px;padding:9px 22px;background:transparent;border:1px solid rgba(154,123,30,0.45);border-radius:10px;color:#9A7B1E;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;">
-          Se déconnecter
-        </button>
       </div>`;
   }
 
