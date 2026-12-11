@@ -2736,6 +2736,22 @@ async function checkPartenaireOverlay() {
       return;
     }
   } catch(e) { console.warn('partenaire du jour', e); }
+  // Un collègue m'a déjà choisi comme partenaire aujourd'hui ? alors on est lié d'office (pas de question).
+  try {
+    const d = new Date();
+    const dk = `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
+    const { data, error } = await withTimeout(sb.rpc('appsac_sessions_liees'));
+    const liee = !error && (data || []).find(x => x.date_key === dk && x.agent_nom);
+    if (liee) {
+      currentPartenaire = liee.agent_nom;
+      localStorage.setItem(partenaireKey(), currentPartenaire);
+      updatePartenaireDisplay();
+      updateSessionPartenaire(currentPartenaire);
+      showToast('👥 Journée avec ' + liee.agent_nom + ' (choisi par lui)');
+      showIpalleDaily();
+      return;
+    }
+  } catch(e) { console.warn('partenaire lié', e); }
   _premiereConnexion = true;   // 1re connexion de la journée : on affichera aussi le rappel des collectes
   await loadAgentsList();
   renderAgentsLists();
