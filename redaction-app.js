@@ -391,7 +391,6 @@ function wizard(){
    <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque)?'':PLAQ_WARN}</span></div>
   <div class="f"><label for="marque">Marque</label><input type="text" id="marque" data-k="marque" value="${esc(d.marque)}" list="marques" autocomplete="off"><datalist id="marques">${MARQUES.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div>
   ${d.photos.length?`<button class="fill" id="ocr" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Lire la plaque sur la photo principale (essai)</button>`:''}
-  ${d.zoom?`<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" data-k="zoomWord" ${d.zoomWord!==false?'checked':''}> Ajouter le zoom de la plaque dans le Word, à côté de la photo</label>`:''}
   <p class="lead" style="margin-top:6px">Lecture sur l'appareil, sans envoi de la photo. Le résultat est à vérifier avant de l'utiliser.</p>`;
  }else if(nom==='Lieu'){
   const g=S.geo;
@@ -522,7 +521,7 @@ async function ouvrirLecture(){
  const d=S.d,p=d.photos[0];const blob=await blobPhoto(p);if(!blob){toast('Photo introuvable sur cet appareil');return}
  const img=await imgDe(blob);let rect=d.zoom&&d.zoom.hash===p.hash?{x:d.zoom.x,y:d.zoom.y,w:d.zoom.w,h:d.zoom.h}:null;
  const ov=document.createElement('div');ov.id='ocrbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.92);z-index:9999;display:flex;flex-direction:column;padding:12px;gap:10px;color:#fff;overflow:auto';
- ov.innerHTML=`<div style="font-weight:600">Tracez un cadre autour de la plaque arrière</div><div style="font-size:12.5px;opacity:.85">Glissez le doigt d'un coin à l'autre de la plaque. Le cadre sert aussi au zoom dans le Word.</div>
+ ov.innerHTML=`<div style="font-weight:600">Tracez un cadre autour de la plaque arrière</div><div style="font-size:12.5px;opacity:.85">Glissez le doigt d'un coin à l'autre de la plaque. Le cadre sert seulement à la lecture : le Word garde les photos d'origine.</div>
   <div id="ocrzone" style="position:relative;touch-action:none;user-select:none;align-self:center;max-width:100%"><img alt="Photo principale" style="display:block;max-width:100%;max-height:60vh"><div id="ocrrect" style="position:absolute;border:3px solid #FFD400;box-shadow:0 0 0 9999px rgba(0,0,0,.35);display:none;pointer-events:none"></div></div>
   <div id="ocrres" style="font-size:14px;min-height:22px"></div>
   <div style="display:flex;gap:8px"><button class="btn bs2" id="ocrno" style="flex:1">Fermer</button><button class="btn bp" id="ocrgo" style="flex:1">Lire la plaque</button></div>`;
@@ -540,7 +539,7 @@ async function ouvrirLecture(){
  ov.querySelector('#ocrno').onclick=fermer;
  ov.querySelector('#ocrgo').onclick=async()=>{
   if(!rect||rect.w<0.01||rect.h<0.005){res.textContent='Tracez d\'abord un cadre autour de la plaque.';return}
-  d.zoom=Object.assign({hash:p.hash},rect);if(d.zoomWord===undefined)d.zoomWord=true;
+  d.zoom=Object.assign({hash:p.hash},rect);
   res.textContent='Lecture en cours… (la première fois, le module de lecture se télécharge)';
   try{const r=await AppSacPlaque.lire(img,rect);
    journal('plaque_lue',d,{resultat:r.plaque?'proposee':r.partiel?'partielle':'non_lue'});
@@ -576,12 +575,12 @@ async function exportWord(d){
    Cloture_PV:`${nom}, Agent constatateur communal${two?' et '+a2+(abs?' '+abs:''):''}.`,
    __dateCloture:fr(d.cloture)};
   const photos=[],basses=[];for(const [k,p] of (d.photos||[]).entries()){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(!b)basses.push(k+1);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
-  if(d.zoom&&d.zoomWord!==false&&photos.length){const ph=(d.photos||[]).find(x=>x.hash===d.zoom.hash);const b=await blobPhoto(ph);if(b){try{const im=await imgDe(b);const z=await AppSacPlaque.zoom(im,d.zoom);URL.revokeObjectURL(im.src);photos.splice(1,0,{data:new Uint8Array(await z.blob.arrayBuffer()),w:z.w,h:z.h,type:'image/jpeg',dpiMin:150})}catch(err){}}}
+  // seules les photos d'origine vont dans le Word (pas de recadrage de la plaque : demande de Martin, 11/12)
   let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig);
   if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
-  journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!(d.zoom&&d.zoomWord!==false),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaquePV(d.plaque)===d.plaqueLue):''});
+  journal('word_produit',d,{signe:!!(sig),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaquePV(d.plaque)===d.plaqueLue):''});
   toast(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil : relisez-le avant utilisation');
  }catch(e){toast('Word impossible : '+(e&&e.message||e))}
 }
