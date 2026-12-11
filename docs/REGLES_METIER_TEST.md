@@ -18,10 +18,18 @@ Pour les constats Environnement et certains RGP, le cas part d'un signalement : 
 | RGP | initiales/n°/année (2 chiffres) | `MN/26/26` → suivant `MN/27/26` | numérotation propre au RGP |
 | Environnement | ENV/initiales/n° (3 chiffres)/année | `ENV/MN/027/2026` | les modèles portent le nom « mégot » mais couvrent plusieurs déchets |
 
-À confirmer : numéros stationnement inférieurs à 100 (`7005` ou `75` ?) — la version de test complète à 3 chiffres ; remise à 1 au 1er janvier ; agents ayant un code à 2 chiffres.
+Confirmé par le « Tableau Statio » de Martin (colonne `Initial` = 7, colonne `Numéro` en texte « 001 »…) : le numéro stationnement s'écrit code + n° sur 3 chiffres (`7005`). À confirmer : remise à 1 au 1er janvier ; agents ayant un code à 2 chiffres ; au-delà de 999.
 Version de test : compteur par téléphone et par compte (réglable, corrigeable). Version finale : compteur tenu par le serveur.
 
 ## Ce qui est repris des modèles
-- Stationnement : 9 modèles reçus, article, citation et phrases repris **mot pour mot** (statut `issu_modele`, non validés par la hiérarchie). Les phrases de constatation qui sont des faits (risque, chargement, signalisation, carte PMR, signal E9, gêne) ne s'ajoutent que si l'agent les coche.
+- Stationnement : 40 fichiers reçus (deux lots), soit 32 infractions distinctes ; les doublons au texte identique (Lignes Jaunes 2, PMR 2, Saillie 2, Passage piéton -3 m (2), seconde copie Trottoir / Zone de rencontre / Zone piétonne, PMR non conforme = PMR invalide) ne créent pas d'entrée supplémentaire. Pour chaque infraction, article, citation et phrases repris **mot pour mot** (statut `issu_modele`, non validés par la hiérarchie). Les phrases de constatation qui sont des faits (risque, chargement, signalisation, carte PMR, signal E9, gêne) ne s'ajoutent que si l'agent les coche.
 - RGP / Environnement : titre et article de chaque modèle ; la citation et les phrases complètes seront intégrées à réception des modèles annoncés par Martin. En attendant, constatation en texte libre.
 - Correction faite le 11/12 : la citation de l'art. 24, al. 1er, 4° de la première version de test ne correspondait pas au modèle (« 5 mètres ») ; elle reprend maintenant le texte exact du modèle (« 3 mètres »).
+
+## Particularités des modèles reprises telles quelles (à valider, voir REFERENTIEL_JURIDIQUE J9 à J14)
+- « ous avons constaté » (Bld oblique), « voir impossible », « Place Roger de le Pasture » : coquilles probables, conservées.
+- E9a ou j (30 min) : le modèle contient « (enlever la formulation inutile) ». La version de test fait choisir E9a ou E9j à l'agent au lieu de laisser la consigne dans le texte.
+- PMR non visible : en-tête Art. 25.1, 14° mais citation Art. 27 bis ; introduction sans « en service sur notre territoire ».
+- PMR 2e emplacement : la phrase « deuxième emplacement, 6 à 12 m » est une constatation à cocher.
+- Contresens : base légale reprise du modèle (Art. 23.1, 1°).
+- Les modèles .docm ont été lus comme données ; aucune macro exécutée ni reprise.

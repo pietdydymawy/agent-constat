@@ -38,6 +38,10 @@ const C_CH={k:'cCharg',label:'Aucun chargement ni déchargement constaté',txt:C
 const C_SIG={k:'cSignal',label:'Signalisation conforme en lieux et forme',txt:SIG};
 const C_RISQ={k:'cRisque',label:'Risque pour les piétons (manque de visibilité)',txt:'De ce fait, les piétons encourent un risque à cause du manque de visibilité.'};
 const CIT241='« Art. 24, al. 1er, 1°: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les trottoirs et, dans les agglomérations, sur les accotements en saillie, sauf réglementation locale. »';
+const CITBANDES='« Art. 25, 1, 9° : « Il est interdit de mettre un véhicule en stationnement sur la chaussée lorsque celle-ci est divisée en bandes de circulation, sauf aux endroits pourvus du signal E9a ou E9b. »';
+const CIT245='« Art. 24, al.1er, 5° : Il est interdit de mettre un véhicule à l’arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : Sur la chaussée, dans les passages inférieurs, dans les tunnels et sauf règlementation locale, sous les ponts. »';
+const CIT_PMR='« Art. 25.1, 14°: Il est interdit de mettre un véhicule en stationnement aux emplacements de stationnement signalés comme prévu à l\'article 70.2.1.3°, c de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique, sauf pour les véhicules utilisés par les personnes handicapées titulaires de la carte spéciale visée à l\'article 27.4.1 ou 27.4.3 de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique. »';
+const C_PMR={k:'cPmr',label:'Aucune carte PMR au pare-brise',txt:'Aucun document règlementaire ou carte d’identification « PMR » n’est apposé au pare-brise.'};
 const INF={
  trottoir:{mat:'statio',titre:'Trottoir',sous:'Modèle « Trottoir »',art:'Art. 24, al. 1er, 1°',cit:CIT241,statut:'issu_modele',
    verbe:'nous avons constaté',constat:'un véhicule stationné sur le trottoir.',conf:[C_CH]},
@@ -54,7 +58,7 @@ const INF={
    cit:'« Art. 25.1, 14°: Il est interdit de mettre un véhicule en stationnement aux emplacements de stationnement signalés comme prévu à l\'article 70.2.1.3°, c de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique, sauf pour les véhicules utilisés par les personnes handicapées titulaires de la carte spéciale visée à l\'article 27.4.1 ou 27.4.3 de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique. »',
    constat:'un véhicule stationné sur un emplacement réservé aux personnes à mobilité réduite.',
    conf:[{k:'cPmr',label:'Aucune carte PMR au pare-brise',txt:'Aucun document règlementaire ou carte d’identification « PMR » n’est apposé au pare-brise.'},C_CH,C_SIG]},
- reine_astrid:{mat:'statio',titre:'Place Reine Astrid (chaussée)',sous:'Modèle « Place Reine Astrid »',art:'Art. 24, al. 1er, 5e',statut:'issu_modele',
+ reine_astrid:{mat:'statio',titre:'Place Reine Astrid (chaussée)',sous:'Modèle « Chaussée Place Reine Astrid »',art:'Art. 24, al. 1er, 5e',statut:'issu_modele',
    cit:'« Art. 24, al. 1er, 5e: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : Sur la chaussée, dans les passages inférieurs, dans les tunnels et sauf règlementation locale, sous les ponts. »',
    constat:'qu’un véhicule était stationné sur la chaussée, place Reine Astrid.',
    conf:[{k:'cGene',label:'Gêne de la circulation (voie à double sens occupée)',txt:'Ce stationnement gênait la circulation, car le véhicule occupait une voie de circulation à double sens, entravant ainsi le passage des autres usagers.'},C_CH]},
@@ -67,7 +71,79 @@ const INF={
  zone_pietonne:{mat:'statio',titre:'Zone piétonne',sous:'Modèle « Zone de Piétonne »',art:'Art. 22sexies2',statut:'issu_modele',
    cit:'« Art. 22sexies2 : Dans les zones piétonnes, le stationnement est interdit. »',
    constat:'un véhicule stationné dans une zone piétonne.',conf:[C_CH,C_SIG]},
- contresens:{mat:'statio',titre:'Stationnement à contresens',sous:'Aucun modèle reçu',art:null,cit:null,statut:'a_fournir',constat:null,conf:[C_CH]},
+ contresens:{mat:'statio',titre:'Stationnement à contresens',sous:'Modèle « Contresens »',art:'Art. 23.1, 1°',statut:'issu_modele',
+   cit:'« Art. 23.1, 1°: Tout véhicule à l’arrêt ou en stationnement doit être rangé à droite par rapport au sens de la marche. »',
+   constat:'un véhicule stationné à contresens par rapport au sens de la marche.',conf:[C_CH]},
+ passage_3m:{mat:'statio',titre:'Passage libre de moins de 3 m',sous:'Modèle « 3m de passage »',art:'Art. 25.1, 7°',statut:'issu_modele',
+   cit:'« Art. 25.1, 7°: Lorsque la largeur du passage libre sur la chaussée serait réduite à moins de 3 mètres». »',
+   verbe:'nous avons constaté',constat:'un véhicule stationné laissant un passage libre de moins de 3 mètres.',
+   conf:[C_CH,C_SIG,{k:'cSecours',label:'Passage d\'un véhicule de secours compliqué',txt:'Nous notons que le passage d’un véhicule de secours s’avère compliqué voir impossible.'}]},
+ bus:{mat:'statio',titre:'Arrêt de bus (moins de 15 m)',sous:'Modèle « Bus »',art:'Art. 25.1, 2°',statut:'issu_modele',
+   cit:'« Art 25.1, 2°: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à moins de 15 mètres de part et d\'autre d\'un panneau indiquant un arrêt d\'autobus, de trolleybus ou de tram. »',
+   constat:'un véhicule stationné à moins de 15m d’un arrêt de bus.',conf:[C_CH,C_SIG]},
+ carrefour:{mat:'statio',titre:'Carrefour',sous:'Modèle « Carrefour »',art:'Art. 24, al.1er, 7°',statut:'issu_modele',
+   cit:'« Art. 24, al.1er, 7° : « Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement aux abords des carrefours, à moins de 5 mètres du prolongement du bord le plus rapproché de la chaussée transversale, sauf règlementation locale. »',
+   constat:'un véhicule stationné dans un carrefour.',conf:[C_CH,{k:'cGeneC',label:'Stationnement gênant pour la circulation',txt:'Le stationnement était gênant pour la circulation.'}]},
+ chaussee:{mat:'statio',titre:'Chaussée',sous:'Modèle « Chaussée »',art:'Art. 24, al.1er, 5°',cit:CIT245,statut:'issu_modele',
+   verbe:'nous avons constaté',constat:'un véhicule stationné sur la chaussée.',conf:[C_CH]},
+ chaussee_pasture:{mat:'statio',titre:'Chaussée : place Roger de la Pasture',sous:'Modèle « Chaussée - Place Roger de la Pasture »',art:'Art. 24, al.1er, 5°',cit:CIT245,statut:'issu_modele',
+   constat:'qu’un véhicule était stationné sur la chaussée, bien que celle-ci soit divisée en bandes de circulation.',
+   conf:[{k:'cEntrave',label:'Entrave à la circulation des autres véhicules',txt:'Ce stationnement entravait la circulation des autres véhicules au lieu des constatations.'},
+    {k:'cPasture',label:'Place à deux sens : libre circulation, accès et manœuvres gênés',txt:'La place Roger de le Pasture est à deux sens de circulation, et le véhicule, stationné de la sorte, empêche la libre circulation des véhicules, l’accès aux emplacements de stationnement et est susceptible de gêner les manœuvres des autres véhicules.'},C_CH]},
+ chaussee_bandes:{mat:'statio',titre:'Chaussée divisée en bandes (Avenue Delmée)',sous:'Modèle « Chaussée Avenue Delmée »',art:'Art. 25. 1,9°',statut:'issu_modele',cit:CITBANDES,
+   constat:'qu’un véhicule était stationné sur la chaussée, bien que celle-ci soit divisée en bandes de circulation.',
+   conf:[{k:'cBande',label:'Passage entravé sur la bande de circulation',txt:'Ce stationnement entravait le passage sur ladite bande de circulation.'},
+    {k:'cEvitement',label:'Zone d\'évitement matérialisée au sol',txt:'Par ailleurs, une zone d’évitement est matérialisée au sol pour marquer la séparation des bandes de circulation.'},C_CH]},
+ chaussee_doublet:{mat:'statio',titre:'Chaussée divisée en bandes (Doublet)',sous:'Modèle « Chaussée Doublet »',art:'Art. 25. 1,9°',statut:'issu_modele',cit:CITBANDES,
+   verbe:'nous avons constaté',constat:'un véhicule stationné sur la chaussée alors que celle-ci est divisée en bandes de circulation.',
+   conf:[{k:'cBande',label:'Passage entravé sur la bande de circulation',txt:'Ce stationnement entravait le passage sur ladite bande de circulation.'},C_CH]},
+ chaussee_oblique:{mat:'statio',titre:'Chaussée, non parallèle (Bld Lalaing, Bara, Léopold)',sous:'Modèle « Chaussée Bld oblique » · coquille « ous avons constaté » du modèle signalée',art:'Art. 23.2, al. 1er,2° & Art. 24, al. 1er, 5e',statut:'issu_modele',
+   cit:'« Art. 23.2, al. 1er, 2e: Tout véhicule rangé totalement ou partiellement sur la chaussée doit être placé : parallèlement au bord de la chaussée, sauf aménagement particulier des lieux »'+'<br><br>'+'« Art. 24, al. 1er, 5e: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : Sur la chaussée, dans les passages inférieurs, dans les tunnels et sauf règlementation locale, sous les ponts. »',
+   verbe:'ous avons constaté',constat:'la présence d’un véhicule stationné en partie sur la chaussée.',
+   conf:[{k:'cParallele',label:'Pas stationné parallèlement au bord',txt:'De plus, celui-ci n’était pas stationné parallèlement au bord de la chaussée.'},C_CH]},
+ dispositif:{mat:'statio',titre:'Dispositif surélevé',sous:'Modèle « Dispositif surélevé »',art:'Art. 22ter.1, 3°',statut:'issu_modele',
+   cit:'« Art. 22ter.1, 3°: Sur les voies publiques munies de dispositifs surélevés, qui sont annoncés par les signaux A14 et F87, ou qui, aux carrefours, sont seulement annoncés par un signal A14 ou qui sont situés dans une zone délimitée par les signaux F4a et F4b, l\'arrêt et le stationnement sont interdits sur ces dispositifs, sauf règlementation locale. »',
+   constat:'un véhicule stationné sur un dispositif surélevé annoncé par un signal A14.',conf:[C_CH,C_SIG]},
+ e1_riviere:{mat:'statio',titre:'Panneau E1 (rue de la Rivière)',sous:'Modèle « E1 Rivière »',art:'Art. 70.2.1',statut:'issu_modele',
+   cit:'« Art. 70.2.1: Ne pas respecter les signaux E1, E3, E5, E7 et de type E9 relatifs à l\'arrêt et au stationnement. »',
+   constat:'un véhicule stationné à un endroit où il ne respecte pas l’indication du panneau E1.',
+   conf:[{k:'cEvitE1',label:'Zone d\'évitement (passage étroit à double sens)',txt:'De plus, une zone d\'évitement a été tracée au sol afin de matérialiser l\'interdiction de stationnement dû à l\'étroitesse du passage réservé à la circulation s\'établissant dans les deux sens.'},C_CH,C_SIG]},
+ e1:{mat:'statio',titre:'Panneau E1',sous:'Modèle « E1 »',art:'Art. 70.2.1',cit:'« Art. 70.2.1: Ne pas respecter les signaux E1, E3, E5, E7 et de type E9 relatifs à l\'arrêt et au stationnement. »',statut:'issu_modele',
+   constat:'un véhicule stationné à un endroit où il ne respecte pas l’indication du panneau E1.',conf:[C_CH,C_SIG]},
+ e1_pompe:{mat:'statio',titre:'Panneau E1 avec flèche (pompe à essence)',sous:'Modèle « E1 avec flèche additionnelle (pompe à essence) »',art:'Art. 70.2.1',cit:'« Art. 70.2.1: Ne pas respecter les signaux E1, E3, E5, E7 et de type E9 relatifs à l\'arrêt et au stationnement. »',statut:'issu_modele',
+   constat:'un véhicule stationné à un endroit où il ne respecte pas l’indication du panneau E1 avec la flèche additionnelle.',
+   conf:[{k:'cPompe',label:'Gêne la vision à la sortie de la pompe à essence',txt:'Le véhicule gêne la vision des conducteurs qui quittent la pompe à essence.'},C_CH,C_SIG]},
+ e3:{mat:'statio',titre:'Panneau E3',sous:'Modèle « E3 »',art:'Art. 70.2.1',cit:'« Art. 70.2.1: Ne pas respecter les signaux E1, E3, E5, E7 et de type E9 relatifs à l\'arrêt et au stationnement. »',statut:'issu_modele',
+   constat:'un véhicule stationné à un endroit où il ne respecte pas l’indication du panneau E3.',conf:[C_CH,C_SIG]},
+ e9_30min:{mat:'statio',titre:'Panneau E9a ou E9j + G7c (30 minutes)',sous:'Modèle « E9a ou j avec panneau Ad. 30 min »',art:'Art. 70.2.1',cit:'« Art. 70.2.1: Ne pas respecter les signaux E1, E3, E5, E7 et de type E9 relatifs à l\'arrêt et au stationnement. »',statut:'issu_modele',
+   choix:{k:'panneau',label:'Panneau présent sur place',options:['E9a','E9j']},
+   constat:'un véhicule stationné à un endroit où il ne respecte pas l’indication des panneaux {choix} et G7c, prévoyant le stationnement des véhicules limité à 30 minutes.',
+   conf:[{k:'cCharg',label:'Aucun chargement ni déchargement constaté',txt:'Aucun chargement ou déchargement constaté.'},C_SIG]},
+ e9f_barge:{mat:'statio',titre:'Panneau E9f (Barge)',sous:'Modèle « E9f (Barge) »',art:'Art. 70.2.1',cit:'« Art. 70.2.1: Ne pas respecter les signaux E1, E3, E5, E7 et de type E9 relatifs à l\'arrêt et au stationnement. »',statut:'issu_modele',
+   verbe:'nous avons constaté',constat:'que le véhicule ne respectait pas la signalisation de type E9f.',
+   conf:[{k:'cE9f',label:'E9f : stationnement prévu en partie sur le trottoir',txt:'Celle-ci prévoit un stationnement en partie sur le trottoir.'},C_CH]},
+ hachure:{mat:'statio',titre:'Hachuré (îlot, zone d\'évitement)',sous:'Modèle « Hachuré »',art:'Art. 77.4',statut:'issu_modele',
+   cit:'« Art. 77.4 : Il est interdit de s\'arrêter ou de stationner sur les marques au sol des îlots directionnels et des zones d\'évitement. »',
+   constat:'un véhicule stationné alors qu’un traçage au sol l’interdit.',conf:[C_CH,C_SIG]},
+ pmr_2e:{mat:'statio',titre:'PMR : 2e emplacement (6 à 12 m)',sous:'Modèle « PMR 2ème emplacement »',art:'Art. 25.1, 14°',cit:CIT_PMR,statut:'issu_modele',
+   constat:'un véhicule stationné sur un emplacement réservé aux personnes à mobilité réduite.',
+   conf:[C_PMR,C_CH,C_SIG,{k:'c2e',label:'Sur le deuxième emplacement (6 à 12 m)',txt:'Le véhicule est stationné sur le deuxième emplacement, soit entre 6 et 12 mètres.'}]},
+ pmr_invalide:{mat:'statio',titre:'PMR : carte non valide',sous:'Modèles « PMR invalide » et « PMR non conforme » (texte identique)',art:'Art. 25.1, 14°',cit:CIT_PMR,statut:'issu_modele',
+   constat:'un véhicule stationné sur un emplacement réservé aux personnes à mobilité réduite.',
+   conf:[{k:'cPmrInv',label:'Carte PMR apposée mais non valide',txt:'Le document règlementaire ou carte d’identification « PMR » apposé au pare-brise n’est pas valide.'},C_CH,C_SIG]},
+ pmr_non_visible:{mat:'statio',titre:'PMR : carte cachée (validité invérifiable)',sous:'Modèle « PMR non visible » · en-tête Art. 25.1, 14° mais citation Art. 27 bis : à valider',art:'Art. 25.1, 14°',statut:'issu_modele',
+   cit:'« Art. 27 bis : « Ne pas avoir apposé la carte spéciale visée à l\'article 27.4.3, de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique ou le document qui y est assimilé par l\'article 27.4.1. du même arrêté sur la face interne du pare-brise, ou à défaut, sur la partie avant du véhicule mis en stationnement aux emplacements de stationnement réservés aux véhicules utilisés par les personnes handicapées. »',
+   intro:'Aux jour, heure et adresse mentionnés supra,',verbe:'nous avons constaté',constat:'un véhicule stationné sur un emplacement réservé aux personnes à mobilité réduite.',
+   conf:[{k:'cCachee',label:'Carte PMR apposée mais cachée',txt:'Une carte d’identification « PMR » est apposé au pare-brise. Cachée, nous ne pouvons pas vérifier sa validité.'},C_CH,C_SIG]},
+ parallele:{mat:'statio',titre:'Non parallèle au bord (perpendiculaire)',sous:'Modèle « Parallèle »',art:'Art. 23.2, al. 1er 2°)',statut:'issu_modele',
+   cit:'« Art. 23.2, al. 1er 2°: Tout véhicule rangé totalement ou partiellement sur la chaussée doit être placé :'+'<br>'+'2° parallèlement au bord de la chaussée, sauf aménagement particulier des lieux. »',
+   constat:'un véhicule stationné perpendiculairement au bord de la chaussée et aucun aménagement ne le permettant.',conf:[C_CH]},
+ piste_cyclable:{mat:'statio',titre:'Piste cyclable',sous:'Modèle « Piste cyclable »',art:'Art. 24, al. 1er, 2° (2)',statut:'issu_modele',
+   cit:'« Art. 24, al. 1er, 2° (2) : Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les pistes cyclables et à moins de 3 mètres de l’endroit où les cyclistes et les conducteurs de cyclomoteurs à deux roues sont obligés de quitter la piste cyclable pour circuler sur la chaussée ou de quitter la chaussée pour circuler sur la piste cyclable. »',
+   constat:'un véhicule stationné sur une piste cyclable.',conf:[C_CH,C_SIG]},
+ trottoir_obstacle:{mat:'statio',titre:'Trottoir (obstacle : passage PMR impossible)',sous:'Modèle « Trottoir (obstacle) »',art:'Art. 24, al. 1er, 1°',cit:CIT241,statut:'issu_modele',
+   constat:'un véhicule stationné sur le trottoir.',
+   conf:[{k:'cObst',label:'Aucune place pour le passage PMR / usagers faibles',txt:'Nous constatons également que le véhicule ne laisse aucune place pour le passage d’une personne à mobilité réduite et des usagers faibles obligeant, ceux-ci à emprunter la chaussée.'},C_CH]},
  // RGP et Environnement : articles repris de l'inventaire des modèles ; texte complet à intégrer dès réception des modèles.
  rgp_cartons_prop:{mat:'rgp',titre:'Cartons : suspect propriétaire',sous:'Modèle « Cartons suspect propriétaire »',art:'Art. 176 A et 176 D du RGP',statut:'a_integrer',personne:'SUSPECT',document:true},
  rgp_cartons_rue:{mat:'rgp',titre:'Cartons : suspect réside dans la rue',sous:'Modèle « Cartons suspect réside dans la rue »',art:'Art. 176 A et 176 D du RGP',statut:'a_integrer',personne:'SUSPECT',document:true},
@@ -211,7 +287,7 @@ function matiere(){
 
 function infraction(){
  const d=S.d;
- const list=Object.entries(INF).filter(([,i])=>i.mat===d.mat);
+ const list=Object.entries(INF).filter(([,i])=>i.mat===d.mat).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
  return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">
   <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)}</p>
   ${list.map(([k,i])=>`<button class="pick" data-type="${k}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
@@ -255,11 +331,12 @@ function wizard(){
   <div class="f"><label for="pAdresse">Adresse</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
   ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}`;
  }else if(nom==='Constatations'){
-  if(i.statut==='a_integrer'||d.type==='contresens'){
-   body=`<div class="note n-warn"><b>${d.type==='contresens'?'Aucun modèle « contresens » reçu.':'Texte du modèle pas encore intégré.'}</b> Rédigez la constatation pour tester le parcours. Les phrases du modèle seront reprises mot pour mot dès réception.</div>
+  if(i.statut==='a_integrer'){
+   body=`<div class="note n-warn"><b>Texte du modèle pas encore intégré.</b> Rédigez la constatation pour tester le parcours. Les phrases du modèle seront reprises mot pour mot dès réception.</div>
    <div class="f"><label for="cl">Constatation</label><textarea id="cl" data-k="constatLibre" placeholder="Décrivez ce que vous avez constaté">${esc(d.constatLibre)}</textarea></div>`;
   }else{
-   body=`<div class="card" style="margin-bottom:12px"><div class="lbl">Phrase du modèle</div>${esc(i.verbe||'avons constaté')} ${esc(i.constat)}</div>`;
+   body=`<div class="card" style="margin-bottom:12px"><div class="lbl">Phrase du modèle</div>${esc(i.verbe||'avons constaté')} ${esc(i.constat).replace('{choix}','<b>'+esc((d.choix||{})[i.choix&&i.choix.k]||'…')+'</b>')}</div>`;
+   if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
   if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
@@ -291,8 +368,9 @@ function completude(d){
   it.push([!!d.pNom&&!!d.pAdresse,'Identité et adresse de la personne','',at('Personne')]);
   if(i.document) it.push([!!d.docDesc,'Document / identifiant retrouvé','',at('Personne')]);
  }
- const libre=i.statut==='a_integrer'||d.type==='contresens';
+ const libre=i.statut==='a_integrer';
  if(libre) it.push([!!d.constatLibre,'Constatation rédigée','',at('Constatations')]);
+ if(i.choix) it.push([!!(d.choix||{})[i.choix.k],i.choix.label,'',at('Constatations')]);
  (i.conf||[]).forEach(c=>it.push([!!d.conf[c.k],'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
  it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
  it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
@@ -304,8 +382,8 @@ function confTxt(d){const i=INF[d.type]||{};return (i.conf||[]).filter(c=>d.conf
 function paper(d,brut){
  const i=INF[d.type]||{titre:'',conf:[]},two=!!d.agent2;
  const Vv=brut?((v,m)=>v?esc(v):'['+m+']'):V;
- const libre=i.statut==='a_integrer'||d.type==='contresens';
- const constat=libre?Vv(d.constatLibre,'constatation à saisir'):esc(i.constat||'');
+ const libre=i.statut==='a_integrer';
+ const constat=libre?Vv(d.constatLibre,'constatation à saisir'):(i.choix?esc(i.constat).replace('{choix}',Vv((d.choix||{})[i.choix.k],'panneau à choisir')):esc(i.constat||''));
  const cpl=d.complement?' '+Vv(d.complement):'';
  const agents=`${Vv(MOI)}${two?', '+Vv(d.agent2):''}`;
  const lieu=`${Vv(d.rue,'rue')}, ${esc(d.qual)} ${Vv(d.num,'n°')}, ${Vv(d.ville)}`;
@@ -320,7 +398,7 @@ function paper(d,brut){
   <p><b>${i.art?esc(i.art):Vv('','article à fournir par la hiérarchie')}</b></p>
   <p class="cit">${i.cit?i.cit:Vv('','citation à fournir')}</p>
   <h4>INFORMATIONS – CONSTATATIONS</h4>
-  <p>Aux jour, heure et adresse mentionnés supra, en service sur notre territoire, ${esc(i.verbe||'avons constaté')} ${constat} ${esc(confTxt(d))}${cpl}</p>
+  <p>${esc(i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,')} ${esc(i.verbe||'avons constaté')} ${constat} ${esc(confTxt(d))}${cpl}</p>
   <h4>ANNEXE(S)</h4><p>${annexes}</p>
   <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')}.</p>${sign}`;
  const ent=d.mat==='rgp'?`<h3>RAPPORT ADMINISTRATIF n° ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">REGLEMENT GENERAL DE POLICE – SANCTIONS ADMINISTRATIVES COMMUNALES</div>`
@@ -366,7 +444,9 @@ function exportExcel(){
  const wb=XLSX.utils.book_new(); let n=0;
  ['statio','rgp','env'].forEach(m=>{
   const rows=drafts.filter(d=>d.mat===m).map(d=>{const [y,mo,j]=(d.date||'').split('-');const [hh,mm]=(d.heure||'').split(':');const i=INF[d.type]||{};
-   const base={Initial:m==='statio'?CFG.codeStatio:(CFG.initiales||initialesDe(MOI)),Numéro:d.numero||'',Nom:MOI,Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||''};
+   // Stationnement : le modèle Word affiche «Initial»«Numéro» (ex. 7 + 239) → Numéro sans le code agent
+   const numSeul=m==='statio'&&CFG.codeStatio&&String(d.numero||'').startsWith(CFG.codeStatio)?String(d.numero).slice(CFG.codeStatio.length):(d.numero||'');
+   const base={Initial:m==='statio'?CFG.codeStatio:(CFG.initiales||initialesDe(MOI)),Numéro:numSeul,Nom:MOI,Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||''};
    const lieu={Ville_Village:d.ville||'',Rue_:d.rue||'',à_prox__opposé_au_:d.qual||'',N_Maison_:d.num||''};
    const ag={Nom_2e_constatateur:d.agent2||'',Pluriel_phrase_1:agentsPhrase(d),Abs:d.agent2&&d.abs2?'absent à la clôture':''};
    const fin={Infraction:i.titre||'',Photos:(d.photos||[]).length,Cloture:fr(d.cloture)};
@@ -437,6 +517,7 @@ document.addEventListener('input',e=>{
   const c=lireCfgForm();for(const m of ['statio','rgp','env']){const ex=$('#ex_'+m);if(ex)ex.textContent=formatNumero(m,c.next[m],null,c);}
   return;
  }
+ if(e.target.dataset.choix&&S.d){S.d.choix=S.d.choix||{};S.d.choix[e.target.dataset.choix]=e.target.value;render();return}
  const k=e.target.dataset.k;if(!k||!S.d)return;
  if(e.target.type==='checkbox'){if(k.startsWith('conf.'))S.d.conf[k.slice(5)]=e.target.checked;else S.d[k]=e.target.checked;render();return}
  S.d[k]=k==='plaque'?e.target.value.toUpperCase().replace(/\s+/g,''):e.target.value;

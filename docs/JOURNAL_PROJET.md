@@ -60,3 +60,11 @@
 - **Erreur corrigée** : la citation de l'art. 24, al. 1er, 4° de la v1 indiquait « 5 mètres » au lieu du texte du modèle (« 3 mètres ») ; toutes les citations stationnement sont désormais copiées depuis les modèles.
 - 9 infractions stationnement + contresens ; 7 RGP et 6 Environnement (articles seulement, textes à intégrer).
 - Tests navigateur (faux Supabase) : parcours des 3 matières, photo obligatoire, date EXIF reprise, phrases non cochées absentes, liens Corriger, numérotations, correction du numéro, export Excel (une feuille par matière), bouton Signalement invisible sans permission, préremplissage de l'adresse, aucune erreur JS. Tests d'accès précédents rejoués : OK.
+
+## 11/12/2026 — Modèles de stationnement intégrés (version de test)
+
+- Martin a envoyé 40 fichiers de modèles de stationnement (deux lots) et un nouveau « Tableau Statio ». Les originaux ne sont pas versionnés ; les .docm ont été lus comme données (aucune macro exécutée). Les modèles contenant des données réelles (ex. Contresens) n'ont servi qu'à extraire le texte type.
+- 32 infractions de stationnement disponibles, article, citation et phrases repris mot pour mot (statut `issu_modele`), faits à cocher par l'agent. Ajouts : 3 m de passage, bus, carrefour, chaussée (5 variantes), dispositif surélevé, E1, E1 rivière, E1 pompe à essence, E3, E9a/j 30 min (choix du panneau), E9f Barge, hachuré, parallèle, piste cyclable, PMR 2e emplacement / invalide / non visible, trottoir (obstacle) ; Contresens repris du modèle (Art. 23.1, 1°). Liste triée par ordre alphabétique.
+- Numéro stationnement : format `7005` confirmé par le tableau (Numéro sur 3 chiffres). L'export Excel sépare `Initial` (code agent) et `Numéro`.
+- Particularités et divergences signalées sans correction : REFERENTIEL_JURIDIQUE J9 à J14.
+- Tests navigateur (faux Supabase, données fictives) : rendu des 32 infractions toutes cases cochées (aucun « undefined/null », citations et phrases conformes), choix E9a/E9j, phrase PMR 2e emplacement, tests v2 rejoués, aucune erreur JS.
