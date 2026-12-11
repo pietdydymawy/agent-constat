@@ -135,6 +135,8 @@ function poserImage(zip,rels,ct,id,nom,ph){
  return {rels,ct};
 }
 const ajuste=(w,h,bw,bh)=>{const k=Math.min(bw/(w||4),bh/(h||3));return [Math.round((w||4)*k),Math.round((h||3)*k)]};
+// image recadrée (zoom de plaque) : jamais agrandie sous dpiMin, pour ne pas la rendre floue
+const borne=(ph,bw,bh)=>ph.dpiMin&&ph.w?[Math.min(bw,Math.round(ph.w/ph.dpiMin*914400)),Math.min(bh,Math.round(ph.h/ph.dpiMin*914400))]:[bw,bh];
 
 /* Paragraphes vides laissés en fin de zone de signature (ancienne signature retirée) : ils feraient
  * déborder la première page. Les photos commencent de toute façon sur une nouvelle page. */
@@ -178,7 +180,7 @@ function ajouterPhotos(xml,relsXml,ctXml,zip,photos){
   let ligne='';
   autres.slice(l*2,l*2+2).forEach((ph,j)=>{
    const k=2+l*2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
-   const [cx,cy]=ajuste(ph.w,ph.h,DEMI,resteH);
+   const [bw,bh]=borne(ph,DEMI,resteH);const [cx,cy]=ajuste(ph.w,ph.h,bw,bh);
    if(j===1)ligne+=`<w:r><w:t xml:space="preserve">  </w:t></w:r>`;
    ligne+=imageInline(id,cx,cy,k,'Photo');
   });

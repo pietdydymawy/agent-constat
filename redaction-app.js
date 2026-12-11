@@ -374,7 +374,7 @@ function wizard(){
  let body='';
  if(nom==='Photos'){
   body=`<div class="note n-info">Au moins <b>1 photo</b> de la preuve est obligatoire, jusqu'à ${MAX_PHOTOS}. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
-  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''}</div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
+  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…${p.px?` · ${esc(p.px)} (qualité d'origine)`:' · <b style="color:var(--orange)">qualité réduite : retirez et ajoutez à nouveau cette photo</b>'}</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''}</div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
   ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" multiple style="display:none">`:''}`;
  }else if(nom==='Agents'){
   const opts=AGENTS.filter(a=>a!==MOI);
@@ -575,10 +575,11 @@ async function exportWord(d){
    Paragraphe_1_:two?`${nom} et ${a2}, ${pl}`:`${nom}, ${pl}`,
    Cloture_PV:`${nom}, Agent constatateur communal${two?' et '+a2+(abs?' '+abs:''):''}.`,
    __dateCloture:fr(d.cloture)};
-  const photos=[];for(const p of d.photos||[]){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
-  if(d.zoom&&d.zoomWord!==false&&photos.length){const ph=(d.photos||[]).find(x=>x.hash===d.zoom.hash);const b=await blobPhoto(ph);if(b){try{const im=await imgDe(b);const z=await AppSacPlaque.zoom(im,d.zoom);URL.revokeObjectURL(im.src);photos.splice(1,0,{data:new Uint8Array(await z.blob.arrayBuffer()),w:z.w,h:z.h,type:'image/jpeg'})}catch(err){}}}
+  const photos=[],basses=[];for(const [k,p] of (d.photos||[]).entries()){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(!b)basses.push(k+1);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
+  if(d.zoom&&d.zoomWord!==false&&photos.length){const ph=(d.photos||[]).find(x=>x.hash===d.zoom.hash);const b=await blobPhoto(ph);if(b){try{const im=await imgDe(b);const z=await AppSacPlaque.zoom(im,d.zoom);URL.revokeObjectURL(im.src);photos.splice(1,0,{data:new Uint8Array(await z.blob.arrayBuffer()),w:z.w,h:z.h,type:'image/jpeg',dpiMin:150})}catch(err){}}}
   let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig);
+  if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
   journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!(d.zoom&&d.zoomWord!==false),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaquePV(d.plaque)===d.plaqueLue):''});
   toast(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil : relisez-le avant utilisation');
@@ -723,8 +724,8 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='ph'){
   const files=[...e.target.files].slice(0,MAX_PHOTOS-S.d.photos.length);
   for(const f of files){const dt=await exifDate(f);const h=await sha256(f);
-   try{const b=await photoPV(f);if(b&&h&&window.AppSacWord)await AppSacWord.Stock.poser('photos',uid+'|'+h,b)}catch(err){}
-   S.d.photos.push({date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:h,thumb:await vignette(f)});}
+   let px='';try{const b=await photoPV(f);if(b&&h&&window.AppSacWord){await AppSacWord.Stock.poser('photos',uid+'|'+h,b);const dm=await dimensions(b);px=`${dm.w} × ${dm.h} px`}}catch(err){}
+   S.d.photos.push({date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:h,px,thumb:await vignette(f)});}
   if(S.d.photos.length===1&&S.d.photos[0].date){S.d.date=S.d.photos[0].date;S.d.heure=S.d.photos[0].heure;toast('Date et heure des faits reprises de la photo (modifiable)')}
   else toast(`${files.length} photo(s) ajoutée(s), rien n'est envoyé`);
   render();
