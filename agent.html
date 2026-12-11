@@ -608,7 +608,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .mode-btn-sm{padding:12px 8px;border-radius:14px;gap:4px;box-shadow:0 1px 3px rgba(25,36,56,.15);}
 .mode-btn-icon-sm{font-size:24px;display:flex;}
 .mode-btn-title-sm{font-size:14px;}
-.btn-terrain{background:#1F4E8C;}.btn-signal{background:#9F2A2A;}.btn-planning{background:#13694A;}.btn-horaire{background:#4B3A9A;}.btn-ipalle{background:#1E7A45;}.btn-redac{background:#8A6512;}
+.btn-terrain{background:#1F4E8C;}.btn-signal{background:#9F2A2A;}.btn-planning{background:#13694A;}.btn-horaire{background:#4B3A9A;}.btn-ipalle{background:#1E7A45;}.btn-redac-sig{margin-top:8px;background:linear-gradient(135deg,#5A3E0B,#A87A1A)!important;color:#fff!important;}
+.btn-redac{background:#8A6512;}
 .mode-grid2{gap:8px;}
 
 /* onglets terrain : tout plus compact */
@@ -2913,6 +2914,18 @@ async function initAccesRedaction(){
     b.innerHTML='<span class="mode-btn-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5 M9 13h6 M9 17h4"/></svg></span>'+
       '<div><div class="mode-btn-title">Rédaction</div><div class="mode-btn-sub">Constats · Documents Word</div></div>';
     ref.parentNode.insertBefore(b, ref);
+    // Signalement : rédiger un constat RGP / Environnement à partir du cas (photo du cas + identifiant retrouvé)
+    const send=document.querySelector('#appSignalement .btn-send');
+    if(send && !document.getElementById('btnRedacSignal')){
+      const r=document.createElement('button');
+      r.id='btnRedacSignal'; r.type='button'; r.className='btn-send btn-redac-sig';
+      r.textContent='📝 Rédiger un constat (RGP / Environnement)';
+      r.onclick=()=>{
+        try{ const a=(document.getElementById('signalAddr')||{}).value||''; sessionStorage.setItem('appsac-redac-prefill', JSON.stringify({addr:a.trim()})); }catch(e){}
+        window.location.href='redaction.html?depuis=signalement';
+      };
+      send.parentNode.insertBefore(r, send.nextSibling);
+    }
   }catch(e){ /* silencieux : aucun indice affiché */ }
 }
 

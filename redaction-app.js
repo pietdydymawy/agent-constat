@@ -1,14 +1,17 @@
 // redaction-app.js — VERSION DE TEST du module Rédaction (branche feature/redaction-constats)
 // Données conservées UNIQUEMENT sur l'appareil (localStorage, par compte). Rien n'est écrit dans Supabase.
 // Seules lectures Supabase : profil de l'agent (nom) et appsac_partenaires() (liste des collègues).
-// Références légales reprises telles quelles des modèles, NON validées (statut « issu_modele »).
+// Articles, citations et phrases repris MOT POUR MOT des modèles Word (statut « issu_modele », non validés).
+// Règles métier de Martin (11/12/2026) : voir docs/REGLES_METIER_TEST.md.
 window.RedacApp = function (sb, user) {
 'use strict';
 const I={
  back:'<path d="M15 5l-7 7 7 7"/>',chev:'<path d="M9 5l7 7-7 7"/>',
  car:'<path d="M5 16h14v-4l-2-5H7l-2 5v4z"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="16" cy="16.5" r="1.5"/>',
  leaf:'<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l7-7"/>',
- doc:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6 M9 13h6 M9 17h3"/>'
+ rgp:'<path d="M4 21V5l8-2v18 M12 8h8v13 M8 7v.01 M8 11v.01 M8 15v.01 M16 12v.01 M16 16v.01"/>',
+ doc:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6 M9 13h6 M9 17h3"/>',
+ cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
 };
 const ic=(k,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -17,43 +20,127 @@ const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const nowT=()=>{const d=new Date();return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const fr=iso=>{if(!iso)return '';const [y,m,d]=iso.split('-');return `${d}/${m}/${y}`};
+const clone=o=>JSON.parse(JSON.stringify(o));
 
-/* Article et citation repris tels quels des modèles (statut issu_modele, non vérifiés par la hiérarchie). */
-const CIT24='« Art. 24, al. 1er, 4° (2) : Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, en particulier : sur les passages pour piétons, sur les passages pour cyclistes et conducteurs de cyclomoteurs à deux roues et sur la chaussée à moins de 5 mètres en deçà de ces passages ; »';
+/* ── Matières ── */
+const MAT={
+ statio:{nom:'Stationnement',sous:'Code de la route + RGP art. 250',ic:'car',ac:'#1F4E8C'},
+ rgp:{nom:'Règlement général de police',sous:'Cartons, dépôts sauvages, entretien',ic:'rgp',ac:'#6B4FA0'},
+ env:{nom:'Environnement',sous:'Délinquance environnementale (mégots, dépôts…)',ic:'leaf',ac:'#157347'}
+};
+const MAX_PHOTOS=5;
+
+/* ── Référentiel des infractions (textes tels quels des modèles) ── */
+const INTRO_SA='Règlement Général de Police de Tournai Art.250<br>Arrêté-Royal du 01/12/75 portant règlement général sur la police de circulation routière et de l’usage de la voie publique (Code de la Route) :';
+const CH='Aucun chargement ou déchargement n’a été constaté.';
+const SIG='Signalisation conforme en lieux et forme.';
+const C_CH={k:'cCharg',label:'Aucun chargement ni déchargement constaté',txt:CH};
+const C_SIG={k:'cSignal',label:'Signalisation conforme en lieux et forme',txt:SIG};
+const C_RISQ={k:'cRisque',label:'Risque pour les piétons (manque de visibilité)',txt:'De ce fait, les piétons encourent un risque à cause du manque de visibilité.'};
+const CIT241='« Art. 24, al. 1er, 1°: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les trottoirs et, dans les agglomérations, sur les accotements en saillie, sauf réglementation locale. »';
 const INF={
- pp_dessus:{titre:'Passage piéton : sur le passage',sous:'Modèle « Passage Piéton Dessus »',art:'Art. 24, al. 1er, 4° (2)',cit:CIT24,statut:'issu_modele',
-   constat:'un véhicule stationné sur un passage piéton.',risque:true},
- pp_3m:{titre:'Passage piéton : à moins de 3 m',sous:'Modèle « Passage Piéton -3 m »',art:'Art. 24, al. 1er, 4° (2)',cit:CIT24,statut:'issu_modele',
-   constat:'un véhicule stationné à moins de trois mètres d’un passage piéton.',risque:true},
- contresens:{titre:'Stationnement à contresens',sous:'Aucun modèle reçu',art:null,cit:null,statut:'a_fournir',constat:null,risque:false}
+ trottoir:{mat:'statio',titre:'Trottoir',sous:'Modèle « Trottoir »',art:'Art. 24, al. 1er, 1°',cit:CIT241,statut:'issu_modele',
+   verbe:'nous avons constaté',constat:'un véhicule stationné sur le trottoir.',conf:[C_CH]},
+ pp_dessus:{mat:'statio',titre:'Passage piéton : sur le passage',sous:'Modèle « Passage Piéton Dessus »',art:'Art. 24, al. 1er, 4° (2)',statut:'issu_modele',
+   cit:'« Art. 24, al. 1er, 4° (2) : Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les passages pour piétons, sur les passages pour cyclistes et conducteurs de cyclomoteurs à deux roues et sur la chaussée à moins de 3 mètres en deçà de ces passages. »',
+   constat:'un véhicule stationné sur un passage piéton.',conf:[C_RISQ,C_CH,C_SIG]},
+ pp_3m:{mat:'statio',titre:'Passage piéton : à moins de 3 m',sous:'Modèle « Passage Piéton -3 m »',art:'Art. 24, al. 1er, 4° (2)',statut:'issu_modele',
+   cit:'« Art. 24, al. 1er, 4° (2): Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les passages pour piétons, sur les passages pour cyclistes et conducteurs de cyclomoteurs à deux roues et sur la chaussée à moins de 3 mètres en deçà de ces passages. »',
+   constat:'un véhicule stationné à moins de trois mètres d’un passage piéton.',conf:[C_RISQ,C_CH,C_SIG]},
+ lignes_jaunes:{mat:'statio',titre:'Ligne jaune discontinue',sous:'Modèle « Lignes Jaunes »',art:'Art. 25.1, 10°',statut:'issu_modele',
+   cit:'« Art. 25.1, 10° : Il est interdit de mettre un véhicule en stationnement : sur la chaussée, le long de la ligne discontinue de couleur jaune, prévue à l’article 75.1.2°de l’arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l’usage de la voie publique. »',
+   constat:'un véhicule stationné sur la rue le long d’une ligne discontinue de couleur jaune.',conf:[C_SIG,C_CH]},
+ pmr:{mat:'statio',titre:'Emplacement PMR',sous:'Modèle « PMR »',art:'Art. 25.1, 14°',statut:'issu_modele',
+   cit:'« Art. 25.1, 14°: Il est interdit de mettre un véhicule en stationnement aux emplacements de stationnement signalés comme prévu à l\'article 70.2.1.3°, c de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique, sauf pour les véhicules utilisés par les personnes handicapées titulaires de la carte spéciale visée à l\'article 27.4.1 ou 27.4.3 de l\'arrêté royal du 1er décembre 1975 portant règlement général sur la police de la circulation routière et de l\'usage de la voie publique. »',
+   constat:'un véhicule stationné sur un emplacement réservé aux personnes à mobilité réduite.',
+   conf:[{k:'cPmr',label:'Aucune carte PMR au pare-brise',txt:'Aucun document règlementaire ou carte d’identification « PMR » n’est apposé au pare-brise.'},C_CH,C_SIG]},
+ reine_astrid:{mat:'statio',titre:'Place Reine Astrid (chaussée)',sous:'Modèle « Place Reine Astrid »',art:'Art. 24, al. 1er, 5e',statut:'issu_modele',
+   cit:'« Art. 24, al. 1er, 5e: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : Sur la chaussée, dans les passages inférieurs, dans les tunnels et sauf règlementation locale, sous les ponts. »',
+   constat:'qu’un véhicule était stationné sur la chaussée, place Reine Astrid.',
+   conf:[{k:'cGene',label:'Gêne de la circulation (voie à double sens occupée)',txt:'Ce stationnement gênait la circulation, car le véhicule occupait une voie de circulation à double sens, entravant ainsi le passage des autres usagers.'},C_CH]},
+ saillie:{mat:'statio',titre:'Stationnement en saillie',sous:'Modèle « Saillie »',art:'Art. 24, al. 1er, 1°',cit:CIT241,statut:'issu_modele',
+   constat:'que le véhicule était stationné en saillie sur l’accotement,',
+   conf:[{k:'cE9',label:'Aucun signal E9e ou E9f ne l\'autorise',txt:'alors qu’aucune signalisation de type E9e ou E9f ne l’autorise à l’endroit des faits.'},C_CH,C_SIG]},
+ zone_rencontre:{mat:'statio',titre:'Zone de rencontre / résidentielle',sous:'Modèle « Zone de rencontre » (la citation vise les zones résidentielles : à valider)',art:'Art. 22bis 4° a)',statut:'issu_modele',
+   cit:'« Art. 22 bis, 4° a) : Dans les zones résidentielles, le stationnement est interdit, sauf :<br>- aux emplacements qui sont délimités par des marques routières ou un revêtement de couleur différente et sur lesquels est reproduite la lettre « P » ;<br>- aux endroits où un signal routier l’autorise». »',
+   constat:'un véhicule stationné en dehors d’un emplacement tracé au sol.',conf:[C_CH,C_SIG]},
+ zone_pietonne:{mat:'statio',titre:'Zone piétonne',sous:'Modèle « Zone de Piétonne »',art:'Art. 22sexies2',statut:'issu_modele',
+   cit:'« Art. 22sexies2 : Dans les zones piétonnes, le stationnement est interdit. »',
+   constat:'un véhicule stationné dans une zone piétonne.',conf:[C_CH,C_SIG]},
+ contresens:{mat:'statio',titre:'Stationnement à contresens',sous:'Aucun modèle reçu',art:null,cit:null,statut:'a_fournir',constat:null,conf:[C_CH]},
+ // RGP et Environnement : articles repris de l'inventaire des modèles ; texte complet à intégrer dès réception des modèles.
+ rgp_cartons_prop:{mat:'rgp',titre:'Cartons : suspect propriétaire',sous:'Modèle « Cartons suspect propriétaire »',art:'Art. 176 A et 176 D du RGP',statut:'a_integrer',personne:'SUSPECT',document:true},
+ rgp_cartons_rue:{mat:'rgp',titre:'Cartons : suspect réside dans la rue',sous:'Modèle « Cartons suspect réside dans la rue »',art:'Art. 176 A et 176 D du RGP',statut:'a_integrer',personne:'SUSPECT',document:true},
+ rgp_depot_prop:{mat:'rgp',titre:'Dépôt sauvage : propriétaire',sous:'Modèle « Dépôt sauvage propriétaire »',art:'Art. 176 D du RGP',statut:'a_integrer',personne:'SUSPECT',document:true},
+ rgp_depot_rue:{mat:'rgp',titre:'Dépôt sauvage : suspect réside dans la rue',sous:'Modèle « Dépôt sauvage suspect réside dans la rue »',art:'Art. 176 D du RGP',statut:'a_integrer',personne:'SUSPECT',document:true},
+ rgp_terrain_loc:{mat:'rgp',titre:'Entretien de terrain : locataire',sous:'Modèle « Entretien terrain locataire »',art:'Art. 166 du RGP',statut:'a_integrer',personne:'PERSONNE IDENTIFIEE',document:false},
+ rgp_terrain_prop:{mat:'rgp',titre:'Entretien de terrain : propriétaire',sous:'Modèle « Entretien terrain propriétaire »',art:'Art. 166 du RGP',statut:'a_integrer',personne:'PERSONNE IDENTIFIEE',document:false},
+ rgp_trottoir_prop:{mat:'rgp',titre:'Entretien de trottoir : propriétaire',sous:'Modèle « Entretien trottoir propriétaire »',art:'Art. 50 et 148 du RGP',statut:'a_integrer',personne:'PERSONNE IDENTIFIEE',document:false},
+ env_megot:{mat:'env',titre:'Mégot / abandon de petits déchets',sous:'Modèle « Mégot » (plusieurs déchets possibles)',art:'Art. 1er, 2° du Règlement relatif à la délinquance environnementale',statut:'a_integrer',personne:'CONTREVENANT',document:false},
+ env_depot_sans_rn:{mat:'env',titre:'Dépôt sauvage : absence de RN',sous:'Modèle 16',art:'Art. 1er, 2° du Règlement relatif à la délinquance environnementale',statut:'a_integrer',personne:'SUSPECT',document:true},
+ env_depot_loc:{mat:'env',titre:'Dépôt sauvage : locataire',sous:'Modèle 17',art:'Art. 1er, 2° du Règlement relatif à la délinquance environnementale',statut:'a_integrer',personne:'SUSPECT',document:true},
+ env_depot_ident:{mat:'env',titre:'Dépôt sauvage : personne identifiée',sous:'Modèle 18',art:'Art. 1er, 2° du Règlement relatif à la délinquance environnementale',statut:'a_integrer',personne:'PERSONNE IDENTIFIEE',document:true},
+ env_depot_prop:{mat:'env',titre:'Dépôt sauvage : propriétaire',sous:'Modèle 19',art:'Art. 1er, 2° du Règlement relatif à la délinquance environnementale',statut:'a_integrer',personne:'SUSPECT',document:true},
+ env_egouts:{mat:'env',titre:'Introduction de matières dans les égouts',sous:'Modèle 20 (texte du modèle à vérifier)',art:'Art. 2.1° du Règlement relatif à la délinquance environnementale',statut:'a_integrer',personne:'CONTREVENANT',document:false}
 };
 const VILLES=['Tournai','Barry','Beclers','Blandain','Chercq','Ere','Esplechin','Froidmont','Froyennes','Gaurain-Ramecroix','Havinnes','Hertain','Kain','Lamain','Marquain','Maulde','Melles','Mont-Saint-Aubert','Mourcourt','Orcq','Quartes','Ramegnies-Chin','Rumillies','Saint-Maur','Templeuve','Thimougies','Vaulx','Vezon','Warchin','Willemeau'];
 const MARQUES=['Alfa Romeo','Audi','BMW','Citroën','Cupra','Dacia','DS','Fiat','Ford','Honda','Hyundai','Jaguar','Jeep','Kia','Land Rover','Lexus','Mazda','Mercedes-Benz','MG','Mini','Mitsubishi','Nissan','Opel','Peugeot','Porsche','Renault','Seat','Skoda','Smart','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo'];
-const DEMO={plaque:'1-DEM-001',marque:'Voiture fictive',ville:'Tournai',rue:'Rue de l\'Exemple',qual:'à proximité du',num:'12'};
+const DEMO={plaque:'1-DEM-001',marque:'Voiture fictive',ville:'Tournai',rue:'Rue de l\'Exemple',qual:'à proximité du',num:'12',
+ pNom:'EXEMPLE',pPrenom:'Personne',pAdresse:'Rue Imaginaire 1, 7500 Tournai',docDesc:'un courrier fictif au nom de la personne'};
+
+/* ── Stockage local (par compte) ── */
 const uid=(user&&user.id)||'anon';
-const K_DRAFTS='appsac-redac-test-brouillons-'+uid, K_BIN='appsac-redac-test-binome-'+uid, K_NUM='appsac-redac-test-numero-'+uid;
+const K_DRAFTS='appsac-redac-test-brouillons-'+uid, K_BIN='appsac-redac-test-binome-'+uid, K_CFG='appsac-redac-test-reglages-'+uid;
 let MOI='Agent', AGENTS=[];
-let S={view:'redac',step:0,d:null,geo:null};
 let drafts=[];try{drafts=JSON.parse(localStorage.getItem(K_DRAFTS)||'[]')}catch(e){}
-const saveDrafts=()=>{try{localStorage.setItem(K_DRAFTS,JSON.stringify(drafts))}catch(e){toast('Stockage du téléphone plein ou bloqué')}};
+// anciens brouillons de la première version de test (sans matière)
+drafts.forEach(d=>{if(!d.mat)d.mat='statio';if(!d.photos||!Array.isArray(d.photos))d.photos=[];if(!d.conf)d.conf={cRisque:!!d.cRisque,cCharg:!!d.cCharg,cSignal:!!d.cSignal};});
+const saveDrafts=()=>{try{localStorage.setItem(K_DRAFTS,JSON.stringify(drafts));return true}catch(e){toast('Mémoire du téléphone pleine : supprimez des brouillons ou des photos');return false}};
+let CFG={codeStatio:'',initiales:'',next:{statio:1,rgp:1,env:1}};
+try{const c=JSON.parse(localStorage.getItem(K_CFG)||'{}');CFG=Object.assign(CFG,c);CFG.next=Object.assign({statio:1,rgp:1,env:1},c.next||{})}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem(K_CFG,JSON.stringify(CFG))}catch(e){}};
 const lastBinome=()=>{try{return localStorage.getItem(K_BIN)||''}catch(e){return ''}};
 const binomeDuJour=()=>{try{const p=localStorage.getItem('agent_partenaire');return p&&p!=='seul'?p:''}catch(e){return ''}};
-const prochainNumero=()=>{let n=1;try{n=parseInt(localStorage.getItem(K_NUM)||'1',10)||1}catch(e){}return n};
+const initialesDe=n=>String(n||'').split(/[\s-]+/).filter(Boolean).map(w=>w[0].toUpperCase()).join('').slice(0,3);
 
-const blank=type=>{
+/* ── Numérotation (règles de Martin) ──
+   Stationnement : code agent + n° d'ordre de l'année   ex. 7239 (agent 7, 239e constat)
+   RGP           : initiales/n°/année sur 2 chiffres     ex. MN/27/26
+   Environnement : ENV/initiales/n° sur 3 chiffres/année ex. ENV/MN/027/2026 */
+function formatNumero(mat,n,iso,cfg){
+ cfg=cfg||CFG;
+ const y=(iso||today()).slice(0,4), ini=cfg.initiales||initialesDe(MOI);
+ if(mat==='statio') return (cfg.codeStatio||'?')+String(n).padStart(3,'0');
+ if(mat==='rgp') return `${ini}/${n}/${y.slice(2)}`;
+ return `ENV/${ini}/${String(n).padStart(3,'0')}/${y}`;
+}
+
+/* ── État ── */
+const params=new URLSearchParams(location.search);
+const DEPUIS_SIG=params.get('depuis')==='signalement';
+let prefill=null; try{prefill=JSON.parse(sessionStorage.getItem('appsac-redac-prefill')||'null');sessionStorage.removeItem('appsac-redac-prefill')}catch(e){}
+let S={view:DEPUIS_SIG?'matiere':'redac',step:0,d:null,geo:null};
+
+const blank=mat=>{
  const b=binomeDuJour()||lastBinome();
- return {id:Date.now(),type,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),plaque:'',marque:'',ville:'Tournai',rue:'',qual:'à proximité du',num:'',
-  cRisque:false,cCharg:false,cSignal:false,photos:false,nbPhotos:0,photoInfos:[],constatLibre:'',cloture:today(),numero:''};
+ return {id:Date.now(),mat,type:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),
+  plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du',num:'',
+  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
+function steps(d){
+ const base=['Photos','Agents','Faits','Lieu'];
+ if(d.mat!=='statio') base.push('Personne');
+ return base.concat(['Constatations','Aperçu']);
+}
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
 function go(v,extra){Object.assign(S,{view:v},extra||{});render();window.scrollTo(0,0)}
 
-/* ── Plaque belge : 1-ABC-123 (depuis 2010) ou ABC-123 (ancien format) ── */
+/* ── Contrôles ── */
 const PLAQ_WARN='Format belge inattendu (1-ABC-123 ou ABC-123). Vérifiez, ou ignorez pour une plaque étrangère.';
 const plaqueOk=p=>/^[1-9]-?[A-Z]{3}-?\d{3}$/.test(p)||/^[A-Z]{3}-?\d{3}$/.test(p);
 
-/* ── Date de prise de vue (EXIF DateTimeOriginal), lue localement, sans envoi ── */
+/* ── Photos : date EXIF, empreinte, vignette (tout sur l'appareil) ── */
 async function exifDate(file){
  try{
   const buf=new DataView(await file.slice(0,262144).arrayBuffer());
@@ -84,136 +171,181 @@ async function exifDate(file){
 async function sha256(file){
  try{const h=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}catch(e){return ''}
 }
+function vignette(file){
+ return new Promise(res=>{
+  const url=URL.createObjectURL(file), img=new Image();
+  img.onload=()=>{const k=Math.min(1,360/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);try{res(c.toDataURL('image/jpeg',0.6))}catch(e){res('')}};
+  img.onerror=()=>{URL.revokeObjectURL(url);res('')};
+  img.src=url;
+ });
+}
+const ROLE_PHOTO=['Photo du cas (preuve)','Photo de l\'identifiant retrouvé'];
+const rolePhoto=(d,k)=>d.depuisSignalement&&k<2?ROLE_PHOTO[k]:`Photo ${k+1}`;
+const thumbOk=u=>/^data:image\/jpeg;base64,/.test(u||'');
 
 /* ── Écrans ── */
 function redac(){
- const list=drafts.length?drafts.map(d=>{const i=INF[d.type]||{titre:d.type};const c=completude(d);return `<button class="pick" data-open="${esc(d.id)}"><span style="color:var(--blue)">${ic('doc')}</span><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">n° '+esc(d.numero)+'</span>':''}</div><div class="s">${esc(d.plaque||'Plaque non saisie')} · ${esc(fr(d.date))} · <span style="color:${c.ok===c.total?'var(--green)':'var(--orange)'}">${c.ok}/${c.total} complet</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
+ const list=drafts.length?drafts.map(d=>{const i=INF[d.type]||{titre:'Infraction à choisir'};const c=completude(d);const m=MAT[d.mat]||MAT.statio;return `<button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc(d.plaque||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  return `<div class="scr">
   <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
-  ${drafts.length?`<button class="pick" id="xlsx"><div><div class="t">Exporter en Excel (publipostage)</div><div class="s">Fichier créé sur l'appareil, colonnes = champs de fusion Word</div></div></button>`:''}
-  <details class="card"><summary class="lbl" style="cursor:pointer">Réglages de test</summary>
-   <div class="f" style="margin-top:8px"><label for="numdep">Prochain numéro de constat (essai)</label><input type="text" inputmode="numeric" id="numdep" value="${prochainNumero()}"></div>
-   <button class="btn bs2" id="savenum" style="width:100%">Enregistrer le numéro de départ</button>
-   <p class="lead" style="margin-top:8px">Dans la version finale, la numérotation sera gérée par le serveur (pas de doublon entre agents).</p>
+  ${drafts.length?`<button class="pick" id="xlsx"><div><div class="t">Exporter en Excel (publipostage)</div><div class="s">Une feuille par matière, créée sur l'appareil</div></div></button>`:''}
+  <details class="card" ${!CFG.codeStatio?'open':''}><summary class="lbl" style="cursor:pointer">Mes numéros de constat</summary>
+   <div class="row" style="margin-top:8px"><div class="f"><label for="codeStatio">Code agent (stationnement)</label><input type="text" inputmode="numeric" id="codeStatio" value="${esc(CFG.codeStatio)}" placeholder="ex. 7"></div>
+    <div class="f"><label for="initiales">Initiales (RGP / Env.)</label><input type="text" id="initiales" value="${esc(CFG.initiales||initialesDe(MOI))}" style="text-transform:uppercase"></div></div>
+   <div class="lbl">Prochain numéro par matière</div>
+   ${['statio','rgp','env'].map(m=>`<div class="f"><label for="next_${m}">${MAT[m].nom} → <span id="ex_${m}">${esc(formatNumero(m,CFG.next[m]))}</span></label><input type="text" inputmode="numeric" id="next_${m}" value="${esc(CFG.next[m])}"></div>`).join('')}
+   <button class="btn bs2" id="savecfg" style="width:100%">Enregistrer</button>
+   <p class="lead" style="margin-top:8px">Version de test : compteur propre à ce téléphone. Dans la version finale, il sera tenu par le serveur (pas de doublon).</p>
    ${drafts.length?'<button class="btn bs2" id="purge" style="width:100%;margin-top:8px;color:var(--red)">Effacer tous mes brouillons de test</button>':''}
   </details>
  </div><div class="bar"><button class="btn bg" data-go="matiere">+ Nouveau constat</button></div>`}
 
 function matiere(){
+ const opts=DEPUIS_SIG?['rgp','env']:['statio','rgp','env'];
  return `<button class="back" data-go="redac">${ic('back')}Mes constats</button><div class="scr">
-  <h2>Quelle matière ?</h2><p class="lead">La version de test couvre seulement le stationnement.</p>
-  <button class="pick" data-go="infraction"><span style="color:var(--blue)">${ic('car')}</span><div><div class="t">Stationnement</div><div class="s">Code de la route + RGP art. 250</div></div><span class="chev">${ic('chev')}</span></button>
-  <button class="pick" disabled><span>${ic('doc')}</span><div><div class="t">Règlement général de police <span class="tag t-mut">Plus tard</span></div><div class="s">Cartons, dépôts, entretien</div></div></button>
-  <button class="pick" disabled><span>${ic('leaf')}</span><div><div class="t">Environnement <span class="tag t-mut">Plus tard</span></div><div class="s">Délinquance environnementale</div></div></button>
+  <h2>Quelle matière ?</h2><p class="lead">${DEPUIS_SIG?'Depuis un signalement : photo du cas et photo de l\'identifiant retrouvé.':'Un constat appartient à une seule matière.'}</p>
+  ${opts.map(m=>`<button class="pick" data-mat="${m}" style="border-left:5px solid ${MAT[m].ac}"><span style="color:${MAT[m].ac}">${ic(MAT[m].ic)}</span><div><div class="t">${MAT[m].nom}</div><div class="s">${MAT[m].sous}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
 function infraction(){
- const b=(k,tag)=>{const i=INF[k];return `<button class="pick" data-new="${k}"><div><div class="t">${esc(i.titre)}${tag}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`};
- return `<button class="back" data-go="matiere">${ic('back')}Matière</button><div class="scr">
-  <h2>Quelle infraction ?</h2><p class="lead">Stationnement</p>
-  ${b('pp_dessus','')}${b('pp_3m','')}${b('contresens','<span class="tag t-red">Modèle à fournir</span>')}
+ const d=S.d;
+ const list=Object.entries(INF).filter(([,i])=>i.mat===d.mat);
+ return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">
+  <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)}</p>
+  ${list.map(([k,i])=>`<button class="pick" data-type="${k}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
-const STEPS=['Agents','Faits','Lieu','Constatations','Aperçu'];
 function wizard(){
- const d=S.d,i=INF[d.type],st=S.step;
- const bars=STEPS.map((n,k)=>`<i class="${k<st?'done':k===st?'on':''}"></i>`).join('');
+ const d=S.d,i=INF[d.type]||{titre:'Infraction à choisir',conf:[]},ST=steps(d),st=S.step,nom=ST[st];
+ const bars=ST.map((n,k)=>`<i class="${k<st?'done':k===st?'on':''}"></i>`).join('');
  let body='';
- if(st===0){
+ if(nom==='Photos'){
+  body=`<div class="note n-info">Au moins <b>1 photo</b> de la preuve est obligatoire, jusqu'à ${MAX_PHOTOS}. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
+  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…</span></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
+  ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" style="display:none">`:''}`;
+ }else if(nom==='Agents'){
   const opts=AGENTS.filter(a=>a!==MOI);
   if(d.agent2&&!opts.includes(d.agent2)) opts.unshift(d.agent2);
   body=`<div class="f"><label>Agent constatateur</label><input type="text" value="${esc(MOI)}" disabled></div>
   <div class="f"><label for="agent2">Second agent présent lors des faits</label><select id="agent2" data-k="agent2"><option value="">Aucun</option>${opts.map(a=>`<option ${d.agent2===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
   ${!AGENTS.length?'<div class="note n-warn">Liste des collègues indisponible (hors connexion ?).</div>':''}
-  ${d.agent2?chk('abs2',`${esc(d.agent2)} est absent à la clôture`,'Jamais déduit automatiquement : à cocher seulement si c\'est le cas.'):''}
-  <div class="note n-info">Proposé d'office : votre binôme du jour, sinon le dernier collègue choisi. Le texte passe seul au pluriel quand un second agent est choisi.</div>`;
- }else if(st===1){
-  const pOk=!d.plaque||plaqueOk(d.plaque);
+  ${d.agent2?chkHtml('abs2',d.abs2,`${esc(d.agent2)} est absent à la clôture`,'Jamais déduit automatiquement : à cocher seulement si c\'est le cas.'):''}
+  <div class="note n-info">Proposé d'office : votre binôme du jour, sinon le dernier collègue choisi.</div>`;
+ }else if(nom==='Faits'){
   body=`<div class="lbl">Moment des faits</div><div class="row"><div class="f"><label for="date">Date</label><input type="date" id="date" data-k="date" value="${esc(d.date)}"></div><div class="f"><label for="heure">Heure</label><input type="time" id="heure" data-k="heure" value="${esc(d.heure)}"></div></div>
-  <div class="f"><label for="ph">Photo(s) du véhicule</label><input type="file" id="ph" accept="image/*" multiple></div>
-  <div id="phinfo">${photoInfoHtml(d)}</div>
-  <div class="lbl">Véhicule</div><div class="f"><label for="plaque">Immatriculation</label><input type="text" id="plaque" data-k="plaque" value="${esc(d.plaque)}" placeholder="ex. 1-ABC-123" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
-   <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${pOk?'':PLAQ_WARN}</span></div>
+  ${d.photos.some(p=>p.date)?'<p class="lead">À l\'étape Photos, « Utiliser comme date des faits » reprend la date d\'une photo.</p>':''}`;
+  if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div><div class="f"><label for="plaque">Immatriculation</label><input type="text" id="plaque" data-k="plaque" value="${esc(d.plaque)}" placeholder="ex. 1-ABC-123" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
+   <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque)?'':PLAQ_WARN}</span></div>
   <div class="f"><label for="marque">Marque</label><input type="text" id="marque" data-k="marque" value="${esc(d.marque)}" list="marques" autocomplete="off"><datalist id="marques">${MARQUES.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div>
-  <div class="note n-info">La lecture automatique de la plaque sur la photo (OCR sur l'appareil) n'est pas encore dans cette version de test.</div>`;
- }else if(st===2){
+  <div class="note n-info">La lecture automatique de la plaque sur la photo (sur l'appareil) arrive dans une prochaine version.</div>`;
+ }else if(nom==='Lieu'){
   const g=S.geo;
   body=`<button class="fill" id="geo" style="border-color:var(--blue);color:var(--blue)">📍 Proposer l'adresse d'après ma position</button>
   ${g?`<div class="note ${g.err?'n-warn':'n-info'}">${g.err?esc(g.err):`Proposition : <b>${esc(g.rue)} ${esc(g.num)}</b>, ${esc(g.ville)}<br><button class="btn bp" id="geook" style="margin-top:8px;width:100%">Utiliser cette adresse</button>`}</div>`:''}
   <div class="f"><label for="ville">Ville / village</label><select id="ville" data-k="ville">${(VILLES.includes(d.ville)?VILLES:[d.ville,...VILLES]).map(v=>`<option ${d.ville===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
   <div class="f"><label for="rue">Rue</label><input type="text" id="rue" data-k="rue" value="${esc(d.rue)}"></div>
-  <div class="row3"><div class="f"><label for="qual">Position</label><select id="qual" data-k="qual">${['à proximité du','opposé au'].map(v=>`<option ${d.qual===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label for="num">N°</label><input type="text" id="num" data-k="num" value="${esc(d.num)}" inputmode="numeric"></div></div>
-  <div class="note n-info">La position n'est utilisée que si vous appuyez sur le bouton (même service d'adresse que l'écran Agent Terrain). L'adresse proposée doit toujours être confirmée.</div>`;
- }else if(st===3){
-  body=(d.type==='contresens'?`<div class="note n-warn"><b>Aucun modèle « contresens » reçu.</b> La base légale et la phrase de constatation restent « à fournir ». Écrivez votre constatation ci-dessous pour tester le parcours.</div>
-   <div class="f"><label for="cl">Constatation (texte libre)</label><textarea id="cl" data-k="constatLibre" placeholder="Décrivez ce que vous avez constaté">${esc(d.constatLibre)}</textarea></div>`:
-   `<div class="card" style="margin-bottom:12px"><div class="lbl">Phrase du modèle</div>avons constaté ${esc(i.constat)}</div>`)
-  +`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`
-  +(i.risque?chk('cRisque','Risque pour les piétons (manque de visibilité)','« De ce fait, les piétons encourent un risque… »'):'')
-  +chk('cCharg','Aucun chargement ni déchargement constaté','« Aucun chargement ou déchargement n\'a été constaté. »')
-  +chk('cSignal','Signalisation conforme en lieux et forme','« Signalisation conforme en lieux et forme. »')
-  +`<div class="lbl" style="margin-top:8px">Annexes</div>`+chk('photos','Photographie(s) du véhicule jointe(s)','Sinon l\'annexe affiche « Néant ».');
+  <div class="row3"><div class="f"><label for="qual">Position</label><select id="qual" data-k="qual">${['à proximité du','opposé au','devant le'].map(v=>`<option ${d.qual===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label for="num">N°</label><input type="text" id="num" data-k="num" value="${esc(d.num)}" inputmode="numeric"></div></div>
+  <div class="note n-info">La position n'est utilisée que si vous appuyez sur le bouton. L'adresse proposée doit toujours être confirmée.</div>`;
+ }else if(nom==='Personne'){
+  body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
+  <div class="lbl">${esc(i.personne||'Personne')}</div>
+  <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
+  <div class="f"><label for="pAdresse">Adresse</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
+  ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}`;
+ }else if(nom==='Constatations'){
+  if(i.statut==='a_integrer'||d.type==='contresens'){
+   body=`<div class="note n-warn"><b>${d.type==='contresens'?'Aucun modèle « contresens » reçu.':'Texte du modèle pas encore intégré.'}</b> Rédigez la constatation pour tester le parcours. Les phrases du modèle seront reprises mot pour mot dès réception.</div>
+   <div class="f"><label for="cl">Constatation</label><textarea id="cl" data-k="constatLibre" placeholder="Décrivez ce que vous avez constaté">${esc(d.constatLibre)}</textarea></div>`;
+  }else{
+   body=`<div class="card" style="margin-bottom:12px"><div class="lbl">Phrase du modèle</div>${esc(i.verbe||'avons constaté')} ${esc(i.constat)}</div>`;
+  }
+  if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
+  body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
  }else{
   body=apercu();
  }
- const last=st===STEPS.length-1;
- return `<button class="back" data-go="redac">${ic('back')}Mes constats · ${esc(i.titre)}</button>
-  <div class="steps">${bars}</div><div class="stl"><span>Étape ${st+1} / ${STEPS.length}</span><b>${STEPS[st]}</b></div>
-  <div class="scr">${st<3?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
-  <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':'<button class="btn bp" id="next">Suivant</button>'}</div>`;
+ const last=st===ST.length-1;
+ const nextLbl=nom==='Photos'&&!d.type?'Choisir l\'infraction':'Suivant';
+ return `<button class="back" data-go="redac">${ic('back')}Mes constats · ${esc(MAT[d.mat].nom)}${d.type?' · '+esc(i.titre):''}</button>
+  <div class="steps">${bars}</div><div class="stl"><span>Étape ${st+1} / ${ST.length}</span><b>${nom}</b></div>
+  <div class="scr">${['Faits','Lieu','Personne'].includes(nom)?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
+  <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
 }
-function chk(k,t,s){const d=S.d;return `<label class="chk ${d[k]?'on':''}"><input type="checkbox" data-k="${k}" ${d[k]?'checked':''}><div><div class="t">${t}</div><div class="s">${s}</div></div></label>`}
-function photoInfoHtml(d){
- if(!d.photoInfos||!d.photoInfos.length) return '';
- return `<div class="card" style="margin-bottom:12px"><div class="lbl">Photos sélectionnées (restent sur l'appareil)</div>${d.photoInfos.map((p,k)=>`<div style="font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--cream2)">Photo ${k+1} : ${p.date?`prise le <b>${esc(fr(p.date))} à ${esc(p.heure)}</b> <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser cette date</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte SHA-256 : ${esc((p.hash||'').slice(0,16))}…</span></div>`).join('')}</div>`;
-}
+function chkHtml(k,on,t,s){return `<label class="chk ${on?'on':''}"><input type="checkbox" data-k="${k}" ${on?'checked':''}><div><div class="t">${t}</div><div class="s">${s}</div></div></label>`}
 
-function agentsPhrase(d){const two=!!d.agent2;return two?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné'}
+/* ── Complétude : chaque point du modèle, avec lien « Corriger » ── */
 function completude(d){
- const i=INF[d.type]||{};
- const items=[
-  [!!d.date&&!!d.heure,'Date et heure des faits',''],
-  [!!d.plaque,'Immatriculation saisie',d.plaque&&!plaqueOk(d.plaque)?'Format inhabituel, à vérifier':''],
-  [!!d.marque,'Marque saisie',''],
-  [!!d.rue&&!!d.num,'Lieu complet (rue et n°)',''],
-  [d.type!=='contresens'||!!d.constatLibre,'Constatation rédigée',''],
-  [!!i.art&&i.statut==='valide','Référence légale validée par la hiérarchie',i.art?'Reprise du modèle, pas encore vérifiée':'Base légale à fournir (aucun modèle contresens)'],
-  [!!i.cit,'Citation de l\'article disponible',i.cit?'':'À fournir'],
- ];
- return {items,ok:items.filter(x=>x[0]).length,total:items.length};
+ const i=INF[d.type]||{}, ST=steps(d), at=n=>ST.indexOf(n);
+ const it=[];
+ it.push([d.photos&&d.photos.length>0,'Au moins une photo de la preuve',d.photos&&d.photos.length?`${d.photos.length} photo(s)`:'Obligatoire',at('Photos')]);
+ it.push([!!d.type,'Infraction choisie','','infraction']);
+ it.push([!!d.date&&!!d.heure,'Date et heure des faits','',at('Faits')]);
+ if(d.mat==='statio'){
+  it.push([!!d.plaque,'Immatriculation',d.plaque&&!plaqueOk(d.plaque)?'Format inhabituel, à vérifier':'',at('Faits')]);
+  it.push([!!d.marque,'Marque du véhicule','',at('Faits')]);
+ }
+ it.push([!!d.rue&&!!d.num,'Lieu complet (rue et n°)','',at('Lieu')]);
+ if(d.mat!=='statio'){
+  it.push([!!d.pNom&&!!d.pAdresse,'Identité et adresse de la personne','',at('Personne')]);
+  if(i.document) it.push([!!d.docDesc,'Document / identifiant retrouvé','',at('Personne')]);
+ }
+ const libre=i.statut==='a_integrer'||d.type==='contresens';
+ if(libre) it.push([!!d.constatLibre,'Constatation rédigée','',at('Constatations')]);
+ (i.conf||[]).forEach(c=>it.push([!!d.conf[c.k],'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
+ it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
+ it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
+ return {items:it,manque:it.filter(x=>!x[4]&&!x[0]).length};
 }
 const V=(v,miss)=>v?`<span class="v">${esc(v)}</span>`:`<span class="x">${miss}</span>`;
+function agentsPhrase(d){return d.agent2?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné'}
+function confTxt(d){const i=INF[d.type]||{};return (i.conf||[]).filter(c=>d.conf[c.k]).map(c=>c.txt).join(' ')}
 function paper(d,brut){
- const i=INF[d.type],two=!!d.agent2;
+ const i=INF[d.type]||{titre:'',conf:[]},two=!!d.agent2;
  const Vv=brut?((v,m)=>v?esc(v):'['+m+']'):V;
- const agents=`${Vv(MOI)}${two?', '+Vv(d.agent2):''}, ${agentsPhrase(d)}`;
- const constat=d.type==='contresens'?(d.constatLibre?Vv(d.constatLibre):Vv('','constatation à saisir')):esc(i.constat);
- const conf=[i.risque&&d.cRisque?'De ce fait, les piétons encourent un risque à cause du manque de visibilité.':'',d.cCharg?'Aucun chargement ou déchargement n’a été constaté.':'',d.cSignal?'Signalisation conforme en lieux et forme.':''].filter(Boolean).join(' ');
- return `<h3>RAPPORT ADMINISTRATIF D’INFRACTION</h3><div class="sub">CODE DE LA ROUTE (A.R du 01/12/75)</div>
-  <div class="ref">Réf. D ${d.numero?Vv(d.numero):Vv('','n° attribué à la finalisation')}</div>
-  <p>Nous, ${agents} par la Ville de Tournai en vertu de l’article 21 §1er de la Loi du 24 juin 2013 relative aux sanctions administratives communales, certifions avoir constaté, sur base de l’article 250 du Règlement Général de Police de la Ville de Tournai, l’infraction suivante :</p>
+ const libre=i.statut==='a_integrer'||d.type==='contresens';
+ const constat=libre?Vv(d.constatLibre,'constatation à saisir'):esc(i.constat||'');
+ const cpl=d.complement?' '+Vv(d.complement):'';
+ const agents=`${Vv(MOI)}${two?', '+Vv(d.agent2):''}`;
+ const lieu=`${Vv(d.rue,'rue')}, ${esc(d.qual)} ${Vv(d.num,'n°')}, ${Vv(d.ville)}`;
+ const annexes=d.photos&&d.photos.length?`${d.photos.length} photographie(s)`:'Néant';
+ const sign=`<p>${Vv(MOI)}, Agent constatateur${two?'<br>'+Vv(d.agent2)+', Agent constatateur'+(d.abs2?' (absent à la clôture)':''):''}.</p>`;
+ if(d.mat==='statio') return `<h3>RAPPORT ADMINISTRATIF D’INFRACTION</h3><div class="sub">CODE DE LA ROUTE (A.R du 01/12/75)</div>
+  <div class="ref">Réf. D ${Vv(d.numero,'n° à attribuer')}</div>
+  <p>Nous, ${agents}, ${agentsPhrase(d)} par la Ville de Tournai en vertu de l’article 21 §1er de la Loi du 24 juin 2013 relative aux sanctions administratives communales, certifions avoir constaté, sur base de l’article 250 du Règlement Général de Police de la Ville de Tournai, l’infraction suivante :</p>
   <div class="grid2" style="margin:10px 0"><div><b>MOMENT DES FAITS</b>${Vv(fr(d.date),'date')} à ${Vv(d.heure,'heure')}</div><div><b>IMMATRICULATION</b>${Vv(d.plaque,'à saisir')}</div>
-   <div><b>LIEU DES FAITS</b>${Vv(d.ville)}<br>${Vv(d.rue,'rue')}, ${esc(d.qual)} ${Vv(d.num,'n°')}</div><div><b>MARQUE/MODÈLE</b>${Vv(d.marque,'à saisir')}</div></div>
-  <h4>INFRACTION</h4><p>Règlement Général de Police de Tournai Art. 250<br>Arrêté-Royal du 01/12/75 portant règlement général sur la police de circulation routière et de l’usage de la voie publique (Code de la Route) :</p>
+   <div><b>LIEU DES FAITS</b>${lieu}</div><div><b>MARQUE/MODÈLE</b>${Vv(d.marque,'à saisir')}</div></div>
+  <h4>INFRACTION</h4><p>${INTRO_SA}</p>
   <p><b>${i.art?esc(i.art):Vv('','article à fournir par la hiérarchie')}</b></p>
-  <p class="cit">${i.cit?esc(i.cit):Vv('','citation à fournir')}</p>
+  <p class="cit">${i.cit?i.cit:Vv('','citation à fournir')}</p>
   <h4>INFORMATIONS – CONSTATATIONS</h4>
-  <p>Aux jour, heure et adresse mentionnés supra, en service sur notre territoire, avons constaté ${constat} ${conf}</p>
-  <h4>ANNEXE(S)</h4><p>${d.photos?'Photographie(s) du véhicule en infraction':'Néant'}</p>
-  <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')}.</p>
-  <p>${Vv(MOI)}, Agent constatateur communal${two?'<br>'+Vv(d.agent2)+', Agent constatateur communal'+(d.abs2?' (absent à la clôture)':''):''}.</p>`;
+  <p>Aux jour, heure et adresse mentionnés supra, en service sur notre territoire, ${esc(i.verbe||'avons constaté')} ${constat} ${esc(confTxt(d))}${cpl}</p>
+  <h4>ANNEXE(S)</h4><p>${annexes}</p>
+  <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')}.</p>${sign}`;
+ const ent=d.mat==='rgp'?`<h3>RAPPORT ADMINISTRATIF n° ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">REGLEMENT GENERAL DE POLICE – SANCTIONS ADMINISTRATIVES COMMUNALES</div>`
+  :`<h3>PROCES-VERBAL D’INFRACTION – ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">Délinquance environnementale</div>`;
+ return `${ent}<p class="note" style="margin:8px 0">Mise en page provisoire : le texte complet du modèle sera intégré à réception.</p>
+  <p>Nous, ${agents}, agent(s) constatateur(s).</p>
+  <div class="grid2" style="margin:10px 0"><div><b>MOMENT DES FAITS</b>${Vv(fr(d.date),'date')} à ${Vv(d.heure,'heure')}</div><div><b>LIEU DES FAITS</b>${lieu}</div>
+   <div><b>${esc(i.personne||'PERSONNE')}</b>${Vv([d.pNom,d.pPrenom].filter(Boolean).join(' '),'identité')}<br>${Vv(d.pAdresse,'adresse')}</div>${i.document?`<div><b>DOCUMENT RETROUVÉ</b>${Vv(d.docDesc,'à préciser')}</div>`:''}</div>
+  <h4>INFRACTION</h4><p><b>${i.art?esc(i.art):Vv('','à choisir')}</b></p><p class="cit">${Vv('','citation du modèle à intégrer')}</p>
+  <h4>CONSTATATIONS</h4><p>Aux jour, heure et adresse mentionnés supra, en service sur notre territoire, nous avons constaté : ${constat}${cpl}</p>
+  <h4>ANNEXE(S)</h4><p>${annexes}</p>
+  <p style="margin-top:12px">Dont acte, le ${Vv(fr(d.cloture),'date')}.</p>${sign}`;
 }
 function apercu(){
  const d=S.d,c=completude(d);
  return `<div class="leg"><span><span class="v">saisi</span></span><span><span class="x">manquant</span></span></div>
  <div class="paper">${paper(d,false)}</div>
+ ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}</div></div>`:''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
-  <div class="f"><label for="numero">N° de constat (essai)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="vide"></div></div>
- ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro (${prochainNumero()})</button>`}
+  <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
+ ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,CFG.next[d.mat],d.date))}</button>`}
+ ${d.mat==='statio'&&!CFG.codeStatio?'<div class="note n-warn">Code agent stationnement non réglé : voir « Mes numéros de constat » sur l\'écran d\'accueil.</div>':''}
  <div class="note n-warn">La mention « et transmis au Fonctionnaire Sanctionnateur » n'apparaît pas : elle ne sera ajoutée qu'après une transmission réelle (formulation à trancher par la hiérarchie).</div>
- <div class="card"><div class="lbl">Complétude : ${c.ok} / ${c.total}</div><ul class="chkl">${c.items.map(([ok,t,s])=>`<li><span class="dot" style="color:${ok?'var(--green)':'var(--red)'}">${ok?'✓':'✕'}</span><div>${t}${s?`<div style="font-size:11.5px;color:var(--muted)">${s}</div>`:''}</div></li>`).join('')}</ul>
- <p style="font-size:12px;color:var(--muted);margin-top:6px">Version de test : le Word produit est un brouillon simplifié, pas le modèle officiel. Aucune référence légale n'est encore validée.</p></div>`;
+ <div class="card"><div class="lbl">${c.manque===0?'Tous les points obligatoires sont remplis':c.manque+' point(s) obligatoire(s) à compléter'}</div><ul class="chkl">${c.items.map(([ok,t,s,etape,info])=>`<li><span class="dot" style="color:${ok?'var(--green)':info?'var(--orange)':'var(--red)'}">${ok?'✓':info?'!':'✕'}</span><div style="flex:1">${esc(t)}${s?`<div style="font-size:11.5px;color:var(--muted)">${esc(s)}</div>`:''}</div>${etape!==null&&etape!==undefined?`<button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;align-self:center" ${etape==='infraction'?'data-goinf="1"':`data-step="${etape}"`}>${ok?'Modifier':'Corriger'}</button>`:''}</li>`).join('')}</ul>
+ <p style="font-size:12px;color:var(--muted);margin-top:6px">Version de test : le Word produit est un brouillon simplifié, pas le modèle officiel.</p></div>`;
 }
 
 function render(){
@@ -225,19 +357,25 @@ function render(){
 function telecharger(blob,nom){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function exportWord(d){
  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Constat</title>
- <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h3{text-align:center}.sub{text-align:center}.ref{text-align:right}.cit{font-style:italic}.grid2 div{margin-bottom:6px}b{display:block}</style></head>
+ <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h3{text-align:center}.sub{text-align:center}.ref{text-align:right}.cit{font-style:italic}.grid2 div{margin-bottom:6px}b{display:block}.note{color:#9A5B00}</style></head>
  <body><p style="color:#B00">BROUILLON D'ESSAI — version de test AppSAC, ne pas utiliser comme constat.</p>${paper(d,true)}</body></html>`;
- telecharger(new Blob(['﻿',html],{type:'application/msword'}),`constat-essai-${d.numero||d.id}.doc`);
+ telecharger(new Blob(['﻿',html],{type:'application/msword'}),`constat-essai-${String(d.numero||d.id).replace(/[^\w-]+/g,'-')}.doc`);
 }
 function exportExcel(){
  if(!window.XLSX){toast('Bibliothèque Excel non chargée');return}
- const rows=drafts.map(d=>{const [y,m,j]=(d.date||'').split('-');const [hh,mm]=(d.heure||'').split(':');const i=INF[d.type]||{};
-  return {Initial:'',Numéro:d.numero||'',Nom:MOI,Jour:j||'',Mois:m||'',Année:y||'',Heures:hh||'',Minutes:mm||'',Plaque:(d.plaque||'').toUpperCase(),
-   Voiture__Marque:d.marque||'',Ville_Village:d.ville||'',Rue_:d.rue||'',à_prox__opposé_au_:d.qual||'',N_Maison_:d.num||'',
-   Nom_2e_constatateur:d.agent2||'',Pluriel_phrase_1:agentsPhrase(d),Abs:d.agent2&&d.abs2?'absent à la clôture':'',
-   Infraction:i.titre||d.type,Cloture:fr(d.cloture)};});
- const ws=XLSX.utils.json_to_sheet(rows), wb=XLSX.utils.book_new();
- XLSX.utils.book_append_sheet(wb,ws,'Constats');
+ const wb=XLSX.utils.book_new(); let n=0;
+ ['statio','rgp','env'].forEach(m=>{
+  const rows=drafts.filter(d=>d.mat===m).map(d=>{const [y,mo,j]=(d.date||'').split('-');const [hh,mm]=(d.heure||'').split(':');const i=INF[d.type]||{};
+   const base={Initial:m==='statio'?CFG.codeStatio:(CFG.initiales||initialesDe(MOI)),Numéro:d.numero||'',Nom:MOI,Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||''};
+   const lieu={Ville_Village:d.ville||'',Rue_:d.rue||'',à_prox__opposé_au_:d.qual||'',N_Maison_:d.num||''};
+   const ag={Nom_2e_constatateur:d.agent2||'',Pluriel_phrase_1:agentsPhrase(d),Abs:d.agent2&&d.abs2?'absent à la clôture':''};
+   const fin={Infraction:i.titre||'',Photos:(d.photos||[]).length,Cloture:fr(d.cloture)};
+   if(m==='statio') return Object.assign(base,{Plaque:(d.plaque||'').toUpperCase(),Voiture__Marque:d.marque||''},lieu,ag,fin);
+   return Object.assign(base,lieu,{Nom_personne:d.pNom||'',Prenom_personne:d.pPrenom||'',Adresse_personne:d.pAdresse||'',Document:d.docDesc||'',Constatation:d.constatLibre||''},ag,fin);
+  });
+  if(rows.length){XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),MAT[m].nom.slice(0,28));n++;}
+ });
+ if(!n){toast('Aucun brouillon à exporter');return}
  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
  telecharger(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`constats-essai-${today()}.xlsx`);
 }
@@ -259,37 +397,60 @@ function proposerAdresse(){
 }
 
 /* ── Événements ── */
+function suivant(){
+ const d=S.d, nom=steps(d)[S.step];
+ if(nom==='Photos'&&!d.photos.length){toast('Ajoutez au moins une photo de la preuve');return}
+ if(nom==='Photos'&&!d.type){go('infraction');return}
+ go('wizard',{step:S.step+1});
+}
+function lireCfgForm(){
+ const c=clone(CFG);
+ c.codeStatio=(($('#codeStatio')||{}).value||'').replace(/\D/g,'');
+ c.initiales=(($('#initiales')||{}).value||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+ for(const m of ['statio','rgp','env']){const el=$('#next_'+m);const n=el?parseInt(el.value,10):NaN;if(n>0)c.next[m]=n;}
+ return c;
+}
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.go)return go(t.dataset.go);
- if(t.dataset.new)return go('wizard',{d:blank(t.dataset.new),step:0,geo:null});
- if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d)go('wizard',{d:JSON.parse(JSON.stringify(d)),step:4,geo:null});return}
- if(t.dataset.usephoto){const p=S.d.photoInfos[+t.dataset.usephoto];if(p&&p.date){S.d.date=p.date;S.d.heure=p.heure;render();toast('Date et heure reprises de la photo')}return}
- if(t.id==='next')return go('wizard',{step:S.step+1});
- if(t.id==='prev')return go('wizard',{step:S.step-1});
+ if(t.dataset.mat)return go('wizard',{d:blank(t.dataset.mat),step:0,geo:null});
+ if(t.dataset.type){S.d.type=t.dataset.type;S.d.conf={};return go('wizard',{step:1})}
+ if(t.dataset.step!==undefined)return go('wizard',{step:+t.dataset.step});
+ if(t.dataset.goinf!==undefined)return go('infraction');
+ if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d){const c=clone(d);go('wizard',{d:c,step:steps(c).length-1,geo:null});}return}
+ if(t.dataset.usephoto){const p=S.d.photos[+t.dataset.usephoto];if(p&&p.date){S.d.date=p.date;S.d.heure=p.heure;render();toast('Date et heure des faits reprises de la photo')}return}
+ if(t.dataset.delphoto){S.d.photos.splice(+t.dataset.delphoto,1);render();return}
+ if(t.id==='next')return suivant();
+ if(t.id==='prev'){if(S.step===1){return go('infraction')}return go('wizard',{step:S.step-1})}
  if(t.id==='geo')return proposerAdresse();
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
- if(t.id==='fill'){const d=S.d;Object.entries(DEMO).forEach(([k,v])=>{if(!d[k])d[k]=v});if(d.type==='contresens'&&!d.constatLibre)d.constatLibre='Texte d\'essai saisi par l\'agent (exemple fictif).';render();return toast('Champs vides remplis avec des valeurs fictives')}
- if(t.id==='donnenum'){const n=prochainNumero();S.d.numero=String(n).padStart(3,'0');try{localStorage.setItem(K_NUM,String(n+1))}catch(e){}render();return toast('Numéro d\'essai attribué : modifiable dans le champ')}
- if(t.id==='save'){const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=JSON.parse(JSON.stringify(S.d)):drafts.unshift(JSON.parse(JSON.stringify(S.d)));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}saveDrafts();toast('Brouillon enregistré sur cet appareil');go('redac');return}
+ if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k])d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
+ if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
+ if(t.id==='save'){const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='xlsx')return exportExcel();
- if(t.id==='savenum'){const n=parseInt($('#numdep').value,10);if(!(n>0)){toast('Numéro invalide');return}try{localStorage.setItem(K_NUM,String(n))}catch(e){}toast('Prochain numéro : '+n);return}
+ if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
  if(t.id==='purge'){if(confirm('Effacer tous vos brouillons de test sur cet appareil ?')){drafts=[];saveDrafts();render()}return}
 });
-document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||!S.d)return;
- if(e.target.type==='checkbox'){S.d[k]=e.target.checked;render();return}
+document.addEventListener('input',e=>{
+ if(['codeStatio','initiales','next_statio','next_rgp','next_env'].includes(e.target.id)){
+  const c=lireCfgForm();for(const m of ['statio','rgp','env']){const ex=$('#ex_'+m);if(ex)ex.textContent=formatNumero(m,c.next[m],null,c);}
+  return;
+ }
+ const k=e.target.dataset.k;if(!k||!S.d)return;
+ if(e.target.type==='checkbox'){if(k.startsWith('conf.'))S.d.conf[k.slice(5)]=e.target.checked;else S.d[k]=e.target.checked;render();return}
  S.d[k]=k==='plaque'?e.target.value.toUpperCase().replace(/\s+/g,''):e.target.value;
  if(k==='agent2'){if(!S.d.agent2)S.d.abs2=false;render()}
+ if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
  if(e.target.dataset.k==='plaque'){const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque))?'':PLAQ_WARN;}
  if(e.target.id==='ph'){
-  const files=[...e.target.files]; const infos=[];
-  for(const f of files){const dt=await exifDate(f);infos.push({date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:await sha256(f)});}
-  S.d.photoInfos=infos; S.d.nbPhotos=infos.length; if(infos.length) S.d.photos=true;
-  const box=$('#phinfo'); if(box) box.innerHTML=photoInfoHtml(S.d);
-  toast(`${infos.length} photo(s) analysée(s) sur l'appareil, rien n'est envoyé`);
+  const files=[...e.target.files].slice(0,MAX_PHOTOS-S.d.photos.length);
+  for(const f of files){const dt=await exifDate(f);S.d.photos.push({date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:await sha256(f),thumb:await vignette(f)});}
+  if(S.d.photos.length===1&&S.d.photos[0].date){S.d.date=S.d.photos[0].date;S.d.heure=S.d.photos[0].heure;toast('Date et heure des faits reprises de la photo (modifiable)')}
+  else toast(`${files.length} photo(s) ajoutée(s), rien n'est envoyé`);
+  render();
  }
 });
 

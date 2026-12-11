@@ -52,3 +52,11 @@
 - Pas encore : OCR de plaque, gabarits Word officiels, numérotation serveur, chiffrement, RGP/Environnement.
 - Tests navigateur (faux Supabase, données fictives) : redirection sans permission, parcours complet, export Word/Excel, rechargement, mémorisation du binôme, nom piégé affiché échappé, aucune erreur JS.
 - Martin a choisi de lancer SQL-35/36 en production (11/12, 13 h 06) : fichiers prêts à coller fournis hors dépôt (adresses remplies). Les références légales restent « issu_modele », non validées.
+
+## 11/12/2026 — SQL-35/36 exécutés, version de test v2
+
+- **SQL-35 et SQL-36 exécutés en production par Martin** (11/12, ~14 h) : 4 lignes de contrôle correctes (2 comptes × `constatateur_developpeur` + `gestion_autorisations`). Le bouton est visible sur la préversion de la branche (pas sur appsac.be, `main` inchangé).
+- Règles métier de Martin intégrées : voir `REGLES_METIER_TEST.md` (parcours matière → photos 1-5 → infraction → contrôle/correction ; numérotations 7239, MN/27/26, ENV/MN/027/2026 ; bouton Rédiger depuis Signalement).
+- **Erreur corrigée** : la citation de l'art. 24, al. 1er, 4° de la v1 indiquait « 5 mètres » au lieu du texte du modèle (« 3 mètres ») ; toutes les citations stationnement sont désormais copiées depuis les modèles.
+- 9 infractions stationnement + contresens ; 7 RGP et 6 Environnement (articles seulement, textes à intégrer).
+- Tests navigateur (faux Supabase) : parcours des 3 matières, photo obligatoire, date EXIF reprise, phrases non cochées absentes, liens Corriger, numérotations, correction du numéro, export Excel (une feuille par matière), bouton Signalement invisible sans permission, préremplissage de l'adresse, aucune erreur JS. Tests d'accès précédents rejoués : OK.
