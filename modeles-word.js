@@ -155,7 +155,8 @@ function ajouterSignature(xml,rels,ct,zip,sig){
  if(!sig)return {xml,rels,ct,ok:false};
  const z=zoneSignature(xml);if(!z)return {xml,rels,ct,ok:false};
  const ps=paragraphes(xml).filter(p=>p.i>z.debut&&p.i<z.fin&&p.t);
- const ligne=ps.find(p=>/Agent constatateur/i.test(p.t))||ps[0];if(!ligne)return {xml,rels,ct,ok:false};
+ const dont=paragraphes(xml).find(p=>p.i===z.debut);
+ const ligne=ps.find(p=>/Agent constatateur/i.test(p.t))||ps[0]||dont;if(!ligne)return {xml,rels,ct,ok:false};
  const r=poserImage(zip,rels,ct,'rIdAppsacSignature','appsac-signature',sig);
  const [cx,cy]=ajuste(sig.w,sig.h,2400000,660323);
  const par=`<w:p><w:pPr><w:jc w:val="both"/></w:pPr>${imageInline('rIdAppsacSignature',cx,cy,0,'Signature')}</w:p>`;
