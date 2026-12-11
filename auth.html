@@ -166,6 +166,12 @@
     }
     input::placeholder { color: #BABCC4; }
 
+    .pw-wrap{position:relative;display:flex;flex-direction:column;}
+    .pw-wrap input{padding-right:46px;width:100%;box-sizing:border-box;}
+    .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#8A8F9C;border-radius:8px;padding:0;}
+    .pw-eye:hover{color:#1A2332;}
+    .pw-eye:focus-visible{outline:2px solid #1A2332;}
+
     .btn-primary {
       margin-top: 4px;
       padding: 14px;
@@ -578,6 +584,26 @@
     // Android : si le navigateur ne propose pas le bouton tout seul, on explique le menu
     setTimeout(()=>{ if(!evt){ sub.innerHTML="Dans le menu du navigateur <b>⋮</b>, choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>."; card.classList.add('show'); } },2500);
   }
+})();
+</script>
+
+<script>
+// Bouton œil : afficher / masquer le mot de passe
+(function(){
+  var OPEN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var SHUT='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+  document.querySelectorAll('input[type="password"]').forEach(function(inp){
+    var w=document.createElement('div'); w.className='pw-wrap';
+    inp.parentNode.insertBefore(w,inp); w.appendChild(inp);
+    var b=document.createElement('button'); b.type='button'; b.className='pw-eye';
+    b.setAttribute('aria-label','Afficher le mot de passe'); b.innerHTML=OPEN;
+    b.onclick=function(){
+      var vu=inp.type==='text'; inp.type=vu?'password':'text';
+      b.innerHTML=vu?OPEN:SHUT;
+      b.setAttribute('aria-label',vu?'Afficher le mot de passe':'Masquer le mot de passe');
+    };
+    w.appendChild(b);
+  });
 })();
 </script>
 </body>
