@@ -4,7 +4,8 @@
 
 | Phase | Contenu | Prérequis | Livrables | État |
 |---|---|---|---|---|
-| 1 — Audit | modèles, classeurs, code, Supabase, Vercel, proposition d'architecture | accès au dépôt | docs/AUDIT_EXISTANT.md et documents associés | **quasi terminé** : documents et code front-end analysés ; manquent les scripts SQL, la RLS, Git et Vercel |
+| 1 — Audit | modèles, classeurs, code, Supabase, Vercel, proposition d'architecture | accès au dépôt | docs/AUDIT_EXISTANT.md et documents associés | **validé le 11/12/2026** (manquent encore les scripts SQL et la RLS) |
+| 1 bis — Prérequis de sécurité | examen des politiques RLS (pg_policies, triggers) ; traitement de S1 (écriture des rôles) et de S2 (XSS stockée) | export RLS / scripts SQL | rapport + correctifs sur une branche dédiée, validés avant fusion | **bloquant pour la phase 2** |
 | 2 — Autorisations | table `user_permissions`, fonction `has_permission`, RLS, RPC d'attribution avec journal, écran d'administration, attribution aux 2 UUID vérifiés, bouton et route Rédaction protégés | validation de l'audit ; schéma réel connu | migrations versionnées et réversibles (appliquées d'abord sur un environnement de dev/preview) ; tests d'accès | à faire |
 | 3 — Référentiels | localités, rues, marques, civilités, agents, infractions versionnées, gabarits techniques anonymisés | réponses Q-X2, Q-M7, Q-M8 | migrations et seeds fictifs ; gabarits en bucket privé | à faire |
 | 4 — Preuve de faisabilité Trottoir | constat fictif complet, agents, complétude, DOCX, export Excel, comparaison visuelle avec l'original | phases 2–3 ; choix de la bibliothèque validé par un test | parcours de bout en bout ; captures comparatives | à faire |
@@ -17,4 +18,4 @@
 
 ## Prochaine action
 
-Obtenir les scripts SQL et les politiques RLS (Q-A2), puis l'accès au dépôt (Q-A1). Ensuite : validation de l'audit par Martin, puis phase 2 sur la branche `feature/redaction-constats`.
+Obtenir l'export des politiques RLS et des triggers Supabase (ou les scripts SQL), puis traiter S1 et S2 (phase 1 bis). La phase 2 ne démarre qu'ensuite.

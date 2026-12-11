@@ -24,3 +24,11 @@
 - Le dépôt est plus récent que admin.zip : fonctions `api/` (notifications push, cron des rappels), `vercel.json`, `package.json`. Clé service_role uniquement côté serveur.
 - Pas de scripts SQL, pas de docs, pas de .gitignore dans le dépôt.
 - Branche locale `feature/redaction-constats` créée avec la documentation ; à pousser dès que l'écriture sera autorisée.
+
+## 11/12/2026 — Validation de l'audit, état d'attente
+
+- **Audit Phase 1 validé par Martin** (11/12/2026, 11 h 45). Une relecture complémentaire est confiée à ChatGPT.
+- Comptes à autoriser identifiés par leur adresse de connexion (ce sont les deux administrateurs). Les UUID restent à vérifier dans `profiles` avant toute attribution. Les adresses ne sont pas reproduites ici.
+- **Collaboration** : ChatGPT dispose aussi d'un accès en lecture et en écriture au dépôt. Il est chargé de l'audit de sécurité, de la validation de l'architecture et du contrôle qualité. Voir les règles de coordination dans CLAUDE.md.
+- **Phase 2 en attente** : elle ne commencera qu'après l'examen des règles RLS Supabase et le traitement des risques **S1** (écriture des rôles dans `profiles`) et **S2** (XSS stockée). Aucune nouvelle permission ni aucune donnée sensible ne sera introduite avant.
+- Rappel : aucune fusion vers `main` et aucun déploiement en production sans validation explicite.
