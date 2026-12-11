@@ -1115,6 +1115,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 
   <div class="form-card">
+    <button type="button" onclick="geolocSignal()" id="btnGeoSignal"
+      style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
+      📡 Utiliser ma position GPS
+    </button>
+    <div id="geoSignalStatus" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:10px;min-height:16px;"></div>
+
     <label class="form-label">Adresse du dépôt</label>
     <input class="form-input" type="text" id="signalAddr" placeholder="Rue, numéro, commune…">
 
@@ -2046,6 +2052,7 @@ async function fillAddressFromGPS(inputId,statusId,btn){
   if(btn) btn.disabled=false;
 }
 function geolocDepot(){ fillAddressFromGPS('depotAddrInput','geoDepotStatus',document.getElementById('btnGeoDepot')); }
+function geolocSignal(){ fillAddressFromGPS('signalAddr','geoSignalStatus',document.getElementById('btnGeoSignal')); }
 function geolocVelo(){ fillAddressFromGPS('veloAddr','geoVeloStatus'); }
 function geolocEncombrant(){ fillAddressFromGPS('encAddr','geoEncStatus'); }
 
@@ -2376,6 +2383,7 @@ async function envoyerSignalement(){
     await DB.sig.add(key,newItem);
     document.getElementById('signalAddr').value='';
     document.getElementById('signalDesc').value='';
+    const gst=document.getElementById('geoSignalStatus'); if(gst) gst.textContent='';
     _signalPhotoB64=null;
     document.getElementById('photoPreview').style.display='none';
     document.getElementById('photoLabel').textContent='📷 Ajouter une photo';
