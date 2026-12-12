@@ -2472,7 +2472,7 @@ async function majBadgeSuivi(){
   const fin=new Date(); fin.setHours(23,59,59,999);       // rappel échu dès le jour J (calendrier)
   for(const [tbl,type] of [['encombrants','enc'],['velos_abandonnes','velo']]){
     try{
-      const {data,error}=await sb.from(tbl).select('id,date_rappel').eq('agent_id',currentUser.id).eq('statut','actif').lte('date_rappel',fin.toISOString());
+      const {data,error}=await sb.from(tbl).select('id,date_rappel').eq('statut','actif').lte('date_rappel',fin.toISOString());
       if(error||!data||!data.length) continue;
       const v=await chargerVerifs(type,data);
       data.forEach(o=>{ const rap=new Date(o.date_rappel); rap.setHours(0,0,0,0);
@@ -2573,7 +2573,6 @@ async function loadVelos() {
   try{
     const {data,error}=await withTimeout(sb.from('velos_abandonnes')
       .select('*')
-      .eq('agent_id',currentUser.id)
       .order('date_etiquette',{ascending:false}));
     if(error) throw error;
     renderVelos(data||[], await chargerVerifs('velo',data||[]));
@@ -2604,6 +2603,7 @@ function renderVelos(list, verifs) {
       <div style="padding:12px 14px;">
         <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
         ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        ${v.agent_id!==currentUser.id&&v.agent_nom?`<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">👤 Signalé par ${v.agent_nom}</div>`:''}
         <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🏷️ Étiquette posée le ${dateEtiqStr}</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📅 Rappel le ${dateRappelStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -2694,7 +2694,6 @@ async function loadEncombrants() {
   try{
     const {data,error}=await withTimeout(sb.from('encombrants')
       .select('*')
-      .eq('agent_id',currentUser.id)
       .order('date_courrier',{ascending:false}));
     if(error) throw error;
     renderEncombrants(data||[], await chargerVerifs('enc',data||[]));
@@ -2724,6 +2723,7 @@ function renderEncombrants(list, verifs) {
       <div style="padding:12px 14px;">
         <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
         ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        ${v.agent_id!==currentUser.id&&v.agent_nom?`<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">👤 Signalé par ${v.agent_nom}</div>`:''}
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📮 Courrier déposé le ${dateCourStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>

@@ -4,7 +4,7 @@ CONFIGURATION DU SITE ET HÉBERGEMENT
 Document destiné à toute personne qui doit comprendre, reprendre ou
 dépanner le projet. À mettre à jour quand l'architecture change.
 
-Dernière mise à jour : 12/12/2026 (version de code : appsac-66)
+Dernière mise à jour : 12/12/2026 (version de code : appsac-67)
 
 
 1. EN BREF
@@ -139,7 +139,9 @@ Fonctions SQL (RPC, SECURITY DEFINER) utilisées par l'appli :
 
 Les modifications de la base se font en lançant des scripts SQL
 numérotés (SQL-xx) dans Supabase > SQL Editor. Ils sont à lancer une
-seule fois, dans l'ordre. Dernier script : SQL-36 (droits du rôle serveur). Avant : SQL-35 (publication du
+seule fois, dans l'ordre. Dernier script : SQL-40 (vélos/encombrants partagés par l'équipe).
+SQL-37/38 : rôle responsable ; SQL-39 : correction de grille ; SQL-36 :
+droits du rôle serveur ; SQL-35 (publication du
 planning du 14/12 et des horaires de décembre ; les scripts de
 publication de planning peuvent être relancés sans risque).
 
