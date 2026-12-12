@@ -87,7 +87,8 @@ function bloc(ps,reTitre){
 }
 /* Remplace le texte d'un bloc (premier paragraphe non vide après le titre, en gardant sa mise en forme ;
  * les paragraphes suivants du bloc sont retirés). Retour à la ligne du texte saisi = saut de ligne Word. */
-function remplacerBloc(xml,reTitre,txt,nomTitre){
+function remplacerBloc(xml,reTitre,txt,nomTitre,val){
+ txt=String(txt||'').replace(/«([^«»\s]+)»/g,(m,c)=>val&&Object.prototype.hasOwnProperty.call(val,c)?String(val[c]):m);
  const cibles=bloc(paragraphes(xml),reTitre);
  if(!cibles)throw new Error(`Titre « ${nomTitre} » introuvable dans le modèle`);
  if(!cibles.length)throw new Error(`Paragraphe sous « ${nomTitre} » introuvable dans le modèle`);
@@ -99,18 +100,19 @@ function remplacerBloc(xml,reTitre,txt,nomTitre){
  let out=xml;for(let j=cibles.length-1;j>=1;j--){const c=cibles[j];out=out.slice(0,c.i)+out.slice(c.i+c.s.length)}
  return out.slice(0,cibles[0].i)+nouveau+out.slice(cibles[0].i+p.length);
 }
-function remplacerConstatation(xml,txt){return remplacerBloc(xml,RE_T_CONSTAT,txt,'INFORMATIONS - CONSTATATIONS')}
+function remplacerConstatation(xml,txt,val){return remplacerBloc(xml,RE_T_CONSTAT,txt,'INFORMATIONS - CONSTATATIONS',val)}
 
 /* Ce que l'appli peut lire d'un modèle : matière, ligne d'infraction, qualité de la personne, textes types.
  * Les textes types sont proposés à l'agent, qui les relit et les adapte (jamais insérés sans sa confirmation). */
+const texteChamps=p=>texte(p.replace(new RegExp(RE_FIELD.source,'g'),f=>{const ins=decode((f.match(/<w:instrText[^>]*>[^<]*<\/w:instrText>/g)||[]).map(t=>t.replace(/<[^>]+>/g,'')).join(''));const mf=ins.match(/^\s*MERGEFIELD\s+"?([^\s"\\]+)/);return mf?`<w:t>«${xmlEsc(mf[1])}»</w:t>`:f})).trim();
 function infosDuXml(xml){
  const ps=paragraphes(xml);const tout=ps.map(p=>p.t).join('\n');
  const mat=/CODE DE LA ROUTE/i.test(tout)?'statio':/D[ÉE]LINQUANCE ENVIRONNEMENTALE|ENVIRONNEMENT/i.test(tout)?'env':/REGLEMENT G[ÉE]N[ÉE]RAL DE POLICE/i.test(tout)?'rgp':'';
  const k=ps.findIndex(p=>/^Nous,/.test(p.t));
  const article=(ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t||'';
  const personne=((ps.find(p=>/^(PERSONNE[^:]*|SUSPECT[^:]*|CONTREVENANT[^:]*|SOCI[ÉE]T[ÉE][^:]*|ENTREPRISE[^:]*)\s*:/.test(p.t))||{}).t||'').split(':')[0].trim();
- const texteDe=re=>{const c=bloc(ps,re);return c?c.map(p=>p.t).join('\n'):null};
- return {mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs:champsDuModele(xml)};
+ const texteDe=re=>{const c=bloc(ps,re);return c?c.map(p=>texteChamps(p.s)).join('\n'):null};
+ return {v:2,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs:champsDuModele(xml)};
 }
 async function infosModele(buf){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);return infosDuXml(await zip.file('word/document.xml').async('string'));
@@ -289,8 +291,8 @@ async function remplir(buf,val,constatation,photos,signature){
  // contenu
  xml=remplacerChamps(xml,val,manquants);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
- xml=remplacerConstatation(xml,constatation);
- if(val.__renseignements!=null&&bloc(paragraphes(xml),RE_T_RENS))xml=remplacerBloc(xml,RE_T_RENS,val.__renseignements,'RENSEIGNEMENTS');
+ xml=remplacerConstatation(xml,constatation,val);
+ if(val.__renseignements!=null&&bloc(paragraphes(xml),RE_T_RENS))xml=remplacerBloc(xml,RE_T_RENS,val.__renseignements,'RENSEIGNEMENTS',val);
  const anc=retirerAnciennesAnnexes(xml);xml=anc.xml;
  const sig=retirerSignature(xml,rels,zip);xml=sig.xml;rels=sig.relsXml;
  const sep=separerCourrier(xml);let courrier=null;

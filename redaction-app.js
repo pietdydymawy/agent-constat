@@ -391,7 +391,7 @@ async function signatureNette(f){
 async function chargerSignature(){try{const r=await AppSacWord.Stock.lire('photos',uid+'|signature');if(!r){MA_SIG='';return}let b='';const a=new Uint8Array(r.data);for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode.apply(null,a.subarray(i,i+8192));MA_SIG=`data:${/png/.test(r.type)?'image/png':'image/jpeg'};base64,${btoa(b)}`}catch(e){MA_SIG=''}}
 async function chargerModeles(){try{
  const l=await AppSacWord.Stock.liste('modeles',uid+'|');
- for(const [cle,v] of l){if(!v.info&&v.data){try{v.info=await AppSacWord.infosModele(v.data);if(!v.mat&&!INF[v.type])v.mat=v.info.mat||'';if(!v.famille)Object.assign(v,familleVariante(v.nom));await AppSacWord.Stock.poser('modeles',cle,v)}catch(e){}}}
+ for(const [cle,v] of l){if((!v.info||v.info.v!==2)&&v.data){try{v.info=await AppSacWord.infosModele(v.data);if(!v.mat&&!INF[v.type])v.mat=v.info.mat||'';if(!v.famille)Object.assign(v,familleVariante(v.nom));await AppSacWord.Stock.poser('modeles',cle,v)}catch(e){}}}
  MODELES=l.map(([cle,v])=>{const fv=v.famille?{famille:v.famille,variante:v.variante||'Standard'}:familleVariante(v.nom);const inf=v.info||{};
   return {cle,nom:v.nom,type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||inf.mat||'',famille:fv.famille,variante:fv.variante,
    info:{article:inf.article||'',personne:inf.personne||'',constat:inf.constat||'',renseignements:inf.renseignements==null?null:inf.renseignements,champs:inf.champs||[]}}})
@@ -474,8 +474,11 @@ function infraction(){
 
 // Consultation DIV (demande de Martin, 12/12) : simple lien, ouvert dans un nouvel onglet ; aucune connexion ni lecture automatique.
 const URL_DIV='https://div-rest.tournai.be/Login/Index?ReturnUrl=%2FHome';
-const CHAMPS_CONNUS=new Set(['Initial','Numéro','Année','Jour_texte_','Jour','Mois','Année1','Heures','Minutes','Ville_Village','Rue_','Numéro_de_maison_','Nom','Nom_2e_constatateur','Pluriel_phrase_1','Abs','Civilité_','Nom_Contrevenant_','Prénom_Contrevenant_','Jour__Date_de_naissance_Contrevenant_','Mois__Date_de_naissance_Contrevenant_','Année__Date_de_naissance_Contrevenant','Adresse_Contrevenant_et_du_TIT_De_lAu','Ville_Village_Contrevenant_et_du_TIT_','Registre_National_Contrevenant_','Plaque','Voiture__Marque','à_prox__opposé_au_','N_Maison_','Paragraphe_1_','Cloture_PV']);
+const CHAMPS_CONNUS=new Set(['Initial','Numéro','Année','Jour_texte_','Jour','Mois','Année1','Heures','Minutes','Ville_Village','Rue_','Numéro_de_maison_','Nom','Nom_2e_constatateur','Pluriel_phrase_1','Abs','Civilité_','Nom_Contrevenant_','Prénom_Contrevenant_','Jour__Date_de_naissance_Contrevenant_','Mois__Date_de_naissance_Contrevenant_','Année__Date_de_naissance_Contrevenant','Adresse_Contrevenant_et_du_TIT_De_lAu','Ville_Village_Contrevenant_et_du_TIT_','Registre_National_Contrevenant_','Plaque','Plaque_DIV','Voiture__Marque','à_prox__opposé_au_','N_Maison_','Paragraphe_1_','Cloture_PV']);
 const libChamp=c=>c.replace(/TIT_?De_?lAut_?Par_?_?/g,'autorité parentale ').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
+function champPlaque(d){return `<div class="f"><label for="plaque">Immatriculation</label><div style="display:flex;gap:6px"><input type="text" id="plaque" data-k="plaque" value="${esc(plaqueD(d))}" placeholder="${d.plaqueBrut?'texte libre':'ex. 1-ABC-123'}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;flex:1;min-width:0">
+   <button type="button" class="btn bs2" id="plaqmode" title="Basculer entre plaque mise en forme et texte brut" aria-pressed="${d.plaqueBrut?'true':'false'}" style="flex:0 0 auto;padding:0 12px">${d.plaqueBrut?'Brut':'Formaté'}</button></div>
+   <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque,d.plaqueBrut)?'':PLAQ_WARN}</span></div>`}
 function wizard(){
  const d=S.d,i=infD(d)||{titre:'Infraction à choisir',conf:[]},ST=steps(d),st=S.step,nom=ST[st];
  const bars=ST.map((n,k)=>`<i class="${k<st?'done':k===st?'on':''}"></i>`).join('');
@@ -495,9 +498,7 @@ function wizard(){
  }else if(nom==='Faits'){
   body=`<div class="lbl">Moment des faits</div><div class="row"><div class="f"><label for="date">Date</label><input type="date" id="date" data-k="date" value="${esc(d.date)}"></div><div class="f"><label for="heure">Heure</label><input type="time" id="heure" data-k="heure" value="${esc(d.heure)}"></div></div>
   ${d.photos.some(p=>p.date)?'<p class="lead">À l\'étape Photos, « Utiliser comme date des faits » reprend la date d\'une photo.</p>':''}`;
-  if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div><div class="f"><label for="plaque">Immatriculation</label><div style="display:flex;gap:6px"><input type="text" id="plaque" data-k="plaque" value="${esc(plaqueD(d))}" placeholder="${d.plaqueBrut?'texte libre':'ex. 1-ABC-123'}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;flex:1;min-width:0">
-   <button type="button" class="btn bs2" id="plaqmode" title="Basculer entre plaque mise en forme et texte brut" aria-pressed="${d.plaqueBrut?'true':'false'}" style="flex:0 0 auto;padding:0 12px">${d.plaqueBrut?'Brut':'Formaté'}</button></div>
-   <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque,d.plaqueBrut)?'':PLAQ_WARN}</span></div>
+  if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div>${champPlaque(d)}
   <div class="f"><label for="marque">Marque</label><input type="text" id="marque" data-k="marque" value="${esc(d.marque)}" list="marques" autocomplete="off"><datalist id="marques">${MARQUES.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div>
   ${LECTURE_PLAQUE&&d.photos.length?`<button class="fill" id="ocr" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Lire la plaque sur la photo principale (essai)</button>`:''}
   <p class="lead" style="margin-top:6px">Lecture sur l'appareil, sans envoi de la photo. Le résultat est à vérifier avant de l'utiliser.</p>`;
@@ -514,6 +515,7 @@ function wizard(){
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   <a class="fill" href="${esc(URL_DIV)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);text-decoration:none">Ouvrir la DIV (nouvel onglet)</a>
   <p class="lead" style="margin-top:4px">Connexion avec votre compte DIV. Copiez-collez ensuite les informations dans les champs ci-dessous : rien n'est lu ni envoyé automatiquement.</p>
+  ${(i.champs||[]).includes('Plaque_DIV')?`<div class="lbl">Véhicule</div>${champPlaque(d)}`:''}
   <div class="lbl">${esc(i.personne)}</div>
   <div class="row"><div class="f" style="flex:0 0 34%"><label for="pCiv">Civilité</label><select id="pCiv" data-k="pCiv"><option value=""></option>${['Madame','Monsieur'].map(c=>`<option ${d.pCiv===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="f"><label for="pNaiss">Date de naissance</label><input type="date" id="pNaiss" data-k="pNaiss" value="${esc(d.pNaiss)}"></div></div>
   <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
@@ -528,7 +530,8 @@ function wizard(){
   <div class="f"><label for="pAdresse">Adresse</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
   ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}`;
  }else if(nom==='Constatations'&&i.modele){
-  body=`<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester.</div>
+  body=`<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester. Les mentions entre « » (ex. «Plaque_DIV») sont remplacées par vos saisies dans le Word.</div>
+  ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
   ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>`:''}
   ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
@@ -568,6 +571,7 @@ function completude(d){
  it.push([!!d.rue&&!!d.num,'Lieu complet (rue et n°)','',at('Lieu')]);
  if(d.mat!=='statio'){
   it.push([!!d.pNom&&!!d.pAdresse,'Identité et adresse de la personne','',at('Personne')]);
+  if(i.modele&&(i.champs||[]).includes('Plaque_DIV'))it.push([!!d.plaque,'Immatriculation du véhicule',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Personne')]);
   if(i.modele){it.push([!i.absent,'Modèle Word présent sur cet appareil',i.absent?'Rechargez le modèle':'',null]);it.push([!!d.texteRelu&&!!d.constatModele,'Textes relus et adaptés','',at('Constatations')]);}
   if(i.document) it.push([!!d.docDesc,'Document / identifiant retrouvé','',at('Personne')]);
  }
@@ -616,8 +620,8 @@ function paper(d,brut){
   <h4>LIEU DE LA CONSTATATION</h4><p>${Vv(villePV(d.ville))}, ${Vv(d.rue,'rue')}${d.num?', '+esc(d.num):''}</p>
   <p>Nous, ${agents}, …</p><p><b>${i.art?esc(i.art):Vv('','ligne d\'infraction du modèle')}</b></p>
   <h4>${esc(i.personne)} :</h4><p>${Vv(d.pCiv,'civilité')} : ${Vv([d.pNom,d.pPrenom].filter(Boolean).join(' '),'identité')}, né(e) le ${Vv(nj?`${nj}/${nm}/${ny}`:'','date')} et domicilié(e) à ${Vv(d.pAdresse,'adresse')} à ${Vv(d.pVille,'localité')}<br>RN n° : ${Vv(d.pRN,'RN')}</p>
-  <h4>CONSTATATIONS/INFORMATIONS</h4><p style="white-space:pre-wrap">${Vv(d.constatModele,'texte à relire')}</p>
-  ${d.rensModele?`<h4>RENSEIGNEMENTS</h4><p style="white-space:pre-wrap">${esc(d.rensModele)}</p>`:''}
+  <h4>CONSTATATIONS/INFORMATIONS</h4><p style="white-space:pre-wrap">${Vv(jetons(d.constatModele,d),'texte à relire')}</p>
+  ${d.rensModele?`<h4>RENSEIGNEMENTS</h4><p style="white-space:pre-wrap">${esc(jetons(d.rensModele,d))}</p>`:''}
   <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')} et transmis au Fonctionnaire Sanctionnateur de Tournai (original).</p><p>${Vv(nomPV())}, Agent Constatateur</p>
   <p class="note" style="margin-top:8px">Aperçu résumé : le Word reprend votre modèle tel quel (citation de l'article, mise en page).</p>`}
  const ent=d.mat==='rgp'?`<h3>RAPPORT ADMINISTRATIF n° ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">REGLEMENT GENERAL DE POLICE – SANCTIONS ADMINISTRATIVES COMMUNALES</div>`
@@ -774,6 +778,7 @@ async function photoPV(file){
  });
 }
 /* Champs des modèles RGP / Environnement (noms des colonnes du tableau de publipostage). */
+const jetons=(t,d)=>{const v=valModele(d);return String(t||'').replace(/«([^«»\s]+)»/g,(m,c)=>Object.prototype.hasOwnProperty.call(v,c)&&v[c]!==''?v[c]:m)};
 function valModele(d){
  const two=!!d.agent2,[y,,j]=(d.date||'').split('-'),[hh,mm]=(d.heure||'').split(':'),[ny,nm,nj]=(d.pNaiss||'').split('-');
  const parts=String(d.numero||'').split('/').map(x=>x.trim()).filter(Boolean);if(/^ENV$/i.test(parts[0]||''))parts.shift();
@@ -784,7 +789,7 @@ function valModele(d){
   Nom_2e_constatateur:two?' et '+a2:'',Pluriel_phrase_1:agentsPhrase(d),Abs:two?'absent à la clôture':'',
   Civilité_:d.pCiv||'',Nom_Contrevenant_:d.pNom||'',Prénom_Contrevenant_:d.pPrenom||'',
   Jour__Date_de_naissance_Contrevenant_:nj||'',Mois__Date_de_naissance_Contrevenant_:nm||'',Année__Date_de_naissance_Contrevenant:ny||'',
-  Adresse_Contrevenant_et_du_TIT_De_lAu:d.pAdresse||'',Ville_Village_Contrevenant_et_du_TIT_:d.pVille||'',Registre_National_Contrevenant_:d.pRN||'',
+  Adresse_Contrevenant_et_du_TIT_De_lAu:d.pAdresse||'',Ville_Village_Contrevenant_et_du_TIT_:d.pVille||'',Registre_National_Contrevenant_:d.pRN||'',Plaque_DIV:plaqueD(d),
   __dateCloture:fr(d.cloture),__renseignements:d.rensModele||''};
  return Object.assign(v,d.extra||{});
 }
