@@ -1,7 +1,6 @@
 // POST /api/notify — envoie une notification aux agents (nouveau dépôt à fouiller, nouvelle mission)
 // Appelée par l'appli (avec le jeton de connexion de la personne). Rien n'est envoyé sans connexion valide.
 const { admin, initWebPush, envoyer, cut } = require('./_push');
-const SUPABASE_URL_UTILISEE = (process.env.SUPABASE_URL || 'https://hfwnqtjwqcasqmqicxcy.supabase.co').replace(/^https:\/\//,'');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -15,14 +14,10 @@ module.exports = async (req, res) => {
     if(eu || !u || !u.user) return res.status(401).json({ erreur:'Connexion invalide' });
     const { data: moi, error: ep } = await sb.from('profiles').select('id,actif,role,prenom,nom').eq('id', u.user.id).maybeSingle();
     if(!moi || !moi.actif || !['agent','chef','admin','pool'].includes(moi.role)){
-      // diagnostic : raison du refus et type de clé (jamais la clé elle-même)
-      const k = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-      const typeCle = k.startsWith('sb_secret_') ? 'secrète (sb_secret)' : k.startsWith('sb_publishable_') ? 'PUBLIQUE (sb_publishable) — mauvaise clé'
-        : k.startsWith('eyJ') ? 'JWT (eyJ…)' : 'inconnue';
       const raison = ep ? 'lecture du profil impossible : ' + (ep.message || ep.code)
         : !moi ? 'profil introuvable (la clé ne permet pas de lire la table profiles)'
         : !moi.actif ? 'compte inactif' : 'rôle non autorisé : ' + moi.role;
-      return res.status(403).json({ erreur:'Accès refusé', raison, cle: typeCle, url: SUPABASE_URL_UTILISEE });
+      return res.status(403).json({ erreur:'Accès refusé', raison });
     }
 
     let body = req.body;
