@@ -204,8 +204,9 @@ function ajouterSignature(xml,rels,ct,zip,sig){
 
 /* Photos : seconde page (recto verso = une feuille). Photo principale (plaque arrière) en grand,
  * les autres en dessous, deux par ligne, dimensionnées pour que tout tienne sur cette page. */
-function ajouterPhotos(xml,relsXml,ctXml,zip,photos){
+function ajouterPhotos(xml,relsXml,ctXml,zip,photos,opts){
  if(!photos||!photos.length)return {xml,relsXml,ctXml};
+ if(opts&&opts.aLaSuite)return photosALaSuite(xml,relsXml,ctXml,zip,photos,opts.hauteur||3960000);
  const LARG=5753735,HAUT=8892540-200000,ECART=180000,DEMI=Math.floor((LARG-ECART)/2);
  const autres=photos.slice(1),lignes=Math.ceil(autres.length/2);
  const dispo=HAUT-ECART*(lignes+1)-lignes*120000;
@@ -259,6 +260,27 @@ async function nettoyerImages(zip,xml,rels){
  return rels;
 }
 
+/* RGP / Environnement (Martin, 12/12 : « deux pages si possible ») : photos juste sous la signature, sans saut de
+ * page, dans un bloc de hauteur limitée (11 cm, ou 7 cm en « photos compactes ») : photo principale en grand, les autres sur une ligne.
+ * Mesuré sur les modèles RGP : la signature finit vers le premier tiers de la page 2, il reste ~17 cm. Si un long
+ * texte ne laisse pas la place, Word passe le bloc à la page suivante (limite de 4 pages fixée par Martin). */
+function photosALaSuite(xml,relsXml,ctXml,zip,photos,HAUT){
+ const LARG=5753735,ECART=120000,p0=photos[0],autres=photos.slice(1);
+ const parLigne=Math.min(4,autres.length),hLigne=autres.length?Math.floor((HAUT-ECART)*0.38):0;
+ let [cx0,cy0]=ajuste(p0.w,p0.h,LARG,Math.min(Math.floor(HAUT*0.62),HAUT-hLigne-(autres.length?ECART:0)));
+ let r={rels:relsXml,ct:ctXml};
+ r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto1','appsac-photo1',p0);
+ let corps=`<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="60" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${imageInline('rIdAppsacPhoto1',cx0,cy0,1,'Photo')}</w:p>`;
+ if(autres.length){
+  const lw=Math.floor((LARG-ECART*(parLigne-1))/parLigne);let ligne='';
+  autres.slice(0,4).forEach((ph,j)=>{const k=2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
+   const [cx,cy]=ajuste(ph.w,ph.h,lw,hLigne);if(j)ligne+=`<w:r><w:t xml:space="preserve"> </w:t></w:r>`;ligne+=imageInline(id,cx,cy,k,'Photo')});
+  corps+=`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${ligne}</w:p>`;
+ }
+ const z=zoneSignature(xml);let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
+ return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
+}
+
 /* Lecture et contrôle d'un modèle chargé par l'agent. */
 async function analyser(buf){
  const JSZip=JSZipRef();let zip;try{zip=await JSZip.loadAsync(buf)}catch(e){throw new Error('Ce fichier n\'est pas un document Word (.docx ou .docm)')}
@@ -271,7 +293,7 @@ async function analyser(buf){
 
 /* Remplit le modèle. val = {Champ: valeur, __dateCloture}, constatation = texte complet,
  * photos = [{data, w, h, type}] (la première = plaque arrière), signature = {data, w, h, type} ou null (choix explicite de l'agent). */
-async function remplir(buf,val,constatation,photos,signature){
+async function remplir(buf,val,constatation,photos,signature,opts){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);const manquants=new Set();
  let xml=await zip.file('word/document.xml').async('string');
  let rels=await zip.file('word/_rels/document.xml.rels').async('string');
@@ -305,7 +327,7 @@ async function remplir(buf,val,constatation,photos,signature){
  }
  xml=viderFinZone(sep.pv);
  const sg=ajouterSignature(xml,rels,ct,zip,signature);xml=sg.xml;rels=sg.rels;ct=sg.ct;
- const ph=ajouterPhotos(xml,rels,ct,zip,photos);xml=ph.xml;rels=ph.relsXml;ct=ph.ctXml;
+ const ph=ajouterPhotos(xml,rels,ct,zip,photos,opts&&opts.photos);xml=ph.xml;rels=ph.relsXml;ct=ph.ctXml;
  rels=await nettoyerImages(zip,xml,rels);
  zip.file('word/document.xml',xml,{createFolders:false});zip.file('word/_rels/document.xml.rels',rels,{createFolders:false});zip.file('[Content_Types].xml',ct,{createFolders:false});
  const out=await zip.generateAsync({type:(typeof document!=='undefined')?'blob':'nodebuffer',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
