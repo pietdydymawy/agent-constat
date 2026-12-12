@@ -472,6 +472,8 @@ function infraction(){
   ${list.map(([k,i])=>`<button class="pick" data-type="${k}" data-cherche="${esc(texteCherche([i.titre,i.sous,i.art,(MODELE_NOMS[k]||[]).join(' '),i.constat||'',(i.conf||[]).map(c=>c.label).join(' ')].join(' ')))}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
+// Consultation DIV (demande de Martin, 12/12) : simple lien, ouvert dans un nouvel onglet ; aucune connexion ni lecture automatique.
+const URL_DIV='https://div-rest.tournai.be/Login/Index?ReturnUrl=%2FHome';
 const CHAMPS_CONNUS=new Set(['Initial','Numéro','Année','Jour_texte_','Jour','Mois','Année1','Heures','Minutes','Ville_Village','Rue_','Numéro_de_maison_','Nom','Nom_2e_constatateur','Pluriel_phrase_1','Abs','Civilité_','Nom_Contrevenant_','Prénom_Contrevenant_','Jour__Date_de_naissance_Contrevenant_','Mois__Date_de_naissance_Contrevenant_','Année__Date_de_naissance_Contrevenant','Adresse_Contrevenant_et_du_TIT_De_lAu','Ville_Village_Contrevenant_et_du_TIT_','Registre_National_Contrevenant_','Plaque','Voiture__Marque','à_prox__opposé_au_','N_Maison_','Paragraphe_1_','Cloture_PV']);
 const libChamp=c=>c.replace(/TIT_?De_?lAut_?Par_?_?/g,'autorité parentale ').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
 function wizard(){
@@ -510,6 +512,8 @@ function wizard(){
  }else if(nom==='Personne'&&i.modele){
   const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c));
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
+  <a class="fill" href="${esc(URL_DIV)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);text-decoration:none">Ouvrir la DIV (nouvel onglet)</a>
+  <p class="lead" style="margin-top:4px">Connexion avec votre compte DIV. Copiez-collez ensuite les informations dans les champs ci-dessous : rien n'est lu ni envoyé automatiquement.</p>
   <div class="lbl">${esc(i.personne)}</div>
   <div class="row"><div class="f" style="flex:0 0 34%"><label for="pCiv">Civilité</label><select id="pCiv" data-k="pCiv"><option value=""></option>${['Madame','Monsieur'].map(c=>`<option ${d.pCiv===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="f"><label for="pNaiss">Date de naissance</label><input type="date" id="pNaiss" data-k="pNaiss" value="${esc(d.pNaiss)}"></div></div>
   <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
