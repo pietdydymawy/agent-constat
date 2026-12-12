@@ -119,40 +119,25 @@
       const w=weeks[wi];
       if(di===null){ di=w.jours.findIndex(j=>j.date===today); if(di<0) di=0; }
       const j=w.jours[di], isToday=j.date===today, d=dd(j.date);
-      const mine=myTeam(j,me), st=myStatut(j,me);
-      const showMe = !!me && w.jours.some(x=>myTeam(x,me)||myStatut(x,me));
+      const mine=myTeam(j,me);
       let h=`<div class="pv">`;
       h+=`<div class="pv-week"><button class="pv-nav" data-nav="-1" ${wi>0?'':'disabled'} aria-label="Semaine précédente">‹</button>
           <div class="pv-week-t">${weekTitle(w)}</div>
           <button class="pv-nav" data-nav="1" ${wi<weeks.length-1?'':'disabled'} aria-label="Semaine suivante">›</button></div>`;
       h+=`<div class="pv-days">`+w.jours.map((x,i)=>{
-        const xd=dd(x.date), off = showMe && !myTeam(x,me);
+        const xd=dd(x.date), off = false;
         return `<button class="pv-day${i===di?' on':''}${x.date===today?' today':''}${off?' off':''}" data-day="${i}">
           <span>${JOURS[xd.getDay()].slice(0,2)}</span><b>${xd.getDate()}</b></button>`;
       }).join('')+`</div>`;
 
       const dayTitle=`${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
-      if(showMe){
-        h+=`<div class="pv-sec">Ma journée</div>`;
-        if(mine){
-          const autres=mine.agents.filter(a=>norm(a)!==me);
-          h+=`<div class="pv-card"><div class="pv-h"><div class="pv-h1">${dayTitle}</div>
-            <div class="pv-h2">Équipe ${esc(teamLbl(mine))} · ${autres.length?'avec '+esc(autres.join(', ')):'seul'}</div></div>
-            ${blocsHtml(mine,isToday,false)}</div>`;
-        } else {
-          const lbl = st ? statutLbl(st) : 'Repos';
-          h+=`<div class="pv-card"><div class="pv-status">${ic('repos')}<div>${dayTitle}<div class="pv-h2">${esc(lbl)}</div></div></div></div>`;
-        }
-        h+=`<div class="pv-sec">Ma semaine</div><div class="pv-card">`+w.jours.map((x,i)=>{
-          const xd=dd(x.date), t=myTeam(x,me), s=myStatut(x,me);
-          let r;
-          if(t){ const o=t.agents.filter(a=>norm(a)!==me); r=`Équipe ${esc(teamLbl(t))} · ${o.length?'avec '+esc(o.join(', ')):'seul'}`; }
-          else r = esc(s?statutLbl(s):'Repos');
-          return `<div class="pv-wk${i===di?' on':''}" data-day="${i}"><span>${JOURS[xd.getDay()]} ${xd.getDate()}</span><span class="pv-wk-r">${r}</span></div>`;
-        }).join('')+`</div>`;
+      if(mine){
+        const autres=mine.agents.filter(a=>norm(a)!==me);
+        h+=`<div class="pv-sec">Ma journée</div><div class="pv-card"><div class="pv-h"><div class="pv-h1">${dayTitle}</div>
+          <div class="pv-h2">Équipe ${esc(teamLbl(mine))} · ${autres.length?'avec '+esc(autres.join(', ')):'seul'}</div></div>
+          ${blocsHtml(mine,isToday,false)}</div>`;
       }
-
-      h+=`<div class="pv-sec">${showMe?'Toute l\'équipe':dayTitle}</div><div class="pv-card">`;
+      h+=`<div class="pv-sec">${mine?'Toute l\'équipe':dayTitle}</div><div class="pv-card">`;
       const eqs=(j.equipes||[]).slice().sort((a,b)=>a.equipe.localeCompare(b.equipe));
       if(!eqs.length) h+=`<div class="pv-note">Aucune équipe prévue ce jour.</div>`;
       eqs.forEach(e=>{
@@ -161,8 +146,6 @@
           <span class="pv-names">${esc((e.agents||[]).join(', '))}</span></div>
           ${isMine?'<div class="pv-note" style="margin-top:6px">Ton équipe : détail dans « Ma journée ».</div>':blocsHtml(e,isToday,true)}</div>`;
       });
-      const abs=Object.entries(j.statuts||{});
-      if(abs.length) h+=`<div class="pv-abs">Absents : ${abs.map(([n,s])=>esc(n)+' ('+esc(statutLbl(s).toLowerCase())+')').join(', ')}</div>`;
       if(j.note) h+=`<div class="pv-note" style="margin-top:10px">${esc(j.note)}</div>`;
       h+=`</div></div>`;
       el.innerHTML=h;
