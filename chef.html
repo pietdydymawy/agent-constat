@@ -565,7 +565,9 @@ async function loadPointsNoirs() {
   const el = document.getElementById('pointsNoirsList');
   el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
   try {
-    const { data, error } = await sb.from('depots').select('adresse, created_at, agent_nom');
+    // Archive des dépôts (SQL-41) : conservée même quand les agents vident leur liste du jour
+    let { data, error } = await sb.from('depots_archive').select('adresse, created_at, agent_nom');
+    if (error) ({ data, error } = await sb.from('depots').select('adresse, created_at, agent_nom'));
     if (error) throw error;
     if (!data || !data.length) {
       el.innerHTML = '<div class="empty-state">👍 Aucun dépôt enregistré</div>';
@@ -604,15 +606,15 @@ async function loadPointsNoirs() {
 }
 
 async function reinitDepots() {
-  if (!confirm('Supprimer TOUS les dépôts ? Cette action est irréversible.')) return;
+  if (!confirm('Remettre les points noirs à zéro ?\nL\'historique des dépôts sera effacé. Les listes du jour des agents ne sont pas touchées.')) return;
   try {
-    const { error } = await sb.from('depots').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    const { error } = await sb.from('depots_archive').delete().not('id', 'is', null);
     if (error) throw error;
-    showToast('🗑 Tous les dépôts supprimés');
+    showToast('🗑 Points noirs remis à zéro');
     loadPointsNoirs();
   } catch(e) {
     console.error(e);
-    showToast('⚠️ Erreur lors de la suppression');
+    showToast('⚠️ Erreur lors de la réinitialisation');
   }
 }
 
