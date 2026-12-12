@@ -4,7 +4,7 @@ CONFIGURATION DU SITE ET HÉBERGEMENT
 Document destiné à toute personne qui doit comprendre, reprendre ou
 dépanner le projet. À mettre à jour quand l'architecture change.
 
-Dernière mise à jour : 12/12/2026 (version de code : appsac-62)
+Dernière mise à jour : 12/12/2026 (version de code : appsac-63)
 
 
 1. EN BREF

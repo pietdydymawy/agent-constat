@@ -2923,7 +2923,8 @@ async function testerPush(){
     const s=(await sb.auth.getSession()).data.session;
     const r=await fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify({type:'test'})});
     let j={}; try{ j=await r.json(); }catch(e){}
-    if(!r.ok||j.erreur) L.push('Serveur : <b style="color:#DC2626">erreur</b> — '+(j.erreur||('code '+r.status)));
+    if(!r.ok||j.erreur){ L.push('Serveur : <b style="color:#DC2626">erreur</b> — '+(j.erreur||('code '+r.status)));
+      if(j.raison) L.push('Raison : <b>'+j.raison+'</b>'); if(j.cle) L.push('Clé dans Vercel : <b>'+j.cle+'</b>'); if(j.url) L.push('Base utilisée : <b>'+j.url+'</b>'); }
     else{
       L.push('Appareils enregistrés pour ce compte : <b>'+j.abonnements+'</b>');
       L.push('Notifications acceptées par Google : <b>'+j.envoyes+'</b>');
