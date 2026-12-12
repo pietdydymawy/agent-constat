@@ -16,6 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
+<script src="planning-view.js"></script>
 <script src="export-tools.js"></script>
 <style>
 :root {
@@ -416,6 +417,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 
 <!-- ═══ PLANNING ═══ -->
 <div class="chef-pane" id="pane-planning">
+  <div id="planningNatif" style="margin-bottom:14px;"></div>
   <div class="pdf-zone">
     <div class="pdf-header">
       <div class="pdf-title">📅 Planning hebdomadaire</div>
@@ -430,6 +432,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 
 <!-- ═══ HORAIRES ═══ -->
 <div class="chef-pane" id="pane-horaires">
+  <div id="horairesNatif" style="margin-bottom:14px;"></div>
   <div class="pdf-zone">
     <div class="pdf-header">
       <div class="pdf-title">🕐 Horaires du mois</div>
@@ -548,8 +551,8 @@ function showChefTab(name) {
   if (name==='recap') loadRecap();
   if (name==='signaux') loadSignaux();
   if (name==='missions') { loadMissionsActives(); loadAgents(); }
-  if (name==='planning') loadPDF('planning');
-  if (name==='horaires') loadPDF('horaires');
+  if (name==='planning') { loadPDF('planning'); loadPlanningNatif(); }
+  if (name==='horaires') { loadPDF('horaires'); loadHorairesNatif(); }
   if (name==='suivi') loadSuivi();
 }
 
@@ -1066,6 +1069,24 @@ async function uploadPDF(type, input) {
     showToast('⚠️ Non envoyé : ' + (e.message || e));
   }
   input.value = '';
+}
+
+// Horaires publiés (grille du mois, écran natif)
+async function loadHorairesNatif(){
+  const el=document.getElementById('horairesNatif'); if(!el) return;
+  try{
+    const docs=await HorairesView.load(sb);
+    if(!HorairesView.render(el, docs, {})) el.innerHTML='';
+  }catch(e){ el.innerHTML='<div class="pdf-empty">⚠️ Horaires : '+(e.message||'erreur')+'</div>'; }
+}
+
+// Planning publié (écran natif, vue de toute l'équipe)
+async function loadPlanningNatif(){
+  const el=document.getElementById('planningNatif'); if(!el) return;
+  try{
+    const weeks=await PlanningView.load(sb);
+    if(!PlanningView.render(el, weeks, {})) el.innerHTML='';
+  }catch(e){ el.innerHTML='<div class="pdf-empty">⚠️ Planning : '+(e.message||'erreur')+'</div>'; }
 }
 
 async function loadPDF(type) {

@@ -4,7 +4,7 @@ CONFIGURATION DU SITE ET HÉBERGEMENT
 Document destiné à toute personne qui doit comprendre, reprendre ou
 dépanner le projet. À mettre à jour quand l'architecture change.
 
-Dernière mise à jour : 11/12/2026 (version de code : appsac-59)
+Dernière mise à jour : 12/12/2026 (version de code : appsac-60)
 
 
 1. EN BREF
@@ -69,6 +69,8 @@ Fichiers partagés :
   appsac-db.js         Toute la communication avec Supabase (objet "DB") :
                        signalements, missions, dépôts, suivi, config, push.
   ipalle-data.js       Données des zones de collecte Ipalle.
+  planning-view.js     Écrans « Planning » (semaine) et « Horaires » (grille
+                       du mois), utilisés par agent.html et chef.html.
   export-tools.js, lib-jspdf.js, lib-autotable.js, lib-xlsx.js
                        Exports PDF / Excel.
 
@@ -114,7 +116,13 @@ Tables principales :
   velos_abandonnes       Vélos abandonnés, rappel à 30 jours
   encombrants            Encombrants, rappel à J+1
   suivi_verifications    Vérifications faites sur vélos / encombrants
-  config                 Paramètres et données partagées (clé / valeur)
+  config                 Paramètres et données partagées (clé / valeur).
+                         Planning de la semaine : clé plan_sem_AAAA-MM-JJ
+                         (lundi), horaires du mois : clé hor_mois_AAAA-MM.
+                         Valeur = texte JSON. Publiés par scripts SQL
+                         (SQL-35 et suivants). Si aucune de ces clés
+                         n'existe, l'ancien PDF (clés planning / horaires)
+                         est affiché à la place.
   push_subscriptions     Abonnements aux notifications des téléphones
 Stockage de fichiers : un bucket "documents" (documents du chef).
 
@@ -125,8 +133,9 @@ Fonctions SQL (RPC, SECURITY DEFINER) utilisées par l'appli :
 
 Les modifications de la base se font en lançant des scripts SQL
 numérotés (SQL-xx) dans Supabase > SQL Editor. Ils sont à lancer une
-seule fois, dans l'ordre. Dernier script : SQL-34 (table
-push_subscriptions).
+seule fois, dans l'ordre. Dernier script : SQL-35 (publication du
+planning du 14/12 et des horaires de décembre ; les scripts de
+publication de planning peuvent être relancés sans risque).
 
 
 5. VARIABLES D'ENVIRONNEMENT VERCEL
