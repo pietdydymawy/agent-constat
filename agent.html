@@ -2909,6 +2909,32 @@ async function activerNotifications(){
   }catch(e){ showError('⚠️ Activation impossible : '+(e.message||e)); }
 }
 
+// ── DIAGNOSTIC NOTIFICATIONS : ouvrir agent.html?testpush ──
+async function testerPush(){
+  const box=document.createElement('div');
+  box.style.cssText='margin:10px 14px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid #E0D9CE;font-size:13px;line-height:1.5;color:#192438';
+  box.innerHTML='<b>Test des notifications</b><div id="tpRes">⏳ Test en cours…</div>';
+  const hdr=document.querySelector('.app-header'); (hdr&&hdr.parentNode?hdr.parentNode.insertBefore(box,hdr.nextSibling):document.body.prepend(box));
+  const out=t=>{ document.getElementById('tpRes').innerHTML=t; };
+  const L=[];
+  try{
+    L.push('Permission du téléphone : <b>'+(('Notification' in window)?Notification.permission:'non disponible')+'</b>');
+    if('Notification' in window && Notification.permission==='granted'){ try{ await _abonner(); L.push('Abonnement de cet appareil : <b>OK</b>'); }catch(e){ L.push('Abonnement de cet appareil : <b>échec</b> ('+(e.message||e)+')'); } }
+    const s=(await sb.auth.getSession()).data.session;
+    const r=await fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify({type:'test'})});
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok||j.erreur) L.push('Serveur : <b style="color:#DC2626">erreur</b> — '+(j.erreur||('code '+r.status)));
+    else{
+      L.push('Appareils enregistrés pour ce compte : <b>'+j.abonnements+'</b>');
+      L.push('Notifications acceptées par Google : <b>'+j.envoyes+'</b>');
+      if(j.abonnements===0) L.push('➡️ Aucun appareil : appuie sur « Activer » dans le bandeau jaune.');
+      else if(j.envoyes===0) L.push('➡️ <b style="color:#DC2626">Refusé par le service de notifications</b> : clé VAPID probablement différente entre Vercel et le code, ou abonnement périmé.');
+      else L.push('➡️ Le serveur a bien envoyé. Si rien n\'arrive sur le téléphone, le blocage est dans les réglages du téléphone (notifications de Chrome / d\'AppSac, économie de batterie).');
+    }
+  }catch(e){ L.push('<b style="color:#DC2626">Erreur</b> : '+(e.message||e)); }
+  out(L.join('<br>'));
+}
+
 // ── DECONNEXION ──
 async function deconnexion(){
   if(!confirm('Se déconnecter ?'))return;
@@ -2937,7 +2963,7 @@ async function deconnexion(){
   if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
-  loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); initPush(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); } },60000);
+  loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); initPush(); if(/[?&]testpush/.test(location.search)) testerPush(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); } },60000);
 
   // Date en français : "Sam. 28 novembre 2026"
   const now = new Date();
