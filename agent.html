@@ -2078,7 +2078,7 @@ function saveDepot(){
 
 function deleteDepot(id){
   const gone=depots.find(d=>d.id===id);
-  if(gone&&gone.dbId) DB.depot.remove(gone.dbId).catch(()=>{});
+  if(gone&&gone.dbId) DB.depot.remove(gone.dbId, true).catch(()=>{});
   depots=depots.filter(d=>d.id!==id);
   saveLocal();
   renderDepots();
@@ -2087,7 +2087,7 @@ function deleteDepot(id){
 }
 
 function deleteDepotRemote(dbId){
-  DB.depot.remove(dbId).catch(()=>{});
+  DB.depot.remove(dbId, true).catch(()=>{});
   depotsPartenaire=depotsPartenaire.filter(x=>String(x.dbId)!==String(dbId));
   renderDepots(); majCompteDepots(); showToast('🗑️ Dépôt supprimé');
 }
@@ -2116,7 +2116,7 @@ function mailDepots(){
 }
 function viderDepots(){
   if(!tousDepots().length){showToast('La liste est déjà vide');return;}
-  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)\nLes dépôts saisis par ton partenaire ne sont pas supprimés.')) return;
+  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)\nLes dépôts saisis par ton partenaire ne sont pas supprimés.\nLes points noirs sont conservés.')) return;
   depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
   depotsPartenaire.filter(x=>x.mine).forEach(x=>DB.depot.remove(x.dbId).catch(()=>{}));
   depotsPartenaire=depotsPartenaire.filter(x=>!x.mine);

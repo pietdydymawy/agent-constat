@@ -164,7 +164,12 @@ window.AppDB = function(sb){
       if(r.error) throw r.error;
       return r.data||[];
     },
-    async remove(id){ chk(await sb.from('depots').delete().eq('id',id)); }
+    // retirerArchive = true pour une erreur de saisie (le dépôt sort aussi des points noirs) ;
+    // « Vider la liste » appelle remove(id) sans ce paramètre : l'archive est conservée
+    async remove(id, retirerArchive){
+      chk(await sb.from('depots').delete().eq('id',id));
+      if(retirerArchive) await sb.from('depots_archive').delete().eq('depot_id',String(id));
+    }
   };
   return {ctx, sig, mis, cfg, depot, dayKey:dk};
 };
