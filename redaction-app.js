@@ -485,7 +485,8 @@ function wizard(){
  let body='';
  if(nom==='Photos'){
   body=`<div class="note n-info">Au moins <b>1 photo</b> de la preuve est obligatoire, jusqu'à ${MAX_PHOTOS}. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
-  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…${p.px?` · ${esc(p.px)} (qualité d'origine)`:' · <b style="color:var(--orange)">qualité réduite : retirez et ajoutez à nouveau cette photo</b>'}</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''}</div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
+  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…${p.px?` · ${esc(p.px)} (qualité d'origine)`:' · <b style="color:var(--orange)">qualité réduite : retirez et ajoutez à nouveau cette photo</b>'}</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-zoomph="${k}">${zoomOk(d)&&d.zoomPlaque.hash===p.hash?'Refaire le zoom de plaque':'Zoom de la plaque'}</button></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
+  ${zoomOk(d)?`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(d.zoomPlaque.thumb)?`<img src="${esc(d.zoomPlaque.thumb)}" alt="Zoom de la plaque" style="width:120px;max-height:72px;object-fit:contain;border-radius:6px;background:#eee">`:''}<div style="flex:1;font-size:12.5px"><b>Zoom de la plaque</b><br><span style="color:var(--muted);font-size:11.5px">Agrandi à côté de la photo principale dans le Word, recadré dans la photo d'origine (pas une nouvelle photo).</span></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delzoom" aria-label="Retirer le zoom">✕</button></div>`:''}
   ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" multiple style="display:none">`:''}`;
  }else if(nom==='Agents'){
   const opts=AGENTS.filter(a=>a!==MOI);
@@ -639,7 +640,7 @@ function apercu(){
  const d=S.d,c=completude(d);
  return `<div class="leg"><span><span class="v">saisi</span></span><span><span class="x">manquant</span></span></div>
  <div class="paper">${paper(d,false)}</div>
- ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}</div></div>`:''}
+ ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}${zoomOk(d)&&thumbOk(d.zoomPlaque.thumb)?`<img src="${esc(d.zoomPlaque.thumb)}" alt="Zoom de la plaque" title="Zoom de la plaque" style="height:64px;max-width:160px;object-fit:contain;border-radius:6px;background:#eee">`:''}</div></div>`:''}
  ${d.photos&&d.photos.length?`<button class="fill" id="photosnum" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);margin-top:12px">${ic('cam')} Photos renommées au n° du PV${d.numero?' ('+esc(nomFichierPV(d.numero))+'_1…)':''}</button>`:''}
  ${(infD(d)||{}).modele&&d.photos&&d.photos.length?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="photosCompactes" ${d.photosCompactes?'checked':''}><span><b>Photos compactes</b><br><span style="font-size:12px;color:var(--muted)">Si le Word dépasse 2 pages (texte long), cochez pour réduire les photos sous la signature (7 cm au lieu de 11 cm). Les photos restent en qualité d'origine.</span></span></label>`:''}
  ${d.mat==='statio'||(infD(d)||{}).modele?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
@@ -695,6 +696,50 @@ async function ouvrirLecture(){
  };
 }
 
+/* ── Zoom de la plaque (Martin, 12/12, facultatif) : l'agent encadre la plaque sur une photo ; le Word reçoit ce
+ * recadrage, tiré de la photo d'origine en pleine résolution, à côté de la photo principale. La photo d'origine
+ * reste entière dans le Word : le zoom s'ajoute, il ne la remplace pas. ── */
+const zoomOk=d=>!!(d&&d.zoomPlaque&&d.zoomPlaque.w>0&&(d.photos||[]).some(p=>p.hash===d.zoomPlaque.hash));
+function recadrer(img,r,maxW){
+ const W=img.naturalWidth,H=img.naturalHeight,sx=Math.round(r.x*W),sy=Math.round(r.y*H),sw=Math.max(1,Math.round(r.w*W)),sh=Math.max(1,Math.round(r.h*H));
+ const k=maxW?Math.min(1,maxW/sw):1,c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));
+ c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c;
+}
+async function zoomPourWord(d){
+ if(!zoomOk(d))return null;const p=d.photos.find(x=>x.hash===d.zoomPlaque.hash);const blob=await blobPhoto(p);if(!blob)return null;
+ const img=await imgDe(blob);const c=recadrer(img,d.zoomPlaque);URL.revokeObjectURL(img.src);
+ const b=await new Promise(res=>c.toBlob(res,'image/jpeg',0.95));if(!b)return null;
+ // dpiMin : un petit recadrage n'est pas étiré au point de devenir flou
+ return {data:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height,type:'image/jpeg',dpiMin:96};
+}
+async function ouvrirZoom(k){
+ const d=S.d,p=d.photos[k];const blob=await blobPhoto(p);if(!blob){toast('Photo introuvable sur cet appareil');return}
+ const img=await imgDe(blob);let rect=d.zoomPlaque&&d.zoomPlaque.hash===p.hash?{x:d.zoomPlaque.x,y:d.zoomPlaque.y,w:d.zoomPlaque.w,h:d.zoomPlaque.h}:null;
+ const ov=document.createElement('div');ov.id='zoombox';ov.style.cssText='position:fixed;inset:0;background:#0F1A2A;z-index:9999;display:flex;flex-direction:column;padding:12px;gap:10px;color:#fff;overflow:auto';
+ ov.innerHTML=`<div style="font-weight:600">Encadrez la plaque</div><div style="font-size:12.5px;opacity:.85">Glissez le doigt d'un coin à l'autre de la plaque, en serrant au plus près. Ce zoom sera ajouté à côté de la photo principale dans le Word ; la photo d'origine reste entière.</div>
+  <div id="zoomzone" style="position:relative;touch-action:none;user-select:none;align-self:center;max-width:100%"><img alt="Photo" style="display:block;max-width:100%;max-height:60vh"><div id="zoomrect" style="position:absolute;border:3px solid #FFD400;box-shadow:0 0 0 9999px rgba(0,0,0,.35);display:none;pointer-events:none"></div></div>
+  <div id="zoomapercu" style="min-height:22px;text-align:center"></div>
+  <div style="display:flex;gap:8px"><button class="btn bs2" id="zoomno" style="flex:1">Annuler</button><button class="btn bp" id="zoomok" style="flex:1">Garder ce zoom</button></div>`;
+ document.body.appendChild(ov);
+ const zone=ov.querySelector('#zoomzone'),im=zone.querySelector('img'),rc=ov.querySelector('#zoomrect'),ap=ov.querySelector('#zoomapercu');
+ im.src=img.src;
+ const apercu=()=>{ap.innerHTML='';if(!rect||rect.w<0.01||rect.h<0.005)return;const c=recadrer(img,rect,600);c.style.cssText='max-width:100%;max-height:90px;background:#fff;border-radius:4px';ap.appendChild(c)};
+ const dessine=()=>{if(!rect){rc.style.display='none';return}rc.style.display='block';rc.style.left=rect.x*100+'%';rc.style.top=rect.y*100+'%';rc.style.width=rect.w*100+'%';rc.style.height=rect.h*100+'%'};
+ im.onload=()=>{dessine();apercu()};dessine();
+ let o=null;const pos=e=>{const b=im.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),y:Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))}};
+ const bouge=e=>{if(!o)return;e.preventDefault();const q=pos(e);rect={x:Math.min(o.x,q.x),y:Math.min(o.y,q.y),w:Math.abs(q.x-o.x),h:Math.abs(q.y-o.y)};dessine()};
+ const lache=e=>{if(!o)return;bouge(e);o=null;apercu()};
+ zone.addEventListener('pointerdown',e=>{e.preventDefault();o=pos(e);rect={x:o.x,y:o.y,w:0,h:0};dessine()});
+ window.addEventListener('pointermove',bouge);window.addEventListener('pointerup',lache);window.addEventListener('pointercancel',lache);
+ const fermer=()=>{window.removeEventListener('pointermove',bouge);window.removeEventListener('pointerup',lache);window.removeEventListener('pointercancel',lache);URL.revokeObjectURL(img.src);ov.remove();render()};
+ ov.querySelector('#zoomno').onclick=fermer;
+ ov.querySelector('#zoomok').onclick=()=>{
+  if(!rect||rect.w<0.01||rect.h<0.005){ap.textContent='Tracez d\'abord un cadre autour de la plaque.';return}
+  d.zoomPlaque=Object.assign({hash:p.hash},rect,{thumb:recadrer(img,rect,400).toDataURL('image/jpeg',0.85)});
+  toast('Zoom de la plaque ajouté au Word');fermer();
+ };
+}
+
 /* ── Exports (générés sur l'appareil) ── */
 /* Photos d'origine renommées au numéro du PV (demande de Martin, 12/12) : 7239_1.jpg, MN-27-26_2.jpg…
    « / » est interdit dans un nom de fichier : remplacé par « - ». Une photo seule : fichier direct ; plusieurs : un .zip. */
@@ -741,17 +786,18 @@ async function exportWord(d){
    Cloture_PV:`${nom}, Agent constatateur communal${two?' et '+a2+(abs?' '+abs:''):''}.`,
    __dateCloture:fr(d.cloture)};
   const photos=[],basses=[];for(const [k,p] of (d.photos||[]).entries()){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(!b)basses.push(k+1);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
-  // seules les photos d'origine vont dans le Word (pas de recadrage de la plaque : demande de Martin, 11/12)
+  // photos d'origine entières ; le zoom de plaque (facultatif, Martin 12/12) s'ajoute à côté de la photo principale
+  const zoom=await zoomPourWord(d);
   // signature : toujours un choix explicite pour CE constat (case à l'aperçu, ou question ici)
   if(!d.signer&&MA_SIG&&confirm('Apposer votre signature sur ce constat ?')){d.signer=true;const k=drafts.findIndex(x=>x.id===d.id);if(k>=0){drafts[k].signer=true;saveDrafts()}}
   if(!d.signer&&!MA_SIG&&!CFG.sigInfo){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
   let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
-  const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig,im.modele?{photos:{aLaSuite:true,hauteur:d.photosCompactes?2520000:3960000}}:null); // RGP / Env. : photos sous la signature (2 pages si possible)
+  const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig,{photos:im.modele?{aLaSuite:true,hauteur:d.photosCompactes?2520000:3960000,zoom}:{zoom}}); // RGP / Env. : photos sous la signature (2 pages si possible)
   if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
   // courrier joint au modèle (ex. PMR invalide) : fichier séparé, pour que le PV tienne sur une feuille (Martin, 12/12)
   if(r.courrier)setTimeout(()=>telecharger(r.courrier,`${num||'constat-'+d.id}-courrier.docx`.replace(/[^\w.-]+/g,'-')),600);
-  journal('word_produit',d,{signe:!!(sig),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):''});
+  journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!zoom,points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):''});
   if(sig&&!r.signee)alert('La signature n\'a pas pu être placée dans ce modèle (ligne de signature introuvable). Signalez-le avec le nom du modèle.');
   toast((r.courrier?'PV + courrier séparé. ':'')+(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil')+(r.signee?' · signé':' · sans signature'));
  }catch(e){toast('Word impossible : '+(e&&e.message||e))}
@@ -867,6 +913,8 @@ document.addEventListener('click',e=>{
  if(t.dataset.usephoto){const p=S.d.photos[+t.dataset.usephoto];if(p&&p.date){S.d.date=p.date;S.d.heure=p.heure;render();toast('Date et heure des faits reprises de la photo')}return}
  if(t.dataset.mainphoto){const k=+t.dataset.mainphoto;const [ph]=S.d.photos.splice(k,1);S.d.photos.unshift(ph);render();return toast('Photo placée en premier : elle sera en grand dans le Word')}
  if(t.dataset.delphoto){S.d.photos.splice(+t.dataset.delphoto,1);render();return}
+ if(t.dataset.zoomph)return ouvrirZoom(+t.dataset.zoomph);
+ if(t.id==='delzoom'){delete S.d.zoomPlaque;render();return toast('Zoom de la plaque retiré')}
  if(t.id==='next')return suivant();
  if(t.id==='prev'){if(S.step===1){return go('infraction')}return go('wizard',{step:S.step-1})}
  if(t.id==='geo')return proposerAdresse();

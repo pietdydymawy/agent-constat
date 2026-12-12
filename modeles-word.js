@@ -176,6 +176,19 @@ const ajuste=(w,h,bw,bh)=>{const k=Math.min(bw/(w||4),bh/(h||3));return [Math.ro
 // image recadrée (zoom de plaque) : jamais agrandie sous dpiMin, pour ne pas la rendre floue
 const borne=(ph,bw,bh)=>ph.dpiMin&&ph.w?[Math.min(bw,Math.round(ph.w/ph.dpiMin*914400)),Math.min(bh,Math.round(ph.h/ph.dpiMin*914400))]:[bw,bh];
 
+/* Zoom de la plaque (Martin, 12/12, facultatif) : recadrage choisi par l'agent, posé à droite de la photo principale,
+ * comme dans le PV MN-27-26 validé. Renvoie les deux images d'une même ligne. */
+function principaleEtZoom(zip,r,p0,zoom,LARG,hMax,ECART){
+ r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto1','appsac-photo1',p0);
+ if(!zoom){const [cx,cy]=ajuste(p0.w,p0.h,LARG,hMax);return {r,runs:imageInline('rIdAppsacPhoto1',cx,cy,1,'Photo'),cy}}
+ r=poserImage(zip,r.rels,r.ct,'rIdAppsacZoom','appsac-zoom-plaque',zoom);
+ const ZW=Math.min(2314575,Math.floor(LARG*0.4));
+ const [cx0,cy0]=ajuste(p0.w,p0.h,LARG-ZW-ECART,hMax);
+ const [bw,bh]=borne(zoom,ZW,Math.min(hMax,cy0||hMax));const [zx,zy]=ajuste(zoom.w,zoom.h,bw,bh);
+ const z=imageInline('rIdAppsacZoom',zx,zy,90,'Zoom plaque'); // aligné sur le bas de la photo (une élévation chevauche la ligne suivante)
+ return {r,runs:imageInline('rIdAppsacPhoto1',cx0,cy0,1,'Photo')+`<w:r><w:t xml:space="preserve">  </w:t></w:r>`+z,cy:cy0};
+}
+
 /* Paragraphes vides laissés en fin de zone de signature (ancienne signature retirée) : ils feraient
  * déborder la première page. Les photos commencent de toute façon sur une nouvelle page. */
 function viderFinZone(xml){
@@ -206,16 +219,14 @@ function ajouterSignature(xml,rels,ct,zip,sig){
  * les autres en dessous, deux par ligne, dimensionnées pour que tout tienne sur cette page. */
 function ajouterPhotos(xml,relsXml,ctXml,zip,photos,opts){
  if(!photos||!photos.length)return {xml,relsXml,ctXml};
- if(opts&&opts.aLaSuite)return photosALaSuite(xml,relsXml,ctXml,zip,photos,opts.hauteur||3960000);
+ if(opts&&opts.aLaSuite)return photosALaSuite(xml,relsXml,ctXml,zip,photos,opts.hauteur||3960000,opts.zoom);
  const LARG=5753735,HAUT=8892540-200000,ECART=180000,DEMI=Math.floor((LARG-ECART)/2);
  const autres=photos.slice(1),lignes=Math.ceil(autres.length/2);
  const dispo=HAUT-ECART*(lignes+1)-lignes*120000;
  const p0=photos[0];
- let [cx0,cy0]=ajuste(p0.w,p0.h,LARG,lignes?Math.round(dispo*(lignes>1?0.5:0.6)):dispo);
- const resteH=lignes?Math.floor((dispo-cy0)/lignes):0;
- let corps='';let r={rels:relsXml,ct:ctXml};
- r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto1','appsac-photo1',p0);
- corps+=`<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/></w:pPr>${imageInline('rIdAppsacPhoto1',cx0,cy0,1,'Photo')}</w:p>`;
+ const pp=principaleEtZoom(zip,{rels:relsXml,ct:ctXml},p0,opts&&opts.zoom,LARG,lignes?Math.round(dispo*(lignes>1?0.5:0.6)):dispo,ECART);
+ let r=pp.r;const resteH=lignes?Math.floor((dispo-pp.cy)/lignes):0;
+ let corps=`<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/></w:pPr>${pp.runs}</w:p>`;
  for(let l=0;l<lignes;l++){
   let ligne='';
   autres.slice(l*2,l*2+2).forEach((ph,j)=>{
@@ -264,13 +275,13 @@ async function nettoyerImages(zip,xml,rels){
  * page, dans un bloc de hauteur limitée (11 cm, ou 7 cm en « photos compactes ») : photo principale en grand, les autres sur une ligne.
  * Mesuré sur les modèles RGP : la signature finit vers le premier tiers de la page 2, il reste ~17 cm. Si un long
  * texte ne laisse pas la place, Word passe le bloc à la page suivante (limite de 4 pages fixée par Martin). */
-function photosALaSuite(xml,relsXml,ctXml,zip,photos,HAUT){
+function photosALaSuite(xml,relsXml,ctXml,zip,photos,HAUT,zoom){
  const LARG=5753735,ECART=120000,p0=photos[0],autres=photos.slice(1);
  const parLigne=Math.min(4,autres.length),hLigne=autres.length?Math.floor((HAUT-ECART)*0.38):0;
- let [cx0,cy0]=ajuste(p0.w,p0.h,LARG,Math.min(Math.floor(HAUT*0.62),HAUT-hLigne-(autres.length?ECART:0)));
- let r={rels:relsXml,ct:ctXml};
- r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto1','appsac-photo1',p0);
- let corps=`<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="60" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${imageInline('rIdAppsacPhoto1',cx0,cy0,1,'Photo')}</w:p>`;
+ // photo seule : elle peut prendre tout le bloc (avec le zoom de plaque à côté, s'il y en a un)
+ const pp=principaleEtZoom(zip,{rels:relsXml,ct:ctXml},p0,zoom,LARG,autres.length?Math.min(Math.floor(HAUT*0.62),HAUT-hLigne-ECART):HAUT,ECART);
+ let r=pp.r;
+ let corps=`<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="60" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${pp.runs}</w:p>`;
  if(autres.length){
   const lw=Math.floor((LARG-ECART*(parLigne-1))/parLigne);let ligne='';
   autres.slice(0,4).forEach((ph,j)=>{const k=2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
