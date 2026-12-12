@@ -189,7 +189,7 @@ const MODELE_NOMS={trottoir:['Trottoir'],pp_dessus:['Passage Piéton Dessus','Pa
  pmr_invalide:['PMR invalide','PMR non conforme'],pmr_non_visible:['PMR non visible'],parallele:['Parallèle'],piste_cyclable:['Piste cyclable'],trottoir_obstacle:['Trottoir (obstacle)']};
 const MARQUES=['Alfa Romeo','Audi','BMW','Citroën','Cupra','Dacia','DS','Fiat','Ford','Honda','Hyundai','Jaguar','Jeep','Kia','Land Rover','Lexus','Mazda','Mercedes-Benz','MG','Mini','Mitsubishi','Nissan','Opel','Peugeot','Porsche','Renault','Seat','Skoda','Smart','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo'];
 const DEMO={plaque:'1-DEM-001',marque:'Voiture fictive',ville:'Tournai',rue:'Rue de l\'Exemple',qual:'à proximité du n°',num:'12',
- pNom:'EXEMPLE',pPrenom:'Personne',pAdresse:'Rue Imaginaire 1, 7500 Tournai',docDesc:'un courrier fictif au nom de la personne'};
+ pNom:'EXEMPLE',pPrenom:'Personne',pAdresse:'Rue Imaginaire 1, 7500 Tournai',docDesc:'un courrier fictif au nom de la personne',pCiv:'Madame',pNaiss:'1990-01-01',pVille:'7500 Tournai',pRN:'00.00.00-000.00'};
 
 /* ── Stockage local (par compte) ── */
 const uid=(user&&user.id)||'anon';
@@ -269,7 +269,7 @@ const blank=mat=>{
  const b=binomeDuJour()||lastBinome();
  return {id:Date.now(),mat,type:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),
   plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du n°',num:'',
-  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
+  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
 function steps(d){
  const base=['Photos','Agents','Faits','Lieu'];
@@ -330,7 +330,7 @@ const thumbOk=u=>/^data:image\/jpeg;base64,/.test(u||'');
 
 /* ── Écrans ── */
 function redac(){
- const list=drafts.length?drafts.map(d=>{const i=INF[d.type]||{titre:'Infraction à choisir'};const c=completude(d);const m=MAT[d.mat]||MAT.statio;return `<button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
+ const list=drafts.length?drafts.map(d=>{const i=infD(d)||{titre:'Infraction à choisir'};const c=completude(d);const m=MAT[d.mat]||MAT.statio;return `<button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  return `<div class="scr">
   <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
@@ -358,19 +358,24 @@ function modeles(){
     <div style="color:var(--muted);margin-top:6px">Gardée sur cet appareil uniquement. Jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu (« Apposer ma signature »).</div></div></div>
   <div class="lbl">Mes modèles Word</div>
   <div class="note n-info">Chargez ici vos modèles de publipostage (.docx ou .docm, avec les champs «Nom», «Plaque»…). Ils restent <b>sur cet appareil</b> : rien n'est envoyé ni publié. Le Word du constat est produit à partir du modèle, sans modifier sa mise en page. Les macros des .docm ne sont jamais exécutées.</div>
-  <label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm" multiple style="display:none">
+  <label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm,.doc" multiple style="display:none">
   ${['statio','rgp','env',''].map(mt=>{const ms=MODELES.filter(m=>m.mat===mt);if(!mt&&!ms.length)return '';
    const infs=mt?parInf(mt):[];
    return `<details class="card" style="margin-bottom:10px;border-left:5px solid ${mt?MAT[mt].ac:'var(--border)'}" ${ms.length||mt==='statio'?'open':''}><summary class="lbl" style="cursor:pointer">${mt?esc(MAT[mt].nom):'À classer'} · ${ms.length} modèle(s)</summary>
-    ${mt&&mt!=='statio'?`<div class="note n-info" style="margin-top:6px">Rangement prêt. Pour l'instant, le Word ${esc(MAT[mt].nom)} reste la version provisoire : l'utilisation de vos modèles sera branchée et testée dès réception de vos modèles ${esc(MAT[mt].nom)}.</div>`:''}
+    ${mt&&mt!=='statio'?`<div class="note n-info" style="margin-top:6px">L'infraction et la situation sont lues dans le nom du fichier : corrigez-les si besoin. L'article et les textes types viennent du modèle.${mt==='env'?' Modèles au format .doc : ouvrez-les dans Word et « Enregistrer sous » .docx.':''}</div>`:''}
     ${!mt?`<div class="note n-info" style="margin-top:6px">Choisissez la matière de chaque modèle, puis son infraction.</div>`:''}
     ${ms.map(m=>`<div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;word-break:break-word"><b>${esc(m.nom)}</b></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delmod="${esc(m.cle)}" aria-label="Retirer le modèle">✕</button></div>
      <div class="row" style="margin-top:6px"><div class="f" style="flex:0 0 30%"><label for="mt_${esc(m.cle)}">Matière</label><select id="mt_${esc(m.cle)}" data-modmat="${esc(m.cle)}"><option value="">— à classer —</option>${['statio','rgp','env'].map(x=>`<option value="${x}" ${m.mat===x?'selected':''}>${({statio:'Statio',rgp:'RGP',env:'Env.'})[x]}</option>`).join('')}</select></div>
-     <div class="f"><label for="as_${esc(m.cle)}">Infraction</label><select id="as_${esc(m.cle)}" data-assoc="${esc(m.cle)}" ${mt?'':'disabled'}><option value="">— non associé —</option>${infs.map(([k,i])=>`<option value="${k}" ${m.type===k?'selected':''}>${esc(i.titre)}</option>`).join('')}</select></div></div></div>`).join('')||'<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Aucun modèle.</div>'}
-    ${mt&&ms.length?(()=>{const sans=infs.filter(([k])=>!MODELES.some(m=>m.type===k));return sans.length?`<div style="font-size:12px;color:var(--muted);margin-top:8px">${sans.length} infraction(s) sans modèle : ${sans.map(([,i])=>esc(i.titre)).join(', ')}</div>`:''})():''}
+     ${mt&&mt!=='statio'?`<div class="f"><label for="fa_${esc(m.cle)}">Infraction</label><input type="text" id="fa_${esc(m.cle)}" data-famille="${esc(m.cle)}" value="${esc(m.famille)}" list="fams_${mt}" autocomplete="off"></div></div>
+     <div class="f"><label for="va_${esc(m.cle)}">Situation</label><input type="text" id="va_${esc(m.cle)}" data-variante="${esc(m.cle)}" value="${esc(m.variante)}" autocomplete="off"></div>
+     <div style="font-size:12px;color:var(--muted)">${m.info.article?esc(m.info.article):'<span style="color:var(--red)">Ligne d\'infraction introuvable dans ce modèle</span>'}</div></div>`
+     :`<div class="f"><label for="as_${esc(m.cle)}">Infraction</label><select id="as_${esc(m.cle)}" data-assoc="${esc(m.cle)}" ${mt?'':'disabled'}><option value="">— non associé —</option>${infs.map(([k,i])=>`<option value="${k}" ${m.type===k?'selected':''}>${esc(i.titre)}</option>`).join('')}</select></div></div></div>`}`).join('')||'<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Aucun modèle.</div>'}
+    ${mt&&mt!=='statio'?`<datalist id="fams_${mt}">${famillesDe(mt).map(([f])=>`<option value="${esc(f)}">`).join('')}</datalist>${ms.length?`<div style="font-size:12px;color:var(--muted);margin-top:8px">${famillesDe(mt).length} infraction(s) proposée(s) à la rédaction.</div>`:''}`:''}
+    ${mt==='statio'&&ms.length?(()=>{const sans=infs.filter(([k])=>!MODELES.some(m=>m.type===k));return sans.length?`<div style="font-size:12px;color:var(--muted);margin-top:8px">${sans.length} infraction(s) sans modèle : ${sans.map(([,i])=>esc(i.titre)).join(', ')}</div>`:''})():''}
    </details>`}).join('')}
  </div>`}
 function modeleDe(type){return MODELES.find(m=>m.type===type)||null}
+function modeleDu(d){const i=infD(d)||{};return i.modele?(MODELES.find(m=>m.cle===d.modele)||null):modeleDe(d.type)}
 /* Signature photographiée sur papier : fond clair rendu transparent, marges retirées (PNG). */
 async function signatureNette(f){
  const im=await imgDe(f);const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight));
@@ -384,7 +389,50 @@ async function signatureNette(f){
  return await new Promise(res=>o.toBlob(b=>res({blob:b,w:o.width,h:o.height}),'image/png'));
 }
 async function chargerSignature(){try{const r=await AppSacWord.Stock.lire('photos',uid+'|signature');if(!r){MA_SIG='';return}let b='';const a=new Uint8Array(r.data);for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode.apply(null,a.subarray(i,i+8192));MA_SIG=`data:${/png/.test(r.type)?'image/png':'image/jpeg'};base64,${btoa(b)}`}catch(e){MA_SIG=''}}
-async function chargerModeles(){try{MODELES=(await AppSacWord.Stock.liste('modeles',uid+'|')).map(([cle,v])=>({cle,nom:v.nom,type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||''})).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'))}catch(e){MODELES=[]}}
+async function chargerModeles(){try{
+ const l=await AppSacWord.Stock.liste('modeles',uid+'|');
+ for(const [cle,v] of l){if(!v.info&&v.data){try{v.info=await AppSacWord.infosModele(v.data);if(!v.mat&&!INF[v.type])v.mat=v.info.mat||'';if(!v.famille)Object.assign(v,familleVariante(v.nom));await AppSacWord.Stock.poser('modeles',cle,v)}catch(e){}}}
+ MODELES=l.map(([cle,v])=>{const fv=v.famille?{famille:v.famille,variante:v.variante||'Standard'}:familleVariante(v.nom);const inf=v.info||{};
+  return {cle,nom:v.nom,type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||inf.mat||'',famille:fv.famille,variante:fv.variante,
+   info:{article:inf.article||'',personne:inf.personne||'',constat:inf.constat||'',renseignements:inf.renseignements==null?null:inf.renseignements,champs:inf.champs||[]}}})
+  .sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
+}catch(e){MODELES=[]}}
+/* RGP / Environnement (demande de Martin, 12/12) : l'infraction (« famille ») et sa variante (locataire, suspect,
+ * entreprise…) sont lues dans le nom du fichier du modèle, corrigeables dans « Mes modèles ». L'article, la qualité
+ * de la personne et les textes types viennent du modèle lui-même : aucun texte juridique n'est écrit dans le code. */
+const cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):t;
+const VAR_RE=/\s+(?:-\s+)?(?=(?:suspect|personnes?|locataire|propri[ée]taire|pas de ci|cam[ée]ra|entreprise|soci[ée]t[ée]|mineur|homme|femme|fran[cç]ais|voiture|absence|pris sur le fait)\b)/i;
+function familleVariante(nom){
+ const n=String(nom||'').replace(/\.(docx|docm|doc)$/i,'').replace(/\(\s*r[ée]cup[ée]r[ée]\s*\)/ig,'').replace(/^\s*\d+\s*\)?\s+/,'').replace(/\s+/g,' ').trim();
+ let fam=n;const vars=[];const i=n.search(/\s*\(|\s*---/);if(i>0){fam=n.slice(0,i);vars.push(n.slice(i))}
+ const m=fam.split(VAR_RE);if(m.length>1){fam=m[0];vars.unshift(m.slice(1).join(' '))}
+ fam=fam.replace(/\s+\d+$/,'').replace(/\s*-\s*$/,'').trim();
+ const variante=vars.join(' ').replace(/---/g,',').replace(/[()]/g,' ').replace(/\s*,\s*/g,', ').replace(/\s+/g,' ').replace(/^[\s,-]+|[\s,-]+$/g,'').trim();
+ return {famille:cap(fam),variante:cap(variante)||'Standard'};
+}
+const cleType=m=>'m|'+m.mat+'|'+m.famille;
+/* Fiche d'infraction : registre (stationnement) ou modèle de l'agent (RGP / Environnement). */
+function infDe(type,cleModele){
+ if(INF[type])return INF[type];
+ if(!/^m\|/.test(type||''))return null;
+ const [,mat,fam]=type.split('|');
+ const ms=MODELES.filter(m=>m.mat===mat&&m.famille===fam);const m=ms.find(x=>x.cle===cleModele)||ms[0];
+ if(!m)return {mat,titre:fam,sous:'Modèle absent de cet appareil',art:'',personne:'PERSONNE',statut:'modele',conf:[],modele:true,absent:true};
+ return {mat,titre:fam,sous:m.variante,art:m.info.article,personne:m.info.personne||'PERSONNE',statut:'modele',conf:[],modele:true,cle:m.cle,champs:m.info.champs};
+}
+const infD=d=>infDe(d.type,d.modele);
+const famillesDe=mat=>{const g={};MODELES.filter(m=>m.mat===mat).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
+function choisirModele(m){
+ const d=S.d;S.cherche='';d.type=cleType(m);d.modele=m.cle;d.conf={};
+ d.constatModele=m.info.constat||'';d.rensModele=m.info.renseignements||'';d.texteRelu=false;d.extra=d.extra||{};
+ go('wizard',{step:1});
+}
+function variante(){
+ const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===S.fam);
+ return `<button class="back" data-go="infraction">${ic('back')}Infractions</button><div class="scr">
+  <h2>${esc(S.fam)}</h2><p class="lead">Quelle situation ? (un modèle par situation)</p>
+  ${ms.map(m=>`<button class="pick" data-modele="${esc(m.cle)}"><div><div class="t">${esc(m.variante)}</div><div class="s">${esc(m.nom)}${m.info.personne?' · '+esc(m.info.personne):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
+ </div>`}
 function devinerType(nom){const n=AppSacWord.nomNormalise(nom);for(const [k,l] of Object.entries(MODELE_NOMS))if(l.some(x=>AppSacWord.nomNormalise(x)===n))return k;return ''}
 
 function matiere(){
@@ -407,15 +455,27 @@ function filtrerInfractions(){
 function infraction(){
  const d=S.d;
  const list=Object.entries(INF).filter(([,i])=>i.mat===d.mat).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
- return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">
+ const fams=d.mat==='statio'?[]:famillesDe(d.mat);
+ if(fams.length) return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">
+  <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)} · d'après vos modèles</p>
+  <label class="hbtn" for="modf2" style="float:right;margin:-4px 0 4px;color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">+ Ajouter un modèle</label><input type="file" id="modf2" accept=".docx,.docm,.doc" multiple style="display:none">
+  <div class="f" style="clear:both"><label for="cherche">Rechercher</label><input type="search" id="cherche" placeholder="ex. sac, PMC, chien, 176…" autocomplete="off" value="${esc(S.cherche||'')}"></div>
+  <div id="rien" class="card empty" style="display:none">Aucune infraction ne correspond. Essayez un autre mot, ou ajoutez son modèle avec le bouton ci-dessus.</div>
+  ${fams.map(([f,ms])=>{const arts=[...new Set(ms.map(m=>m.info.article).filter(Boolean))];return `<button class="pick" data-fam="${esc(f)}" data-cherche="${esc(texteCherche([f,ms.map(m=>m.variante+' '+m.nom).join(' '),arts.join(' ')].join(' ')))}"><div><div class="t">${esc(f)}${arts.length>1?'<span class="tag t-warn">Articles différents selon le modèle</span>':''}</div><div class="s">${ms.length>1?ms.length+' situations · ':esc(ms[0].variante)+' · '}${esc(arts[0]||'article non lu')}</div></div><span class="chev">${ic('chev')}</span></button>`}).join('')}
+  <div class="note n-info" style="margin-top:8px">Liste tirée de vos modèles (Mes modèles Word). Une infraction manque ? Ajoutez son modèle.</div>
+ </div>`;
+ return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">${d.mat!=='statio'?'<div class="note n-warn">Aucun modèle '+esc(MAT[d.mat].nom)+' sur cet appareil : liste provisoire. Chargez vos modèles dans « Mes modèles Word ».</div>':''}
   <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)}</p>
-  <div class="f"><label for="cherche">Rechercher</label><input type="search" id="cherche" placeholder="ex. trottoir, PMR, E9, 24.1…" autocomplete="off" value="${esc(S.cherche||'')}"></div>
-  <div id="rien" class="card empty" style="display:none">Aucune infraction ne correspond. Essayez un autre mot.</div>
+  <label class="hbtn" for="modf2" style="float:right;margin:-4px 0 4px;color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">+ Ajouter un modèle</label><input type="file" id="modf2" accept=".docx,.docm,.doc" multiple style="display:none">
+  <div class="f" style="clear:both"><label for="cherche">Rechercher</label><input type="search" id="cherche" placeholder="ex. trottoir, PMR, E9, 24.1…" autocomplete="off" value="${esc(S.cherche||'')}"></div>
+  <div id="rien" class="card empty" style="display:none">Aucune infraction ne correspond. Essayez un autre mot, ou ajoutez son modèle avec le bouton ci-dessus.</div>
   ${list.map(([k,i])=>`<button class="pick" data-type="${k}" data-cherche="${esc(texteCherche([i.titre,i.sous,i.art,(MODELE_NOMS[k]||[]).join(' '),i.constat||'',(i.conf||[]).map(c=>c.label).join(' ')].join(' ')))}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
+const CHAMPS_CONNUS=new Set(['Initial','Numéro','Année','Jour_texte_','Jour','Mois','Année1','Heures','Minutes','Ville_Village','Rue_','Numéro_de_maison_','Nom','Nom_2e_constatateur','Pluriel_phrase_1','Abs','Civilité_','Nom_Contrevenant_','Prénom_Contrevenant_','Jour__Date_de_naissance_Contrevenant_','Mois__Date_de_naissance_Contrevenant_','Année__Date_de_naissance_Contrevenant','Adresse_Contrevenant_et_du_TIT_De_lAu','Ville_Village_Contrevenant_et_du_TIT_','Registre_National_Contrevenant_','Plaque','Voiture__Marque','à_prox__opposé_au_','N_Maison_','Paragraphe_1_','Cloture_PV']);
+const libChamp=c=>c.replace(/TIT_?De_?lAut_?Par_?_?/g,'autorité parentale ').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
 function wizard(){
- const d=S.d,i=INF[d.type]||{titre:'Infraction à choisir',conf:[]},ST=steps(d),st=S.step,nom=ST[st];
+ const d=S.d,i=infD(d)||{titre:'Infraction à choisir',conf:[]},ST=steps(d),st=S.step,nom=ST[st];
  const bars=ST.map((n,k)=>`<i class="${k<st?'done':k===st?'on':''}"></i>`).join('');
  let body='';
  if(nom==='Photos'){
@@ -447,12 +507,27 @@ function wizard(){
   <div class="f"><label for="rue">Rue</label><input type="text" id="rue" data-k="rue" value="${esc(d.rue)}"></div>
   <div class="row3"><div class="f"><label for="qual">Position</label><select id="qual" data-k="qual">${QUALS.map(v=>`<option value="${esc(v)}" ${d.qual===v?'selected':''}>${v||'(aucune)'}</option>`).join('')}</select></div><div class="f"><label for="num">N°</label><input type="text" id="num" data-k="num" value="${esc(d.num)}" inputmode="numeric"></div></div>
   <div class="note n-info">La position n'est utilisée que si vous appuyez sur le bouton. L'adresse proposée doit toujours être confirmée.</div>`;
+ }else if(nom==='Personne'&&i.modele){
+  const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c));
+  body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
+  <div class="lbl">${esc(i.personne)}</div>
+  <div class="row"><div class="f" style="flex:0 0 34%"><label for="pCiv">Civilité</label><select id="pCiv" data-k="pCiv"><option value=""></option>${['Madame','Monsieur'].map(c=>`<option ${d.pCiv===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="f"><label for="pNaiss">Date de naissance</label><input type="date" id="pNaiss" data-k="pNaiss" value="${esc(d.pNaiss)}"></div></div>
+  <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
+  <div class="f"><label for="pAdresse">Adresse (rue, n°)</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
+  <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
+  <div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>
+  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${extras.map(c=>`<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc((d.extra||{})[c]||'')}"></div>`).join('')}`:''}`;
  }else if(nom==='Personne'){
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   <div class="lbl">${esc(i.personne||'Personne')}</div>
   <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
   <div class="f"><label for="pAdresse">Adresse</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
   ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}`;
+ }else if(nom==='Constatations'&&i.modele){
+  body=`<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester.</div>
+  <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
+  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>`:''}
+  ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
  }else if(nom==='Constatations'){
   if(i.statut==='a_integrer'){
    body=`<div class="note n-warn"><b>Texte du modèle pas encore intégré.</b> Rédigez la constatation pour tester le parcours. Les phrases du modèle seront reprises mot pour mot dès réception.</div>
@@ -477,7 +552,7 @@ function chkHtml(k,on,t,s){return `<label class="chk ${on?'on':''}"><input type=
 
 /* ── Complétude : chaque point du modèle, avec lien « Corriger » ── */
 function completude(d){
- const i=INF[d.type]||{}, ST=steps(d), at=n=>ST.indexOf(n);
+ const i=infD(d)||{}, ST=steps(d), at=n=>ST.indexOf(n);
  const it=[];
  it.push([d.photos&&d.photos.length>0,'Au moins une photo de la preuve',d.photos&&d.photos.length?`${d.photos.length} photo(s)`:'Obligatoire',at('Photos')]);
  it.push([!!d.type,'Infraction choisie','','infraction']);
@@ -489,6 +564,7 @@ function completude(d){
  it.push([!!d.rue&&!!d.num,'Lieu complet (rue et n°)','',at('Lieu')]);
  if(d.mat!=='statio'){
   it.push([!!d.pNom&&!!d.pAdresse,'Identité et adresse de la personne','',at('Personne')]);
+  if(i.modele){it.push([!i.absent,'Modèle Word présent sur cet appareil',i.absent?'Rechargez le modèle':'',null]);it.push([!!d.texteRelu&&!!d.constatModele,'Textes relus et adaptés','',at('Constatations')]);}
   if(i.document) it.push([!!d.docDesc,'Document / identifiant retrouvé','',at('Personne')]);
  }
  const libre=i.statut==='a_integrer';
@@ -496,19 +572,20 @@ function completude(d){
  if(i.choix) it.push([!!(d.choix||{})[i.choix.k],i.choix.label,'',at('Constatations')]);
  (i.conf||[]).forEach(c=>it.push([!!d.conf[c.k],'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
  it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
- it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
+ if(i.modele)it.push([true,'Article et textes repris de votre modèle','',null,true]);else it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
  return {items:it,manque:it.filter(x=>!x[4]&&!x[0]).length};
 }
 const V=(v,miss)=>v?`<span class="v">${esc(v)}</span>`:`<span class="x">${miss}</span>`;
 function agentsPhrase(d){return d.agent2?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné'}
 function constatTexte(d){
- const i=INF[d.type]||{},libre=i.statut==='a_integrer';
+ const i=infD(d)||{},libre=i.statut==='a_integrer';
+ if(i.modele)return d.constatModele||'';
  const c=libre?(d.constatLibre||''):(i.choix?String(i.constat).replace('{choix}',(d.choix||{})[i.choix.k]||'…'):(i.constat||''));
  return [i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,',i.verbe||'avons constaté',c,confTxt(d),d.complement||''].filter(Boolean).join(' ');
 }
-function confTxt(d){const i=INF[d.type]||{};return (i.conf||[]).filter(c=>d.conf[c.k]).map(c=>c.txt).join(' ')}
+function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>d.conf[c.k]).map(c=>c.txt).join(' ')}
 function paper(d,brut){
- const i=INF[d.type]||{titre:'',conf:[]},two=!!d.agent2;
+ const i=infD(d)||{titre:'',conf:[]},two=!!d.agent2;
  const Vv=brut?((v,m)=>v?esc(v):'['+m+']'):V;
  const libre=i.statut==='a_integrer';
  const constat=libre?Vv(d.constatLibre,'constatation à saisir'):(i.choix?esc(i.constat).replace('{choix}',Vv((d.choix||{})[i.choix.k],'panneau à choisir')):esc(i.constat||''));
@@ -530,6 +607,15 @@ function paper(d,brut){
   <p>${esc(i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,')} ${esc(i.verbe||'avons constaté')} ${constat} ${esc(confTxt(d))}${cpl}</p>
   <h4>ANNEXE(S)</h4><p>Photographie(s) du véhicule en infraction</p>
   <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')} et transmis au Fonctionnaire Sanctionnateur de Tournai.</p>${sign}`;
+ if(i.modele){const [ny,nm,nj]=(d.pNaiss||'').split('-');return `<h3>RAPPORT ADMINISTRATIF n° ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">${esc(MAT[d.mat].nom.toUpperCase())}</div>
+  <h4>MOMENT DE LA CONSTATATION</h4><p>${Vv(fr(d.date),'date')} à ${Vv(d.heure,'heure')}</p>
+  <h4>LIEU DE LA CONSTATATION</h4><p>${Vv(villePV(d.ville))}, ${Vv(d.rue,'rue')}${d.num?', '+esc(d.num):''}</p>
+  <p>Nous, ${agents}, …</p><p><b>${i.art?esc(i.art):Vv('','ligne d\'infraction du modèle')}</b></p>
+  <h4>${esc(i.personne)} :</h4><p>${Vv(d.pCiv,'civilité')} : ${Vv([d.pNom,d.pPrenom].filter(Boolean).join(' '),'identité')}, né(e) le ${Vv(nj?`${nj}/${nm}/${ny}`:'','date')} et domicilié(e) à ${Vv(d.pAdresse,'adresse')} à ${Vv(d.pVille,'localité')}<br>RN n° : ${Vv(d.pRN,'RN')}</p>
+  <h4>CONSTATATIONS/INFORMATIONS</h4><p style="white-space:pre-wrap">${Vv(d.constatModele,'texte à relire')}</p>
+  ${d.rensModele?`<h4>RENSEIGNEMENTS</h4><p style="white-space:pre-wrap">${esc(d.rensModele)}</p>`:''}
+  <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')} et transmis au Fonctionnaire Sanctionnateur de Tournai (original).</p><p>${Vv(nomPV())}, Agent Constatateur</p>
+  <p class="note" style="margin-top:8px">Aperçu résumé : le Word reprend votre modèle tel quel (citation de l'article, mise en page).</p>`}
  const ent=d.mat==='rgp'?`<h3>RAPPORT ADMINISTRATIF n° ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">REGLEMENT GENERAL DE POLICE – SANCTIONS ADMINISTRATIVES COMMUNALES</div>`
   :`<h3>PROCES-VERBAL D’INFRACTION – ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">Délinquance environnementale</div>`;
  return `${ent}<p class="note" style="margin:8px 0">Mise en page provisoire : le texte complet du modèle sera intégré à réception.</p>
@@ -547,19 +633,19 @@ function apercu(){
  <div class="paper">${paper(d,false)}</div>
  ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}</div></div>`:''}
  ${d.photos&&d.photos.length?`<button class="fill" id="photosnum" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);margin-top:12px">${ic('cam')} Photos renommées au n° du PV${d.numero?' ('+esc(nomFichierPV(d.numero))+'_1…)':''}</button>`:''}
- ${d.mat==='statio'?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
+ ${d.mat==='statio'||(infD(d)||{}).modele?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
   <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
  ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,CFG.next[d.mat],d.date))}</button>`}
  ${d.mat==='statio'&&!CFG.codeStatio?'<div class="note n-warn">Code agent stationnement non réglé : voir « Mes numéros de constat » sur l\'écran d\'accueil.</div>':''}
- ${d.mat==='statio'?(modeleDe(d.type)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDe(d.type).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature présente dans le modèle est retirée ; la vôtre n'est ajoutée que si vous cochez « Apposer ma signature ».</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
+ ${d.mat==='statio'||(infD(d)||{}).modele?(modeleDu(d)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDu(d).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature présente dans le modèle est retirée ; la vôtre n'est ajoutée que si vous cochez « Apposer ma signature ».</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
  <div class="card"><div class="lbl">${c.manque===0?'Tous les points obligatoires sont remplis':c.manque+' point(s) obligatoire(s) à compléter'}</div><ul class="chkl">${c.items.map(([ok,t,s,etape,info])=>`<li><span class="dot" style="color:${ok?'var(--green)':info?'var(--orange)':'var(--red)'}">${ok?'✓':info?'!':'✕'}</span><div style="flex:1">${esc(t)}${s?`<div style="font-size:11.5px;color:var(--muted)">${esc(s)}</div>`:''}</div>${etape!==null&&etape!==undefined?`<button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;align-self:center" ${etape==='infraction'?'data-goinf="1"':`data-step="${etape}"`}>${ok?'Modifier':'Corriger'}</button>`:''}</li>`).join('')}</ul>
  <p style="font-size:12px;color:var(--muted);margin-top:6px">${d.mat==='statio'?'Version de test : relisez le Word avant toute utilisation.':'RGP / Environnement : Word provisoire simplifié en attendant les modèles.'}</p></div>`;
 }
 
 function render(){
  const v=S.view;
- $('#view').innerHTML=v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():wizard();
+ $('#view').innerHTML=v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():v==='variante'?variante():wizard();
  if(v==='infraction')filtrerInfractions();
 }
 
@@ -623,8 +709,10 @@ async function exportPhotos(d){
 }
 function telecharger(blob,nom){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function exportWord(d){
- if(d.mat!=='statio')return exportWordProvisoire(d);
- const m=modeleDe(d.type);
+ const im=infD(d)||{};
+ if(d.mat!=='statio'&&!im.modele)return exportWordProvisoire(d);
+ const m=modeleDu(d);
+ if(im.modele&&!d.texteRelu){toast('Cochez d\'abord « J\'ai relu et adapté ces textes » (étape Constatations)');return}
  if(!m){toast('Chargez d\'abord le modèle Word de cette infraction (Mes modèles Word)');return}
  const c=completude(d);if(c.manque>0&&!confirm(`${c.manque} point(s) obligatoire(s) manquant(s). Produire quand même le Word ?`))return;
  if(!window.AppSacWord||!window.JSZip){toast('Module Word non chargé');return}
@@ -636,7 +724,7 @@ async function exportWord(d){
   const numSeul=code&&num.startsWith(code)?num.slice(code.length):num;
   const nom=nomPV(),a2=agent2PV(d),abs=two?'absent à la clôture':''; // règle du service (Martin, 11/12) : le second agent ne signe jamais
   const pl=two?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné';
-  const val={Initial:code,Numéro:numSeul,Nom:nom,Nom_2e_constatateur:two?'et '+a2:'',Pluriel_phrase_1:pl,Abs:abs,
+  const val=im.modele?valModele(d):{Initial:code,Numéro:numSeul,Nom:nom,Nom_2e_constatateur:two?'et '+a2:'',Pluriel_phrase_1:pl,Abs:abs,
    Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||'',Plaque:plaqueD(d),Voiture__Marque:d.marque||'',
    Ville_Village:villePV(d.ville),Rue_:d.rue||'',à_prox__opposé_au_:d.num?(d.qual||''):'',N_Maison_:d.num||'',
    // anciens modèles (ex. « -3m de passage ») : phrase complète dans un seul champ
@@ -681,6 +769,21 @@ async function photoPV(file){
   img.onerror=()=>{URL.revokeObjectURL(url);res(file)};img.src=url;
  });
 }
+/* Champs des modèles RGP / Environnement (noms des colonnes du tableau de publipostage). */
+function valModele(d){
+ const two=!!d.agent2,[y,,j]=(d.date||'').split('-'),[hh,mm]=(d.heure||'').split(':'),[ny,nm,nj]=(d.pNaiss||'').split('-');
+ const parts=String(d.numero||'').split('/').map(x=>x.trim()).filter(Boolean);if(/^ENV$/i.test(parts[0]||''))parts.shift();
+ const dt=d.date?new Date(d.date+'T12:00:00'):null,a2=agent2PV(d);
+ const v={Initial:parts[0]||'',Numéro:parts[1]||'',Année:parts[2]||(y||'').slice(2),
+  Jour_texte_:dt?dt.toLocaleDateString('fr-BE',{weekday:'long'}):'',Jour:j?String(+j):'',Mois:dt?dt.toLocaleDateString('fr-BE',{month:'long'}):'',Année1:y||'',Heures:hh||'',Minutes:mm||'',
+  Ville_Village:villePV(d.ville),Rue_:d.rue||'',Numéro_de_maison_:d.num||'',Nom:nomPV(),
+  Nom_2e_constatateur:two?' et '+a2:'',Pluriel_phrase_1:agentsPhrase(d),Abs:two?'absent à la clôture':'',
+  Civilité_:d.pCiv||'',Nom_Contrevenant_:d.pNom||'',Prénom_Contrevenant_:d.pPrenom||'',
+  Jour__Date_de_naissance_Contrevenant_:nj||'',Mois__Date_de_naissance_Contrevenant_:nm||'',Année__Date_de_naissance_Contrevenant:ny||'',
+  Adresse_Contrevenant_et_du_TIT_De_lAu:d.pAdresse||'',Ville_Village_Contrevenant_et_du_TIT_:d.pVille||'',Registre_National_Contrevenant_:d.pRN||'',
+  __dateCloture:fr(d.cloture),__renseignements:d.rensModele||''};
+ return Object.assign(v,d.extra||{});
+}
 function exportWordProvisoire(d){
  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Constat</title>
  <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h3{text-align:center}.sub{text-align:center}.ref{text-align:right}.cit{font-style:italic}.grid2 div{margin-bottom:6px}b{display:block}.note{color:#9A5B00}</style></head>
@@ -691,7 +794,7 @@ function exportExcel(){
  if(!window.XLSX){toast('Bibliothèque Excel non chargée');return}
  const wb=XLSX.utils.book_new(); let n=0;
  ['statio','rgp','env'].forEach(m=>{
-  const rows=drafts.filter(d=>d.mat===m).map(d=>{const [y,mo,j]=(d.date||'').split('-');const [hh,mm]=(d.heure||'').split(':');const i=INF[d.type]||{};
+  const rows=drafts.filter(d=>d.mat===m).map(d=>{const [y,mo,j]=(d.date||'').split('-');const [hh,mm]=(d.heure||'').split(':');const i=infD(d)||{};
    // Stationnement : le modèle Word affiche «Initial»«Numéro» (ex. 7 + 239) → Numéro sans le code agent
    const numSeul=m==='statio'&&CFG.codeStatio&&String(d.numero||'').startsWith(CFG.codeStatio)?String(d.numero).slice(CFG.codeStatio.length):(d.numero||'');
    const base={Initial:m==='statio'?CFG.codeStatio:(CFG.initiales||initialesDe(MOI)),Numéro:numSeul,Nom:nomPV(),Jour:j||'',Mois:mo||'',Année:y||'',Heures:hh||'',Minutes:mm||''};
@@ -743,7 +846,9 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.go)return go(t.dataset.go);
  if(t.dataset.mat){const nd=blank(t.dataset.mat);journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
- if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.conf={};return go('wizard',{step:1})}
+ if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.modele='';S.d.conf={};return go('wizard',{step:1})}
+ if(t.dataset.fam){const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===t.dataset.fam);if(ms.length===1)return choisirModele(ms[0]);return go('variante',{fam:t.dataset.fam})}
+ if(t.dataset.modele){const m=MODELES.find(x=>x.cle===t.dataset.modele);if(m)return choisirModele(m);return}
  if(t.dataset.step!==undefined)return go('wizard',{step:+t.dataset.step});
  if(t.dataset.goinf!==undefined)return go('infraction');
  if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d){const c=clone(d);go('wizard',{d:c,step:steps(c).length-1,geo:null});}return}
@@ -756,7 +861,7 @@ document.addEventListener('click',e=>{
  if(t.id==='ocr')return ouvrirLecture();
  if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
- if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k])d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
+ if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:['pNom','pPrenom','pAdresse','docDesc','pCiv','pNaiss','pVille','pRN'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
  if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
  if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
@@ -777,6 +882,7 @@ document.addEventListener('input',e=>{
   return;
  }
  if(e.target.dataset.choix&&S.d){S.d.choix=S.d.choix||{};S.d.choix[e.target.dataset.choix]=e.target.value;render();return}
+ if(e.target.dataset.x&&S.d){S.d.extra=Object.assign({},S.d.extra);S.d.extra[e.target.dataset.x]=e.target.value;return}
  const k=e.target.dataset.k;if(!k||!S.d)return;
  if(e.target.type==='checkbox'){if(k.startsWith('conf.'))S.d.conf[k.slice(5)]=e.target.checked;else S.d[k]=e.target.checked;render();return}
  if(k==='plaque'){const el=e.target;
@@ -790,15 +896,18 @@ document.addEventListener('input',e=>{
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
+ if(e.target.dataset.famille||e.target.dataset.variante){const cle=e.target.dataset.famille||e.target.dataset.variante;const v=await AppSacWord.Stock.lire('modeles',cle);const val=e.target.value.trim();if(v&&val){if(!v.famille)Object.assign(v,familleVariante(v.nom));v[e.target.dataset.famille?'famille':'variante']=cap(val);await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Enregistré')}return}
  if(e.target.dataset.modmat){const cle=e.target.dataset.modmat;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.mat=e.target.value;if((INF[v.type]||{}).mat!==v.mat)v.type='';await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Matière enregistrée')}return}
  if(e.target.dataset.assoc){const cle=e.target.dataset.assoc;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.type=e.target.value;await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Association enregistrée')}return}
  if(e.target.id==='sigf'){const f=e.target.files[0];if(!f)return;
   try{const n=await signatureNette(f);await AppSacWord.Stock.poser('photos',uid+'|signature',{data:await n.blob.arrayBuffer(),type:'image/png',w:n.w,h:n.h});await chargerSignature();render();toast('Signature enregistrée sur cet appareil')}catch(err){toast('Signature non enregistrée')}
   return}
- if(e.target.id==='modf'){
+ if(e.target.id==='modf'||e.target.id==='modf2'){
   let ok=0;const refus=[];
   for(const f of [...e.target.files]){
-   try{const buf=await f.arrayBuffer();await AppSacWord.analyser(buf);await AppSacWord.Stock.poser('modeles',uid+'|'+f.name,{nom:f.name,type:devinerType(f.name),data:buf,ajoute:Date.now()});ok++}
+   if(/\.doc$/i.test(f.name)){refus.push(`${f.name} : ancien format Word (.doc). Ouvrez-le dans Word puis « Enregistrer sous » au format .docx, sans rien changer d'autre.`);continue}
+   try{const buf=await f.arrayBuffer();await AppSacWord.analyser(buf);const info=await AppSacWord.infosModele(buf);const type=devinerType(f.name);
+    await AppSacWord.Stock.poser('modeles',uid+'|'+f.name,Object.assign({nom:f.name,type,data:buf,ajoute:Date.now(),info,mat:type?'statio':info.mat||''},familleVariante(f.name)));ok++}
    catch(err){refus.push(`${f.name} : ${err.message||err}`)}
   }
   await chargerModeles();render();

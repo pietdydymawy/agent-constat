@@ -77,18 +77,43 @@ function remplacerChamps(xml,val,manquants){
 function paragraphes(xml){const out=[];let m;RE_PARA.lastIndex=0;while((m=RE_PARA.exec(xml)))out.push({i:m.index,s:m[0],t:texte(m[0]).trim()});return out}
 
 /* Remplace le texte de constatation du modèle (premier paragraphe non vide après le titre) en gardant sa mise en forme. */
-function remplacerConstatation(xml,txt){
- const ps=paragraphes(xml);const k=ps.findIndex(p=>/^INFORMATIONS\s*[-–]\s*CONSTATATIONS/i.test(p.t));
- if(k<0)throw new Error('Titre « INFORMATIONS - CONSTATATIONS » introuvable dans le modèle');
- const cibles=[];for(let j=k+1;j<ps.length;j++){if(/^ANNEXE/i.test(ps[j].t))break;if(ps[j].t)cibles.push(ps[j])}
- if(!cibles.length)throw new Error('Paragraphe de constatation introuvable dans le modèle');
+/* Titres de bloc : stationnement « INFORMATIONS - CONSTATATIONS » ; RGP « CONSTATATIONS/INFORMATIONS » puis « RENSEIGNEMENTS ». */
+const RE_T_CONSTAT=/^(INFORMATIONS\s*[-–]\s*CONSTATATIONS|CONSTATATIONS\s*\/?\s*[-–]?\s*INFORMATIONS|CONSTATATIONS)\b/i;
+const RE_T_RENS=/^RENSEIGNEMENTS\b/i, RE_T_FIN=/^ANNEXE/i;
+function bloc(ps,reTitre){
+ const k=ps.findIndex(p=>reTitre.test(p.t));if(k<0)return null;
+ const cibles=[];for(let j=k+1;j<ps.length;j++){if(RE_T_FIN.test(ps[j].t)||RE_T_RENS.test(ps[j].t)||RE_T_CONSTAT.test(ps[j].t))break;if(ps[j].t)cibles.push(ps[j])}
+ return cibles;
+}
+/* Remplace le texte d'un bloc (premier paragraphe non vide après le titre, en gardant sa mise en forme ;
+ * les paragraphes suivants du bloc sont retirés). Retour à la ligne du texte saisi = saut de ligne Word. */
+function remplacerBloc(xml,reTitre,txt,nomTitre){
+ const cibles=bloc(paragraphes(xml),reTitre);
+ if(!cibles)throw new Error(`Titre « ${nomTitre} » introuvable dans le modèle`);
+ if(!cibles.length)throw new Error(`Paragraphe sous « ${nomTitre} » introuvable dans le modèle`);
  const p=cibles[0].s;
  const tete=p.match(/^<w:p\b[^>]*>(<w:pPr>[\s\S]*?<\/w:pPr>)?/)[0];
- const r1=p.match(/<w:r\b[^>]*>(<w:rPr>[\s\S]*?<\/w:rPr>)?(?:(?!<\/w:r>)[\s\S])*?<w:t[\s>]/);
- const nouveau=`${tete}<w:r>${(r1&&r1[1])||''}<w:t xml:space="preserve">${xmlEsc(txt)}</w:t></w:r></w:p>`;
- // les paragraphes suivants du texte du modèle (s'il y en a) sont retirés : le texte complet est dans « nouveau »
+ const r1=p.match(/<w:r\b[^>]*>(<w:rPr>[\s\S]*?<\/w:rPr>)?(?:(?!<\/w:r>)[\s\S])*?<w:t[\s>]/);const rpr=(r1&&r1[1])||'';
+ const lignes=String(txt||'').split(/\r?\n/);
+ const nouveau=`${tete}${lignes.map((l,i)=>`<w:r>${rpr}${i?'<w:br/>':''}<w:t xml:space="preserve">${xmlEsc(l)}</w:t></w:r>`).join('')}</w:p>`;
  let out=xml;for(let j=cibles.length-1;j>=1;j--){const c=cibles[j];out=out.slice(0,c.i)+out.slice(c.i+c.s.length)}
  return out.slice(0,cibles[0].i)+nouveau+out.slice(cibles[0].i+p.length);
+}
+function remplacerConstatation(xml,txt){return remplacerBloc(xml,RE_T_CONSTAT,txt,'INFORMATIONS - CONSTATATIONS')}
+
+/* Ce que l'appli peut lire d'un modèle : matière, ligne d'infraction, qualité de la personne, textes types.
+ * Les textes types sont proposés à l'agent, qui les relit et les adapte (jamais insérés sans sa confirmation). */
+function infosDuXml(xml){
+ const ps=paragraphes(xml);const tout=ps.map(p=>p.t).join('\n');
+ const mat=/CODE DE LA ROUTE/i.test(tout)?'statio':/D[ÉE]LINQUANCE ENVIRONNEMENTALE|ENVIRONNEMENT/i.test(tout)?'env':/REGLEMENT G[ÉE]N[ÉE]RAL DE POLICE/i.test(tout)?'rgp':'';
+ const k=ps.findIndex(p=>/^Nous,/.test(p.t));
+ const article=(ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t||'';
+ const personne=((ps.find(p=>/^(PERSONNE[^:]*|SUSPECT[^:]*|CONTREVENANT[^:]*|SOCI[ÉE]T[ÉE][^:]*|ENTREPRISE[^:]*)\s*:/.test(p.t))||{}).t||'').split(':')[0].trim();
+ const texteDe=re=>{const c=bloc(ps,re);return c?c.map(p=>p.t).join('\n'):null};
+ return {mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs:champsDuModele(xml)};
+}
+async function infosModele(buf){
+ const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);return infosDuXml(await zip.file('word/document.xml').async('string'));
 }
 
 /* Date de clôture écrite en dur dans certains modèles. */
@@ -106,6 +131,17 @@ function zoneSignature(xml){
  const m=rx.exec(xml);let fin=finCorps>debut?finCorps:xml.lastIndexOf('</w:body>');
  if(m&&m.index<fin){fin=Math.max(xml.lastIndexOf('<w:p ',m.index),xml.lastIndexOf('<w:p>',m.index));}
  return {debut,fin};
+}
+/* Photos d'un ancien dossier restées dans le modèle (bloc constatations / annexes, avant « Dont acte ») :
+ * données personnelles d'un autre dossier, toujours retirées (constaté sur des modèles RGP, 12/12). */
+function retirerAnciennesAnnexes(xml){
+ const ps=paragraphes(xml);const k=ps.findIndex(p=>RE_T_CONSTAT.test(p.t));const z=zoneSignature(xml);
+ if(k<0||!z||ps[k].i>=z.debut)return {xml,n:0};
+ let n=0;const ote=()=>{n++;return ''};
+ let zone=xml.slice(ps[k].i,z.debut);
+ zone=zone.replace(/<mc:AlternateContent>[\s\S]*?<\/mc:AlternateContent>/g,s=>/<w:drawing|<w:pict|<v:imagedata/.test(s)?ote():s);
+ zone=zone.replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g,ote).replace(/<w:pict\b[\s\S]*?<\/w:pict>/g,ote);
+ return {xml:xml.slice(0,ps[k].i)+zone+xml.slice(z.debut),n};
 }
 /* Toute image de la zone de signature (signature manuscrite) est retirée, ainsi que son fichier. */
 function retirerSignature(xml,relsXml,zip){
@@ -228,7 +264,7 @@ async function analyser(buf){
  const xml=await f.async('string');const champs=champsDuModele(xml);
  if(!champs.length)throw new Error('Aucun champ de fusion («Nom», «Plaque»…) : ce fichier semble être un PV déjà rempli, pas un modèle');
  const ps=paragraphes(xml);
- return {champs,macro:!!zip.file('word/vbaProject.bin'),constatation:ps.some(p=>/^INFORMATIONS\s*[-–]\s*CONSTATATIONS/i.test(p.t))};
+ return {champs,macro:!!zip.file('word/vbaProject.bin'),constatation:ps.some(p=>RE_T_CONSTAT.test(p.t))};
 }
 
 /* Remplit le modèle. val = {Champ: valeur, __dateCloture}, constatation = texte complet,
@@ -254,6 +290,8 @@ async function remplir(buf,val,constatation,photos,signature){
  xml=remplacerChamps(xml,val,manquants);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
  xml=remplacerConstatation(xml,constatation);
+ if(val.__renseignements!=null&&bloc(paragraphes(xml),RE_T_RENS))xml=remplacerBloc(xml,RE_T_RENS,val.__renseignements,'RENSEIGNEMENTS');
+ const anc=retirerAnciennesAnnexes(xml);xml=anc.xml;
  const sig=retirerSignature(xml,rels,zip);xml=sig.xml;rels=sig.relsXml;
  const sep=separerCourrier(xml);let courrier=null;
  if(sep.courrier){ // courrier joint : document séparé, tiré d'une copie du modèle déjà rempli
@@ -269,7 +307,7 @@ async function remplir(buf,val,constatation,photos,signature){
  rels=await nettoyerImages(zip,xml,rels);
  zip.file('word/document.xml',xml,{createFolders:false});zip.file('word/_rels/document.xml.rels',rels,{createFolders:false});zip.file('[Content_Types].xml',ct,{createFolders:false});
  const out=await zip.generateAsync({type:(typeof document!=='undefined')?'blob':'nodebuffer',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
- return {fichier:out,courrier,manquants:[...manquants],signaturesRetirees:sig.retirees,signee:sg.ok};
+ return {fichier:out,courrier,anciennesPhotosRetirees:anc.n,manquants:[...manquants],signaturesRetirees:sig.retirees,signee:sg.ok};
 }
 
 /* Stockage des modèles et des photos sur l'appareil (IndexedDB), par compte. */
@@ -282,6 +320,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
+const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);

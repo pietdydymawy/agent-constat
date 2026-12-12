@@ -50,6 +50,10 @@ Seules les références au statut `valide_hierarchie` permettront une finalisati
 | J12 | PMR non visible | En-tête Art. 25.1, 14° mais citation Art. 27 bis ; intro sans « en service sur notre territoire » ; « Une carte … est apposé ». | Accord corrigé (« apposée ») avec l'accord de Martin ; article tranché par Martin (D-20) : art. 25.1, 14°, citation alignée sur le modèle PMR. |
 | J13 | PMR invalide / PMR non conforme | Deux modèles au texte identique. | **Fusionnés en une seule infraction** (accord de Martin, 11/12). |
 | J14 | Parallèle / Chaussée (Bld oblique) | Même art. 23.2, al. 1er, 2° cité avec deux mises en forme (« 2° » / « 2e »). | Harmoniser la citation. |
+| J15 | RGP Dépôt sauvage (personne identifiée réside dans la rue) | Cite les art. 176 A et 176 D, alors que les 5 autres modèles « Dépôt sauvage » citent l'art. 176 D seul. | Confirmer l'article à retenir (rien modifié). |
+| J16 | RGP BAV (personne identifiée / suspect) | « article 178.4. » (point final) dans 4 modèles, « 178.4 » dans « BAV - Caméra ». | Coquille probable ; confirmer. |
+| J17 | Plusieurs modèles RGP (ex. Sac C locataire) | Pas d'espace entre les champs « Mois » et « Année1 » : « 12 décembre2026 ». D'autres modèles ont l'espace. | Ajouter l'espace dans les modèles concernés (mise en page du modèle, non modifiée par l'appli). |
+| J18 | 4 modèles RGP (Sac C pers. identifiée réside dans la rue, Sac NC suspect réside dans la rue, Cartons pers. identifiée réside dans la rue, Zone herbeuse personne physique) | Contiennent des photos d'un ancien dossier dans le bloc constatations / annexes, et tous les modèles RGP gardent les valeurs du dernier publipostage (identités, RN). | L'appli retire ces photos et remplace tous les champs ; nettoyer les modèles à la source. |
 
 ## 4. Versionnement prévu
 
