@@ -546,6 +546,7 @@ function apercu(){
  return `<div class="leg"><span><span class="v">saisi</span></span><span><span class="x">manquant</span></span></div>
  <div class="paper">${paper(d,false)}</div>
  ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}</div></div>`:''}
+ ${d.photos&&d.photos.length?`<button class="fill" id="photosnum" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);margin-top:12px">${ic('cam')} Photos renommées au n° du PV${d.numero?' ('+esc(nomFichierPV(d.numero))+'_1…)':''}</button>`:''}
  ${d.mat==='statio'?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
   <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
@@ -600,6 +601,26 @@ async function ouvrirLecture(){
 }
 
 /* ── Exports (générés sur l'appareil) ── */
+/* Photos d'origine renommées au numéro du PV (demande de Martin, 12/12) : 7239_1.jpg, MN-27-26_2.jpg…
+   « / » est interdit dans un nom de fichier : remplacé par « - ». Une photo seule : fichier direct ; plusieurs : un .zip. */
+const nomFichierPV=n=>String(n||'').trim().replace(/[\/\\]+/g,'-').replace(/[^\w.-]+/g,'-').replace(/^-+|-+$/g,'');
+const extDe=t=>({'image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif','image/gif':'gif'})[t]||'jpg';
+async function exportPhotos(d){
+ const base=nomFichierPV(d.numero);if(!base){toast('Attribuez d\'abord le numéro du PV');return}
+ const fichiers=[],basses=[];
+ for(const [k,p] of (d.photos||[]).entries()){
+  const b=p.hash&&window.AppSacWord&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);
+  const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(!b)basses.push(k+1);
+  if(src)fichiers.push({nom:`${base}_${k+1}.${extDe(src.type)}`,blob:src});
+ }
+ if(!fichiers.length){toast('Aucune photo à exporter');return}
+ if(fichiers.length===1)telecharger(fichiers[0].blob,fichiers[0].nom);
+ else{if(!window.JSZip){toast('Module zip non chargé');return}
+  const z=new JSZip();for(const f of fichiers)z.file(f.nom,f.blob,{createFolders:false});
+  telecharger(await z.generateAsync({type:'blob',compression:'STORE'}),`${base}_photos.zip`)}
+ if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil).`);
+ toast(`${fichiers.length} photo(s) : ${fichiers.map(f=>f.nom).join(', ')}`);
+}
 function telecharger(blob,nom){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function exportWord(d){
  if(d.mat!=='statio')return exportWordProvisoire(d);
@@ -737,6 +758,7 @@ document.addEventListener('click',e=>{
  if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
  if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
+ if(t.id==='photosnum')return exportPhotos(S.d);
  if(t.id==='xlsx'){journal('excel_exporte',null,{brouillons:drafts.length});return exportExcel()}
  if(t.id==='journal')return exportJournal();
  if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
