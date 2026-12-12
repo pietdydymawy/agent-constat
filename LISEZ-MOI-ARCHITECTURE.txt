@@ -4,7 +4,7 @@ CONFIGURATION DU SITE ET HÉBERGEMENT
 Document destiné à toute personne qui doit comprendre, reprendre ou
 dépanner le projet. À mettre à jour quand l'architecture change.
 
-Dernière mise à jour : 12/12/2026 (version de code : appsac-65)
+Dernière mise à jour : 12/12/2026 (version de code : appsac-66)
 
 
 1. EN BREF
@@ -62,7 +62,6 @@ Pages (une page = un écran, chacune contient son propre code JavaScript) :
   chef.html      Tableau de bord du chef d'équipe
   pool.html      Interface du pool administratif
   admin.html     Administration (comptes, activation des utilisateurs)
-  proprete.html  Vue du Service Propreté
 
 Fichiers partagés :
 
@@ -93,6 +92,13 @@ Serveur (Vercel) :
                  vérifier
 
 
+Accès par rôle (pages) :
+  agent        agent.html
+  pool         pool.html
+  responsable  chef.html (sans Planning ni Horaires) + pool.html
+  chef, admin  toutes les pages (admin.html : admin uniquement)
+  L'ancien rôle "proprete" et la page proprete.html ont été supprimés.
+
 4. SUPABASE (base de données et comptes)
 -----------------------------------------
 Projet Supabase : https://hfwnqtjwqcasqmqicxcy.supabase.co
@@ -103,7 +109,7 @@ RLS (Row Level Security) de la base, pas sur le secret de cette clé.
 
 Comptes : Supabase Auth (e-mail + mot de passe). Chaque compte a une ligne
 dans la table "profiles" avec un rôle : agent, chef, admin, pool ou
-proprete, et un indicateur "actif". Un compte n'est utilisable qu'une fois
+responsable, et un indicateur "actif". Un compte n'est utilisable qu'une fois
 activé par un administrateur.
 
 Tables principales :

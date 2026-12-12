@@ -259,5 +259,30 @@
     const out=[]; (r.data||[]).forEach(x=>{ try{ const v=JSON.parse(x.valeur); if(v&&v.jours) out.push(v); }catch(e){} });
     return out;
   }
-  window.HorairesView={render, load};
+  // Vue d'un seul jour (par défaut aujourd'hui) : en service / absents / repos
+  function renderJour(el, docs, iso){
+    PV.injectCss(); css();
+    iso = iso || isoOf(new Date());
+    const h={}, agents=[];
+    (docs||[]).sort((a,b)=>String(a.mois).localeCompare(String(b.mois))).forEach(doc=>{
+      (doc.agents||[]).forEach(a=>{ if(!agents.includes(a)) agents.push(a); });
+      (doc.jours||[]).forEach(j=>{ if(j.date===iso) Object.assign(h, j.h||{}); });
+    });
+    if(!agents.length || !(docs||[]).some(d=>(d.jours||[]).some(j=>j.date===iso))){ el.innerHTML=''; return false; }
+    const d=dd(iso), serv=[], abs=[], repos=[];
+    agents.forEach(a=>{
+      const v=String(h[a]||'').replace(/\*/g,'').trim(), m=v.match(RX);
+      if(m) serv.push({a, de:m[1].padStart(2,'0')+'h'+m[2], k:+m[1]*60+ +m[2], html:fmt(v).html});
+      else if(v) abs.push({a, html:fmt(v).html}); else repos.push(a);
+    });
+    serv.sort((x,y)=>x.k-y.k||x.a.localeCompare(y.a));
+    let out=`<div class="pv"><div class="pv-week"><div class="pv-week-t">${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}</div></div>`;
+    out+=`<div class="pv-sec">En service (${serv.length})</div><div class="pv-card">`+
+      (serv.length?serv.map(x=>`<div class="hv-t"><b>${esc(x.a)}</b><span>${x.html}</span></div>`).join(''):'<div class="pv-note">Personne en service.</div>')+`</div>`;
+    if(abs.length) out+=`<div class="pv-sec">Absents</div><div class="pv-card">`+abs.map(x=>`<div class="hv-t"><b>${esc(x.a)}</b><span>${x.html}</span></div>`).join('')+`</div>`;
+    if(repos.length) out+=`<div class="pv-note">Repos : ${repos.map(esc).join(', ')}</div>`;
+    el.innerHTML=out+`</div>`;
+    return true;
+  }
+  window.HorairesView={render, renderJour, load};
 })();
