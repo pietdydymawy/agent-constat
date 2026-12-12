@@ -334,12 +334,15 @@
         </div>
         <div class="field">
           <label>Mon rôle</label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="display:grid;grid-template-columns:1fr;gap:8px;">
             <label id="role-agent-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
               <input type="radio" name="signup-role" value="agent" id="role-agent" style="accent-color:#1A2332;" required> 🚗 Agent de terrain
             </label>
             <label id="role-pool-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
               <input type="radio" name="signup-role" value="pool" id="role-pool" style="accent-color:#1A2332;"> 🏛 Pôle administratif
+            </label>
+            <label id="role-resp-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
+              <input type="radio" name="signup-role" value="responsable" id="role-resp" style="accent-color:#1A2332;"> 👔 Responsable de service
             </label>
           </div>
         </div>
@@ -413,16 +416,17 @@
       if (!profile.actif) { showPending(); return; }
 
       const role = profile.role;
-      if (role === 'admin' || role === 'chef') {
-        // admin et chef : menu de choix de l'interface
+      if (role === 'admin' || role === 'chef' || role === 'responsable') {
+        // admin, chef, responsable de service : menu de choix de l'interface
         showRoleMenu(role, profile);
       } else if (role === 'pool') {
         window.location.href = 'pool.html';
-      } else if (role === 'proprete') {
-        window.location.href = 'proprete.html';
-      } else {
+      } else if (role === 'agent') {
         // agent constatateur → terrain direct
         window.location.href = 'agent.html';
+      } else {
+        // rôle inconnu ou retiré : en attente d'un administrateur
+        showPending();
       }
     } catch (err) {
       showPending();
@@ -475,10 +479,9 @@
           <div class="rm-hello">Bonjour${prenom ? ' ' + prenom.replace(/[<>&"]/g,'') : ''}</div>
           <div class="rm-hint">Choisis l'espace que tu veux ouvrir.</div>
           <div class="rm-list">
-            ${row('agent.html','#1F4E8C','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>','App agent','Terrain · Signalement · GPS')}
+            ${role==='responsable' ? '' : row('agent.html','#1F4E8C','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>','App agent','Terrain · Signalement · GPS')}
             ${row('chef.html','#B8860B','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18 M8 14v2 M12 12v4 M16 15v1"/></svg>','Tableau de bord chef','Équipe · Missions · Récap')}
             ${row('pool.html','#6B4FA0','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18 M12 8h8v13 M4 21h16 M7 8h2 M7 12h2 M7 16h2 M15 12h2 M15 16h2"/></svg>','Pool administratif','Signaler un dépôt · Bureau')}
-            ${row('proprete.html','#157347','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"/><path d="M5 19c2-4 5-7 9-9"/></svg>','Service propreté','Dépôts du jour · Temps réel')}
             ${adminCard}
           </div>
           <div class="rm-foot"><button class="rm-out" onclick="decoAdmin()">Se déconnecter</button></div>
@@ -536,7 +539,7 @@
       btn.textContent = 'Créer mon compte';
       return;
     }
-    const rolePref = roleInput.value; // 'agent' ou 'pool'
+    const rolePref = roleInput.value; // 'agent', 'pool' ou 'responsable'
 
     const { error } = await sb.auth.signUp({
       email,

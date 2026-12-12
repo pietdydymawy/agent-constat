@@ -414,7 +414,7 @@
     .role-chef    { background: #DBEAFE; color: #1D4ED8; }
     .role-agent   { background: #D1FAE5; color: #065F46; }
     .role-pool    { background: #FEF3C7; color: #92400E; }
-    .role-proprete { background: #FCE7F3; color: #9D174D; }
+    .role-responsable { background: #FCE7F3; color: #9D174D; }
     .status-cell {
       display: flex;
       align-items: center;
@@ -638,7 +638,6 @@
     <a class="nav-item" href="agent.html"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5 M3 16h18 M7 16v3 M17 16v3"/></svg> Agent terrain</a>
     <a class="nav-item" href="chef.html"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg> Chef</a>
     <a class="nav-item" href="pool.html"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6 M5 10v8 M9.5 10v8 M14.5 10v8 M19 10v8 M3 20h18"/></svg> Pôle administratif</a>
-    <a class="nav-item" href="proprete.html"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l7 7 M12 7l5 5-8 8H4v-5z"/></svg> Propreté</a>
   </nav>
 
   <div class="sidebar-user">
@@ -761,11 +760,6 @@
           <div><div style="font-weight:600;font-size:14px">Interface Pool</div><div style="font-size:11px;color:#8A8070">Ouvrir pool.html</div></div>
           <span style="margin-left:auto;color:#8A8070">→</span>
         </a>
-        <a href="proprete.html" style="display:flex;align-items:center;gap:12px;padding:14px 18px;color:#1A2332;text-decoration:none">
-          <span style="font-size:20px">🧹</span>
-          <div><div style="font-weight:600;font-size:14px">Interface Propreté</div><div style="font-size:11px;color:#8A8070">Ouvrir proprete.html</div></div>
-          <span style="margin-left:auto;color:#8A8070">→</span>
-        </a>
       </div>
     </div>
     <div style="background:#fff;border:1px solid #E0DDD5;border-radius:14px;padding:18px">
@@ -788,7 +782,7 @@
       <option value="chef">Chef</option>
       <option value="admin">Admin</option>
       <option value="pool">Pool</option>
-      <option value="proprete">Propreté</option>
+      <option value="responsable">Responsable de service</option>
     </select>
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal('modal-edit')">Annuler</button>
@@ -887,13 +881,13 @@
         <div class="pending-info">
           <div class="pending-name">${esc(fullName(u))}</div>
           <div class="pending-email">${esc(u.email || '—')}</div>
-          <div class="pending-email" style="color:#7A4F00;font-weight:600;">Demande : ${u.role_pref==='pool' ? '🏛 Pôle administratif' : u.role_pref==='agent' ? '🚗 Agent de terrain' : '—'}</div>
+          <div class="pending-email" style="color:#7A4F00;font-weight:600;">Demande : ${u.role_pref==='pool' ? '🏛 Pôle administratif' : u.role_pref==='agent' ? '🚗 Agent de terrain' : u.role_pref==='responsable' ? '👔 Responsable de service' : '—'}</div>
         </div>
         <div class="pending-date">${timeAgo(u.created_at)}</div>
         <div class="pending-actions">
           <button class="btn-reject" onclick="rejectUser('${u.id}')">Rejeter</button>
           <select class="role-select" id="role-${u.id}">
-            ${['agent','chef','admin','pool','proprete'].map(r => `<option value="${r}" ${(u.role_pref||'agent')===r?'selected':''}>${capitalize(r)}</option>`).join('')}
+            ${['agent','chef','admin','pool','responsable'].map(r => `<option value="${r}" ${(u.role_pref||'agent')===r?'selected':''}>${roleLabel(r)}</option>`).join('')}
           </select>
           <button class="btn-approve" onclick="approveUser('${u.id}')">✓ Activer</button>
         </div>
@@ -915,7 +909,7 @@
           <span class="user-fullname">${esc(fullName(u))}</span>
         </div>
         <div class="user-email-cell" title="${esc(u.email || '')}">${esc(u.email || '—')}</div>
-        <div><span class="role-pill role-${u.role}">${capitalize(u.role)}</span></div>
+        <div><span class="role-pill role-${u.role}">${roleLabel(u.role)}</span></div>
         <div class="status-cell">
           <div class="status-dot"></div>
           <span class="status-label">Actif</span>
@@ -1129,6 +1123,7 @@
     return (p + n) || '?';
   }
   function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+  function roleLabel(r) { return r==='responsable' ? 'Responsable' : r==='pool' ? 'Pool' : capitalize(r); }
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }

@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
     const { data: u, error: eu } = await sb.auth.getUser(token);
     if(eu || !u || !u.user) return res.status(401).json({ erreur:'Connexion invalide' });
     const { data: moi, error: ep } = await sb.from('profiles').select('id,actif,role,prenom,nom').eq('id', u.user.id).maybeSingle();
-    if(!moi || !moi.actif || !['agent','chef','admin','pool'].includes(moi.role)){
+    if(!moi || !moi.actif || !['agent','chef','admin','pool','responsable'].includes(moi.role)){
       const raison = ep ? 'lecture du profil impossible : ' + (ep.message || ep.code)
         : !moi ? 'profil introuvable (la clé ne permet pas de lire la table profiles)'
         : !moi.actif ? 'compte inactif' : 'rôle non autorisé : ' + moi.role;

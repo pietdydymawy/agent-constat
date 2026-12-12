@@ -17,6 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
 <script src="ipalle-data.js"></script>
+<script src="planning-view.js"></script>
 <style>
 :root {
   --cream: #F7F6F3;
@@ -319,6 +320,17 @@ body{background:var(--cream);}
   <button class="tab-btn active" id="tab-btn-signal" onclick="switchTab('signal')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z"/><path d="M17.5 9a4 4 0 010 6"/></svg><span>Signalement</span></button>
   <button class="tab-btn" id="tab-btn-mission" onclick="switchTab('mission')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Missions</span></button>
   <button class="tab-btn" id="tab-btn-ipalle" onclick="switchTab('ipalle')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h9l-2-2 M16 7l-2 2 M17 17H8l2 2 M8 17l2-2 M5 12a7 7 0 013-5.7 M19 12a7 7 0 01-3 5.7"/></svg><span>Ipalle</span></button>
+  <button class="tab-btn" id="tab-btn-horaires" onclick="switchTab('horaires')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Horaires</span></button>
+</div>
+
+<!-- PANE HORAIRES DES AGENTS -->
+<div class="pane" id="pane-horaires">
+  <div class="hero-card">
+    <div class="hero-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+    <div class="hero-title">Horaires des agents</div>
+    <div class="hero-sub">Qui travaille aujourd'hui, et à quelle heure.</div>
+  </div>
+  <div id="horairesJour"><div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">⏳ Chargement…</div></div>
 </div>
 
 <!-- PANE IPALLE -->
@@ -468,6 +480,15 @@ function switchTab(tab) {
   document.getElementById('tab-btn-' + tab).classList.add('active');
   if (tab === 'mission') loadMissionHisto();
   if (tab === 'ipalle') ipInit();
+  if (tab === 'horaires') loadHorairesJour();
+}
+// Horaires des agents : le jour où on consulte (grille publiée par le chef)
+async function loadHorairesJour(){
+  const el=document.getElementById('horairesJour');
+  try{
+    const docs=await HorairesView.load(sb);
+    if(!HorairesView.renderJour(el, docs)) el.innerHTML='<div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">Aucune grille horaire publiée pour aujourd\'hui.</div>';
+  }catch(e){ el.innerHTML='<div style="text-align:center;padding:24px;color:#DC2626;font-size:13px">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>'; }
 }
 
 // ── IPALLE ──
@@ -810,8 +831,14 @@ async function deconnexion() {
     .eq('id', currentUser.id)
     .maybeSingle();
 
-  if (!profile || !profile.actif || !['pool','admin','chef'].includes(profile.role)) {
+  if (!profile || !profile.actif || !['pool','admin','chef','responsable'].includes(profile.role)) {
     window.location.href = 'auth.html'; return;
+  }
+  // chef, admin et responsable arrivent depuis le menu : bouton de retour
+  if (['admin','chef','responsable'].includes(profile.role)) {
+    const b=document.createElement('button'); b.className='btn-logout'; b.textContent='← Menu';
+    b.onclick=()=>{ window.location.href='auth.html'; };
+    const hr=document.querySelector('.header-right'); if(hr) hr.insertBefore(b, hr.firstChild);
   }
 
   currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];

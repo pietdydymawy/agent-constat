@@ -279,7 +279,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   <button class="chef-tab" data-tab="missions" onclick="showChefTab('missions')"><span class="chef-tab-icon">🎯</span><span class="chef-tab-lbl">Missions</span></button>
   <div class="nav-group">Pilotage</div>
   <button class="chef-tab" data-tab="recap" onclick="showChefTab('recap')"><span class="chef-tab-icon">📊</span><span class="chef-tab-lbl">Récap</span></button>
-  <div class="nav-group">Documents</div>
+  <div class="nav-group" id="navDocs">Documents</div>
   <button class="chef-tab" data-tab="planning" onclick="showChefTab('planning')"><span class="chef-tab-icon">📅</span><span class="chef-tab-lbl">Planning</span></button>
   <button class="chef-tab" data-tab="horaires" onclick="showChefTab('horaires')"><span class="chef-tab-icon">🕐</span><span class="chef-tab-lbl">Horaires</span></button>
 </nav>
@@ -540,7 +540,9 @@ async function loadKpis() {
 setInterval(() => { if (!document.hidden) loadKpis(); }, 60000);
 
 // ── TABS ──
+let currentRole = null;
 function showChefTab(name) {
+  if (currentRole === 'responsable' && (name==='planning' || name==='horaires')) return;
   document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-'+name).classList.add('active');
@@ -1143,8 +1145,17 @@ async function loadPDF(type) {
     .eq('id', currentUser.id)
     .maybeSingle();
 
-  if (!profile || !profile.actif || !['admin','chef'].includes(profile.role)) {
+  if (!profile || !profile.actif || !['admin','chef','responsable'].includes(profile.role)) {
     window.location.href = 'auth.html'; return;
+  }
+  currentRole = profile.role;
+  // Responsable de service : pas d'accès au Planning ni aux Horaires
+  if (currentRole === 'responsable') {
+    ['navDocs'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
+    document.querySelectorAll('.chef-tab[data-tab="planning"],.chef-tab[data-tab="horaires"]').forEach(e=>e.remove());
+    ['pane-planning','pane-horaires'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
+    const bn=document.querySelector('.chef-brand-name'); if(bn) bn.textContent='Tableau de bord';
+    document.title='AppSac · Tableau de bord';
   }
 
   currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];
