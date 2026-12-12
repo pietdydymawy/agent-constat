@@ -747,6 +747,29 @@ function renderSignaux() {
       '</div>';
   }).join('');
 }
+// Photo du signalement urgent (réduite à 600 px, JPEG)
+function previewSignalPhoto(input){
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas'), s=Math.min(1,600/Math.max(img.width,img.height));
+      c.width=img.width*s; c.height=img.height*s;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      _signalPhotoB64=c.toDataURL('image/jpeg',0.6);
+      document.getElementById('signalPhotoImg').src=_signalPhotoB64;
+      document.getElementById('signalPhotoPreview').style.display='block';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearSignalPhoto(){
+  _signalPhotoB64=null;
+  const i=document.getElementById('signalPhoto'); if(i) i.value='';
+  const p=document.getElementById('signalPhotoPreview'); if(p) p.style.display='none';
+}
 async function envoyerSignalUrgent() {
   const addr = document.getElementById('signalAddr').value.trim();
   const desc = document.getElementById('signalDesc').value.trim();
