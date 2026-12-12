@@ -652,9 +652,11 @@ async function exportWord(d){
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig);
   if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
   telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
+  // courrier joint au modèle (ex. PMR invalide) : fichier séparé, pour que le PV tienne sur une feuille (Martin, 12/12)
+  if(r.courrier)setTimeout(()=>telecharger(r.courrier,`${num||'constat-'+d.id}-courrier.docx`.replace(/[^\w.-]+/g,'-')),600);
   journal('word_produit',d,{signe:!!(sig),points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):''});
   if(sig&&!r.signee)alert('La signature n\'a pas pu être placée dans ce modèle (ligne de signature introuvable). Signalez-le avec le nom du modèle.');
-  toast((r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil')+(r.signee?' · signé':' · sans signature'));
+  toast((r.courrier?'PV + courrier séparé. ':'')+(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil')+(r.signee?' · signé':' · sans signature'));
  }catch(e){toast('Word impossible : '+(e&&e.message||e))}
 }
 function dataUrlEnBlob(u){const [h,b]=u.split(',');const bin=atob(b);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]})}

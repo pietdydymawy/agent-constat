@@ -192,6 +192,35 @@ function ajouterPhotos(xml,relsXml,ctXml,zip,photos){
  return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
 }
 
+/* Une seule feuille pour le PV (demande de Martin, 12/12) : tout ce qui suit la zone de signature est retiré du PV
+ * (sauts de page, paragraphes vides, ancienne signature placée après le saut de page). S'il y a du texte après
+ * (courrier joint au modèle, ex. PMR invalide), il est rendu à part, comme un document séparé, intact. */
+function separerCourrier(xml){
+ const z=zoneSignature(xml);const fc=xml.lastIndexOf('<w:sectPr');if(!z||fc<z.fin)return {pv:xml,courrier:null};
+ const reste=xml.slice(z.fin,fc),pv=xml.slice(0,z.fin)+xml.slice(fc);
+ const ps=paragraphes(reste);if(!ps.some(p=>p.t))return {pv,courrier:null};
+ // début du courrier : premier paragraphe avec du texte ou une image (logo), sans les sauts de page qui le précèdent
+ // (paragraphes de premier niveau seulement : le logo du courrier peut être dans un tableau)
+ let corps=reste;
+ for(;;){const m=corps.match(/^\s*<w:p[\s>]/);if(!m)break;
+  let n=0,i=0;const re=/<w:p[\s>]|<\/w:p>/g;let t;while((t=re.exec(corps))){n+=t[0]==='</w:p>'?-1:1;if(!n){i=re.lastIndex;break}}
+  const par=corps.slice(0,i);if(!i||texte(par).trim()||/<w:drawing|<w:pict/.test(par))break;corps=corps.slice(i);}
+ corps=corps.replace(/^(\s*<w:p[\s>](?:(?!<\/w:p>)[\s\S])*?)<w:br\b[^>]*w:type="page"[^>]*\/>/,'$1');
+ const deb=xml.indexOf('>',xml.indexOf('<w:body'))+1;
+ return {pv,courrier:xml.slice(0,deb)+corps+xml.slice(fc)};
+}
+/* Images qui ne sont plus affichées (ancienne signature hors zone, en-tête du courrier…) : retirées du fichier. */
+async function nettoyerImages(zip,xml,rels){
+ const autres=[];for(const n of Object.keys(zip.files))if(/\.rels$/.test(n)&&n!=='word/_rels/document.xml.rels')autres.push(await zip.file(n).async('string'));
+ (rels.match(/<Relationship\b[^>]*\/>/g)||[]).forEach(rel=>{
+  if(!/\/relationships\/image"/.test(rel)||/TargetMode="External"/.test(rel))return;
+  const id=(rel.match(/Id="([^"]+)"/)||[])[1];if(!id||xml.indexOf(`"${id}"`)>=0)return;
+  rels=rels.replace(rel,'');const tg=(rel.match(/Target="([^"]+)"/)||[])[1];if(!tg)return;
+  const f=tg.replace(/^\/?word\//,'');if(rels.indexOf(`Target="${tg}"`)<0&&!autres.some(a=>a.indexOf(f.replace(/^media\//,''))>=0))zip.remove('word/'+f);
+ });
+ return rels;
+}
+
 /* Lecture et contrôle d'un modèle chargé par l'agent. */
 async function analyser(buf){
  const JSZip=JSZipRef();let zip;try{zip=await JSZip.loadAsync(buf)}catch(e){throw new Error('Ce fichier n\'est pas un document Word (.docx ou .docm)')}
@@ -226,12 +255,21 @@ async function remplir(buf,val,constatation,photos,signature){
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
  xml=remplacerConstatation(xml,constatation);
  const sig=retirerSignature(xml,rels,zip);xml=sig.xml;rels=sig.relsXml;
- xml=viderFinZone(xml);
+ const sep=separerCourrier(xml);let courrier=null;
+ if(sep.courrier){ // courrier joint : document séparé, tiré d'une copie du modèle déjà rempli
+  zip.file('word/_rels/document.xml.rels',rels,{createFolders:false});zip.file('[Content_Types].xml',ct,{createFolders:false});
+  const zc=await JSZip.loadAsync(await zip.generateAsync({type:'uint8array'}));
+  const rc=await nettoyerImages(zc,sep.courrier,rels);
+  zc.file('word/document.xml',sep.courrier,{createFolders:false});zc.file('word/_rels/document.xml.rels',rc,{createFolders:false});
+  courrier=await zc.generateAsync({type:(typeof document!=='undefined')?'blob':'nodebuffer',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
+ }
+ xml=viderFinZone(sep.pv);
  const sg=ajouterSignature(xml,rels,ct,zip,signature);xml=sg.xml;rels=sg.rels;ct=sg.ct;
  const ph=ajouterPhotos(xml,rels,ct,zip,photos);xml=ph.xml;rels=ph.relsXml;ct=ph.ctXml;
+ rels=await nettoyerImages(zip,xml,rels);
  zip.file('word/document.xml',xml,{createFolders:false});zip.file('word/_rels/document.xml.rels',rels,{createFolders:false});zip.file('[Content_Types].xml',ct,{createFolders:false});
  const out=await zip.generateAsync({type:(typeof document!=='undefined')?'blob':'nodebuffer',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
- return {fichier:out,manquants:[...manquants],signaturesRetirees:sig.retirees,signee:sg.ok};
+ return {fichier:out,courrier,manquants:[...manquants],signaturesRetirees:sig.retirees,signee:sg.ok};
 }
 
 /* Stockage des modèles et des photos sur l'appareil (IndexedDB), par compte. */
@@ -244,6 +282,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
+const api={nomNormalise,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);
