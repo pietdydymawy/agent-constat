@@ -19,6 +19,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
+<script src="planning-view.js"></script>
 <script src="ipalle-data.js"></script>
 <style>
 :root {
@@ -2169,8 +2170,26 @@ async function loadDoc(cle,contentId,labelId,emoji,vide,labelKey){
     content.innerHTML='<div style="text-align:center;padding:16px;color:var(--red);font-size:13px;">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>';
   }
 }
-function loadPlanning(){ return loadDoc('planning','planningContent','planningPeriode','📅','Aucun planning disponible.','periode'); }
-function loadHoraires(){ return loadDoc('horaires','horairesContent','horairesMois','🕐','Aucun horaire disponible.','mois'); }
+// Planning : écran natif si des semaines sont publiées (config plan_sem_*), sinon l'ancien PDF
+let agentPrenom='';
+async function loadPlanning(){
+  const content=document.getElementById('planningContent'), label=document.getElementById('planningPeriode');
+  try{
+    const weeks=await withTimeout(PlanningView.load(sb));
+    const titre=weeks.length && PlanningView.render(content, weeks, {prenom:agentPrenom});
+    if(titre){ label.textContent='Mis à jour par le chef'; return; }
+  }catch(e){ console.warn('planning natif',e); }
+  return loadDoc('planning','planningContent','planningPeriode','📅','Aucun planning disponible.','periode');
+}
+// Horaires : écran natif si une grille est publiée (config hor_mois_*), sinon l'ancien PDF
+async function loadHoraires(){
+  const content=document.getElementById('horairesContent'), label=document.getElementById('horairesMois');
+  try{
+    const docs=await withTimeout(HorairesView.load(sb));
+    if(docs.length && HorairesView.render(content, docs, {prenom:agentPrenom})){ label.textContent='Grille publiée par le chef'; return; }
+  }catch(e){ console.warn('horaires natifs',e); }
+  return loadDoc('horaires','horairesContent','horairesMois','🕐','Aucun horaire disponible.','mois');
+}
 
 // ── MISSIONS ──
 function majBadgeMissions(list){
@@ -2914,6 +2933,7 @@ async function deconnexion(){
   }
 
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
+  agentPrenom=profile.prenom||agentName.split(' ')[0];
   if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
