@@ -2011,6 +2011,11 @@ async function chargerDepotsBinome(){
   if(!currentUser) return;
   try{
     const rows=await DB.depot.binome();
+    // dépôts vidés entre-temps par le chef (ou le partenaire) : on les retire aussi de ma liste
+    const surServeur=new Set(rows.map(x=>String(x.id)));
+    const avant=depots.length;
+    depots=depots.filter(x=>!x.dbId||surServeur.has(String(x.dbId)));
+    if(depots.length!==avant) saveLocal();
     const connus=new Set(depots.map(x=>x.dbId&&String(x.dbId)).filter(Boolean));
     depotsPartenaire=rows.filter(x=>!connus.has(String(x.id))).map(x=>({
       id:'r'+x.id, dbId:x.id, addr:x.adresse, time:x.heure||'', deja:!!x.deja,
