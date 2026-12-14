@@ -2140,20 +2140,19 @@ async function copierDepots(){
   showToast('📋 Liste copiée — colle-la dans ton mail');
 }
 // Destinataires de la liste des dépôts : réglés par le chef (config « mail_depots »)
-let mailDepotsTo=null;
+let mailDepotsTo=null, mailDepotsCc='';
 async function chargerDestinatairesDepots(){
-  try{ const v=await DB.cfg.get('mail_depots'); mailDepotsTo=(v&&v.to)||''; }catch(e){ mailDepotsTo=''; }
+  try{ const v=await DB.cfg.get('mail_depots'); mailDepotsTo=(v&&v.to)||''; mailDepotsCc=(v&&v.cc)||''; }catch(e){ if(mailDepotsTo===null) mailDepotsTo=''; }
   return mailDepotsTo;
 }
+const adressesValides=txt=>String(txt||'').split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
 async function mailDepots(){
   if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
   const jour=new Date().toLocaleDateString('fr-FR');
-  // relu à chaque envoi (le chef a pu changer les adresses entre-temps) ; repli sur la dernière valeur connue
-  const avant=mailDepotsTo||'';
-  let lu=await chargerDestinatairesDepots(); if(!lu) lu=avant;
-  const to=lu
-    .split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
-  location.href='mailto:'+to+'?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
+  // relu à chaque envoi (le chef a pu changer les adresses entre-temps)
+  await chargerDestinatairesDepots();
+  const to=adressesValides(mailDepotsTo), cc=adressesValides(mailDepotsCc);
+  location.href='mailto:'+to+'?'+(cc?'cc='+cc+'&':'')+'subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
 }
 async function viderDepots(){
   if(!tousDepots().length){showToast('La liste est déjà vide');return;}
