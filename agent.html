@@ -2131,8 +2131,11 @@ async function chargerDestinatairesDepots(){
 async function mailDepots(){
   if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
   const jour=new Date().toLocaleDateString('fr-FR');
-  const to=(mailDepotsTo===null?await chargerDestinatairesDepots():mailDepotsTo)
-    .split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).map(encodeURIComponent).join(',');
+  // relu à chaque envoi (le chef a pu changer les adresses entre-temps) ; repli sur la dernière valeur connue
+  const avant=mailDepotsTo||'';
+  let lu=await chargerDestinatairesDepots(); if(!lu) lu=avant;
+  const to=lu
+    .split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
   location.href='mailto:'+to+'?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
 }
 function viderDepots(){
