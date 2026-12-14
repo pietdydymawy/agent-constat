@@ -274,6 +274,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 <nav class="chef-tabs">
   <div class="nav-group">Terrain</div>
   <button class="chef-tab active" data-tab="points" onclick="showChefTab('points')"><span class="chef-tab-icon">📍</span><span class="chef-tab-lbl">Points noirs</span></button>
+  <button class="chef-tab" data-tab="depotsjour" onclick="showChefTab('depotsjour')"><span class="chef-tab-icon">🗑️</span><span class="chef-tab-lbl">Dépôts du jour</span></button>
   <button class="chef-tab" data-tab="signaux" onclick="showChefTab('signaux')"><span class="chef-tab-icon">📣</span><span class="chef-tab-lbl">Signaux</span></button>
   <button class="chef-tab" data-tab="suivi" onclick="showChefTab('suivi')"><span class="chef-tab-icon">🚲</span><span class="chef-tab-lbl">Encombrants &amp; vélos</span></button>
   <button class="chef-tab" data-tab="missions" onclick="showChefTab('missions')"><span class="chef-tab-icon">🎯</span><span class="chef-tab-lbl">Missions</span></button>
@@ -351,6 +352,15 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 </div>
 
 <!-- ═══ SIGNAUX ═══ -->
+<!-- ═══ DÉPÔTS DU JOUR (tous les agents, mis à jour toutes les 30 s) ═══ -->
+<div class="chef-pane" id="pane-depotsjour">
+  <div style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="section-label">🗑️ Dépôts fouillés aujourd'hui <span id="djTotal" style="margin-left:6px;color:#9B8E7A;"></span></div>
+    <span id="djMaj" style="font-size:11px;color:#9B8E7A;"></span>
+  </div>
+  <div id="djListe"><div class="card"><div class="empty-state">⏳ Chargement…</div></div></div>
+</div>
+
 <div class="chef-pane" id="pane-signaux">
   <div style="display:flex;align-items:center;justify-content:space-between;">
     <div class="section-label">📣 Signalements <span class="badge-count" id="signalCount">0</span></div>
@@ -562,6 +572,8 @@ function showChefTab(name) {
   window.scrollTo({top:0});
 
   if (name==='points') { loadPointsNoirs(); chargerDestinatairesDepots(); }
+  clearInterval(window._djTimer);
+  if (name==='depotsjour') { loadDepotsJour(); window._djTimer = setInterval(loadDepotsJour, 30000); }
   if (name==='recap') loadRecap();
   if (name==='signaux') loadSignaux();
   if (name==='missions') { loadMissionsActives(); loadAgents(); }
@@ -614,6 +626,38 @@ async function loadPointsNoirs() {
   } catch(e) {
     el.innerHTML = '<div class="empty-state">⚠️ Erreur de chargement</div>';
     console.error(e);
+  }
+}
+
+// ══ DÉPÔTS DU JOUR : tous les dépôts encodés aujourd'hui (archive, donc visibles même après « Vider la liste ») ══
+async function loadDepotsJour() {
+  const el = document.getElementById('djListe');
+  const esc = t => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  try {
+    const debut = new Date(); debut.setHours(0,0,0,0);
+    const { data, error } = await sb.from('depots_archive').select('adresse, agent_nom, created_at')
+      .gte('created_at', debut.toISOString()).order('created_at', { ascending: false });
+    if (error) throw error;
+    const rows = data || [];
+    document.getElementById('djTotal').textContent = rows.length ? '(' + rows.length + ')' : '';
+    document.getElementById('djMaj').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+    if (!rows.length) { el.innerHTML = '<div class="card"><div class="empty-state">Aucun dépôt encodé aujourd\'hui pour l\'instant</div></div>'; return; }
+    const parAgent = {};
+    rows.forEach(r => { const k = r.agent_nom || '—'; (parAgent[k] = parAgent[k] || []).push(r); });
+    const agents = Object.keys(parAgent).sort((a,b) => parAgent[b].length - parAgent[a].length || a.localeCompare(b));
+    el.innerHTML = agents.map(a => {
+      const l = parAgent[a];
+      const dernier = new Date(l[0].created_at).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+      return `<div class="card" style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+          <div style="font-weight:700;font-size:14px;">👤 ${esc(a)}</div>
+          <div style="font-size:12px;color:#9B8E7A;">${l.length} dépôt${l.length>1?'s':''} · dernier à ${dernier}</div>
+        </div>` + l.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEE9E1;font-size:13px;">
+          <span style="color:#9B8E7A;font-variant-numeric:tabular-nums;min-width:42px;">${new Date(r.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>
+          <span>📍 ${esc(r.adresse)}</span></div>`).join('') + `</div>`;
+    }).join('');
+  } catch(e) {
+    el.innerHTML = '<div class="card"><div class="empty-state">⚠️ Chargement impossible : ' + esc(e.message || 'erreur') + '</div></div>';
   }
 }
 
