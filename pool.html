@@ -740,7 +740,8 @@ async function loadAgentsList() {
   const { data: profiles, error: pErr } = await sb.rpc('appsac_partenaires');
   if (pErr) showToast('⚠️ Liste des agents : ' + pErr.message);
   const all = profiles || [];
-  let sel = all.filter(p => p.role === 'agent');
+  // agents + chef et admin (ils vont aussi sur le terrain et peuvent recevoir une mission)
+  let sel = all.filter(p => ['agent','chef','admin'].includes(p.role));
   if (!sel.length) sel = all;
   poolAgents = sel.map(p => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean);
   renderPoolAgents();
