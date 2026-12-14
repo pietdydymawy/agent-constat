@@ -927,7 +927,8 @@ async function loadAgents() {
     const { data, error } = await sb.rpc('appsac_partenaires');
     if (error) throw error;
     const all = data || [];
-    let sel = all.filter(p => p.role === 'agent');
+    // agents + chef et admin (ils vont aussi sur le terrain et peuvent recevoir une mission)
+    let sel = all.filter(p => ['agent','chef','admin'].includes(p.role));
     if (!sel.length) sel = all;   // aucun profil « agent » : on propose tous les comptes actifs
     agentsList = sel.map(p => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean);
     if (!agentsList.length) showToast('⚠️ Aucun agent trouvé (SQL-26 lancé ? comptes validés ?)');

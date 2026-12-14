@@ -648,7 +648,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div class="header-right">
       <div class="gps-dot" id="gpsDot" style="display:none"></div>
       <div class="mode-badge" id="modeBadge"></div>
-      <button class="btn-logout" id="btnRetourMenu" onclick="window.location.href='auth.html'" style="display:none">← Retour</button>
+      <button class="btn-logout" id="btnRetourMenu" onclick="retourEnTete()" style="display:none">← Retour</button>
       <button class="btn-logout" onclick="deconnexion()">Déco</button>
     </div>
   </div>
@@ -1570,8 +1570,14 @@ function startMode(mode, fromPop){
 window.addEventListener('popstate',e=>{ startMode((e.state&&e.state.mode)||null,true); });
 try{ history.replaceState({mode:null},''); }catch(e){}
 
+// « ← Retour » : depuis Terrain, Signalement, Ipalle… on revient d'abord à l'accueil agent ;
+// depuis l'accueil agent, le chef / l'admin revient au menu principal.
+let estChefAdmin=false;
+function retourEnTete(){ if(agentMode) startMode(null); else window.location.href='auth.html'; }
+function majBoutonRetour(){ const br=document.getElementById('btnRetourMenu'); if(br) br.style.display=(agentMode||estChefAdmin)?'':'none'; }
 function _startMode(mode){
   agentMode=mode;
+  majBoutonRetour();
   ['modeScreen','appTerrain','appSignalement','appIpalle','appPlanning','appHoraire'].forEach(id=>{
     const el=document.getElementById(id); if(el)el.style.display='none';
   });
@@ -3092,7 +3098,7 @@ async function deconnexion(){
 
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
   agentPrenom=profile.prenom||agentName.split(' ')[0];
-  if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
+  estChefAdmin=['chef','admin'].includes(profile.role); majBoutonRetour();
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
   loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); initPush(); if(/[?&]testpush/.test(location.search)) testerPush(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); } },60000);
