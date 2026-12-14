@@ -355,7 +355,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 <!-- ═══ DÉPÔTS DU JOUR (tous les agents, mis à jour toutes les 30 s) ═══ -->
 <div class="chef-pane" id="pane-depotsjour">
   <div style="display:flex;align-items:center;justify-content:space-between;">
-    <div class="section-label">🗑️ Dépôts fouillés aujourd'hui <span id="djTotal" style="margin-left:6px;color:#9B8E7A;"></span></div>
+    <div class="section-label">🗑️ Listes de dépôts en cours <span id="djTotal" style="margin-left:6px;color:#9B8E7A;"></span></div>
     <span id="djMaj" style="font-size:11px;color:#9B8E7A;"></span>
   </div>
   <div id="djListe"><div class="card"><div class="empty-state">⏳ Chargement…</div></div></div>
@@ -564,7 +564,7 @@ setInterval(() => { if (!document.hidden) loadKpis(); }, 60000);
 // ── TABS ──
 let currentRole = null;
 function showChefTab(name) {
-  if (currentRole === 'responsable' && (name==='planning' || name==='horaires')) return;
+  if (currentRole === 'responsable' && (name==='planning' || name==='horaires' || name==='depotsjour')) return;
   document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-'+name).classList.add('active');
@@ -629,36 +629,71 @@ async function loadPointsNoirs() {
   }
 }
 
-// ══ DÉPÔTS DU JOUR : tous les dépôts encodés aujourd'hui (archive, donc visibles même après « Vider la liste ») ══
+// ══ DÉPÔTS DU JOUR : listes en cours de chaque équipe (pas encore vidées), pour les envoyer / vider à leur place ══
+let _djGroupes = [];
+const djEsc = t => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function djDayKey() { const d=new Date(); return `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`; }
 async function loadDepotsJour() {
   const el = document.getElementById('djListe');
-  const esc = t => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   try {
-    const debut = new Date(); debut.setHours(0,0,0,0);
-    const { data, error } = await sb.from('depots_archive').select('adresse, agent_nom, created_at')
-      .gte('created_at', debut.toISOString()).order('created_at', { ascending: false });
+    const { data, error } = await sb.from('depots').select('*').eq('day_key', djDayKey()).order('created_at', { ascending: true });
     if (error) throw error;
     const rows = data || [];
     document.getElementById('djTotal').textContent = rows.length ? '(' + rows.length + ')' : '';
     document.getElementById('djMaj').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
-    if (!rows.length) { el.innerHTML = '<div class="card"><div class="empty-state">Aucun dépôt encodé aujourd\'hui pour l\'instant</div></div>'; return; }
-    const parAgent = {};
-    rows.forEach(r => { const k = r.agent_nom || '—'; (parAgent[k] = parAgent[k] || []).push(r); });
-    const agents = Object.keys(parAgent).sort((a,b) => parAgent[b].length - parAgent[a].length || a.localeCompare(b));
-    el.innerHTML = agents.map(a => {
-      const l = parAgent[a];
-      const dernier = new Date(l[0].created_at).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
-      return `<div class="card" style="margin-bottom:12px;">
+    // une liste par équipe : « Toufik + Xavier » et « Xavier + Toufik » sont la même équipe
+    const groupes = {};
+    rows.forEach(r => {
+      const noms = String(r.binome_key || r.agent_nom || '—').split(' + ').map(x => x.trim()).filter(Boolean).sort();
+      const k = noms.join(' + ');
+      (groupes[k] = groupes[k] || { nom: k, depots: [] }).depots.push(r);
+    });
+    _djGroupes = Object.values(groupes).sort((a,b) => a.nom.localeCompare(b.nom));
+    if (!_djGroupes.length) { el.innerHTML = '<div class="card"><div class="empty-state">Aucune liste en cours : tout a été envoyé et vidé</div></div>'; return; }
+    el.innerHTML = _djGroupes.map((g, i) => `<div class="card" style="margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <div style="font-weight:700;font-size:14px;">👤 ${esc(a)}</div>
-          <div style="font-size:12px;color:#9B8E7A;">${l.length} dépôt${l.length>1?'s':''} · dernier à ${dernier}</div>
-        </div>` + l.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEE9E1;font-size:13px;">
-          <span style="color:#9B8E7A;font-variant-numeric:tabular-nums;min-width:42px;">${new Date(r.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>
-          <span>📍 ${esc(r.adresse)}</span></div>`).join('') + `</div>`;
-    }).join('');
+          <div style="font-weight:700;font-size:14px;">👥 ${djEsc(g.nom)}</div>
+          <div style="font-size:12px;color:#9B8E7A;">${g.depots.length} dépôt${g.depots.length>1?'s':''}</div>
+        </div>` + g.depots.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEE9E1;font-size:13px;">
+          <span style="color:#9B8E7A;font-variant-numeric:tabular-nums;min-width:42px;">${djEsc(r.heure || '')}</span>
+          <span>📍 ${djEsc(r.adresse)}${r.deja_signale ? ' <span style="color:#9B8E7A">(déjà signalé)</span>' : ''}</span>
+          <span style="margin-left:auto;color:#9B8E7A;font-size:11px;">${djEsc(r.agent_nom || '')}</span></div>`).join('') + `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djCopier(${i})">📋 Copier</button>
+          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djMail(${i})">✉️ Ouvrir dans ma messagerie</button>
+          <button class="btn-reset" onclick="djVider(${i})">🗑 Vider la liste</button>
+        </div></div>`).join('');
   } catch(e) {
-    el.innerHTML = '<div class="card"><div class="empty-state">⚠️ Chargement impossible : ' + esc(e.message || 'erreur') + '</div></div>';
+    el.innerHTML = '<div class="card"><div class="empty-state">⚠️ Chargement impossible : ' + djEsc(e.message || 'erreur') + '</div></div>';
   }
+}
+// même texte que celui envoyé par les agents
+function djTexte(g) {
+  const jour = new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  const lignes = g.depots.map(x => '- ' + x.adresse + (x.deja_signale ? ' (déjà signalé)' : '')).join('\n');
+  return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : ' + jour + '\n\n' + lignes + '\n\nBonne journée';
+}
+async function djCopier(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  try { await navigator.clipboard.writeText(djTexte(g)); showToast('📋 Liste de ' + g.nom + ' copiée'); }
+  catch(e) { showToast('⚠️ Copie impossible'); }
+}
+async function djMail(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  let v = null; try { v = await DB.cfg.get('mail_depots'); } catch(e) {}
+  const ok = t => String(t||'').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
+  const to = ok(v && v.to), cc = ok(v && v.cc);
+  location.href = 'mailto:' + to + '?' + (cc ? 'cc=' + cc + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR')) + '&body=' + encodeURIComponent(djTexte(g));
+}
+async function djVider(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  if (!confirm('Vider la liste de ' + g.nom + ' (' + g.depots.length + ' dépôt' + (g.depots.length>1?'s':'') + ') ?\nPense à l\'envoyer avant. Les points noirs sont conservés.')) return;
+  try {
+    const { error } = await sb.from('depots').delete().in('id', g.depots.map(x => x.id));
+    if (error) throw error;
+    showToast('🗑 Liste de ' + g.nom + ' vidée');
+    loadDepotsJour();
+  } catch(e) { console.error(e); showToast('⚠️ Impossible de vider : ' + (e.message || 'erreur')); }
 }
 
 async function chargerDestinatairesDepots() {
@@ -1231,8 +1266,8 @@ async function loadPDF(type) {
   // Responsable de service : pas d'accès au Planning ni aux Horaires
   if (currentRole === 'responsable') {
     ['navDocs'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
-    document.querySelectorAll('.chef-tab[data-tab="planning"],.chef-tab[data-tab="horaires"]').forEach(e=>e.remove());
-    ['pane-planning','pane-horaires'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
+    document.querySelectorAll('.chef-tab[data-tab="planning"],.chef-tab[data-tab="horaires"],.chef-tab[data-tab="depotsjour"]').forEach(e=>e.remove());
+    ['pane-planning','pane-horaires','pane-depotsjour'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
     const bn=document.querySelector('.chef-brand-name'); if(bn) bn.textContent='Tableau de bord';
     document.title='AppSac · Tableau de bord';
   }
