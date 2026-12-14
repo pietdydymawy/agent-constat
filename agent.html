@@ -2156,7 +2156,14 @@ async function mailDepots(){
   const jour=new Date().toLocaleDateString('fr-FR');
   // relu à chaque envoi (le chef a pu changer les adresses entre-temps)
   await chargerDestinatairesDepots();
-  const to=adressesValides(mailDepotsTo), cc=adressesValides(mailDepotsCc);
+  // le partenaire du jour en copie (fonction sécurisée appsac_email_collegue, SQL-47)
+  let ccPart='';
+  if(currentPartenaire&&currentPartenaire!=='seul'){
+    try{ const r=await sb.rpc('appsac_email_collegue',{p_nom:currentPartenaire}); if(!r.error&&r.data) ccPart=String(r.data); }catch(e){}
+  }
+  const to=adressesValides(mailDepotsTo);
+  const ccListe=adressesValides([mailDepotsCc,ccPart].filter(Boolean).join(',')).split(',').filter(Boolean);
+  const cc=[...new Set(ccListe.map(x=>x.toLowerCase()))].filter(x=>!to.toLowerCase().split(',').includes(x)).join(',');
   location.href='mailto:'+to+'?'+(cc?'cc='+cc+'&':'')+'subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
 }
 async function viderDepots(){
