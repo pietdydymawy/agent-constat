@@ -642,6 +642,7 @@ function apercu(){
  <div class="paper">${paper(d,false)}</div>
  ${d.photos&&d.photos.length?`<div class="card" style="margin-top:12px"><div class="lbl">Annexes</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map(p=>thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px">`:'').join('')}${zoomOk(d)&&thumbOk(d.zoomPlaque.thumb)?`<img src="${esc(d.zoomPlaque.thumb)}" alt="Zoom de la plaque" title="Zoom de la plaque" style="height:64px;max-width:160px;object-fit:contain;border-radius:6px;background:#eee">`:''}</div></div>`:''}
  ${d.photos&&d.photos.length?`<button class="fill" id="photosnum" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);margin-top:12px">${ic('cam')} Photos renommées au n° du PV${d.numero?' ('+esc(nomFichierPV(d.numero))+'_1…)':''}</button>`:''}
+ ${d.mat!=='statio'?`<div class="card" style="margin-top:12px"><div class="lbl">Fiche du constat</div><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Écrite dans les photos exportées (Propriétés › Détails sur le PC) et dans un fichier « _fiche.txt » joint, pour copier-coller lors de la rédaction.</p><button class="fill" id="copiefiche" style="border-color:var(--blue);color:var(--blue)">Copier la fiche</button><label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:12.5px"><input type="checkbox" id="metaident" ${CFG.metaIdentite?'checked':''}><span>Inclure l'identité de la personne (nom, naissance, adresse, RN)<br><span style="color:var(--orange);font-size:11.5px">Attention : la photo emporte alors ces données partout où elle est copiée ou envoyée.</span></span></label></div>`:''}
  ${(infD(d)||{}).modele&&d.photos&&d.photos.length?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="photosCompactes" ${d.photosCompactes?'checked':''}><span><b>Photos compactes</b><br><span style="font-size:12px;color:var(--muted)">Si le Word dépasse 2 pages (texte long), cochez pour réduire les photos sous la signature (7 cm au lieu de 11 cm). Les photos restent en qualité d'origine.</span></span></label>`:''}
  ${d.mat==='statio'||(infD(d)||{}).modele?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
@@ -745,21 +746,76 @@ async function ouvrirZoom(k){
    « / » est interdit dans un nom de fichier : remplacé par « - ». Une photo seule : fichier direct ; plusieurs : un .zip. */
 const nomFichierPV=n=>String(n||'').trim().replace(/[\/\\]+/g,'-').replace(/[^\w.-]+/g,'-').replace(/^-+|-+$/g,'');
 const extDe=t=>({'image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif','image/gif':'gif'})[t]||'jpg';
+/* Fiche du constat dans les photos (Martin, 14/12) : les infos utiles à la rédaction sont écrites dans les
+ * métadonnées XMP des photos exportées (titre, description, mots-clés, visibles dans Propriétés › Détails sous Windows)
+ * et dans une fiche texte à copier-coller. Ajout sans perte : les pixels de la photo ne changent pas (segment APP1).
+ * L'identité de la personne n'y est écrite que si l'agent coche la case (la photo peut circuler hors de l'appli). */
+function ficheConstat(d){
+ const i=infD(d)||{},m=MAT[d.mat]||{},two=!!d.agent2,l=[];
+ const a=(k,v)=>{v=String(v==null?'':v).trim();if(v)l.push([k,v])};
+ a('N° du constat',d.numero);a('Matière',m.nom);a('Infraction',[i.titre,i.sous].filter(Boolean).join(' – '));a('Article',i.art);
+ a('Date',fr(d.date));a('Heure',d.heure);a('Lieu',[[d.rue,d.num].filter(Boolean).join(', '),d.ville?villePV(d.ville):''].filter(Boolean).join(' à '));
+ a('Immatriculation',d.plaque?plaqueD(d):'');a('Marque',d.marque);
+ a('Agent(s)',nomPV()+(two?' et '+agent2PV(d)+' (absent à la clôture)':''));
+ if(CFG.metaIdentite&&d.mat!=='statio'){
+  a('Personne',[d.pCiv,d.pNom,d.pPrenom].filter(Boolean).join(' '));a('Née le',fr(d.pNaiss));
+  a('Adresse',[adresseP(d),d.pVille].filter(Boolean).join(' à '));a('Registre national',d.pRN);
+ }
+ a('Constatations',constatTexte(d));a('Renseignements',d.rensModele);
+ a('Photos',`${(d.photos||[]).length} photo(s)`);
+ return l;
+}
+const texteFiche=l=>l.map(([k,v])=>`${k} : ${v}`).join('\r\n');
+const xmlEsc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+function paquetXmp(d,l,k){
+ const alt=v=>`<rdf:Alt><rdf:li xml:lang="x-default">${xmlEsc(v)}</rdf:li></rdf:Alt>`;
+ const titre=[d.numero,(infD(d)||{}).titre].filter(Boolean).join(' – ')+` – photo ${k}`;
+ const mots=[d.numero,(MAT[d.mat]||{}).nom,(infD(d)||{}).titre,d.plaque?plaqueD(d):''].filter(Boolean);
+ const champs=l.map(([c,v])=>`<appsac:Champ rdf:parseType="Resource"><appsac:Nom>${xmlEsc(c)}</appsac:Nom><appsac:Valeur>${xmlEsc(v)}</appsac:Valeur></appsac:Champ>`).join('');
+ return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:appsac="urn:appsac:constat:1/">`
+  +`<dc:title>${alt(titre)}</dc:title><dc:description>${alt(texteFiche(l))}</dc:description><exif:UserComment>${alt(texteFiche(l))}</exif:UserComment>`
+  +`<dc:subject><rdf:Bag>${mots.map(m=>`<rdf:li>${xmlEsc(m)}</rdf:li>`).join('')}</rdf:Bag></dc:subject><appsac:Fiche><rdf:Seq>${champs.replace(/<appsac:Champ /g,'<rdf:li ').replace(/<\/appsac:Champ>/g,'</rdf:li>')}</rdf:Seq></appsac:Fiche>`
+  +`</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+}
+/* JPEG + XMP : un éventuel XMP existant est remplacé, l'EXIF d'origine (date de prise de vue…) est gardé. */
+async function avecXmp(blob,xmp){
+ const b=new Uint8Array(await blob.arrayBuffer());if(b[0]!==0xFF||b[1]!==0xD8)return null;
+ const ns=new TextEncoder().encode('http://ns.adobe.com/xap/1.0/\0'),px=new TextEncoder().encode(xmp);
+ if(ns.length+px.length+2>65535)return null;
+ const estXmp=o=>{for(let j=0;j<ns.length;j++)if(b[o+4+j]!==ns[j])return false;return true};
+ const parts=[b.subarray(0,2)];let o=2,ins=2,pose=false;
+ while(o+4<=b.length&&b[o]===0xFF){const mk=b[o+1];if(mk===0xDA||mk===0xD9)break;const len=(b[o+2]<<8)|b[o+3];
+  if(mk===0xE1&&estXmp(o)){o+=2+len;continue} // ancien XMP retiré
+  if(mk===0xE0||mk===0xE1){parts.push(b.subarray(o,o+2+len));o+=2+len;continue}
+  break}
+ const L=2+ns.length+px.length,seg=new Uint8Array(4+ns.length+px.length);seg.set([0xFF,0xE1,L>>8,L&255]);seg.set(ns,4);seg.set(px,4+ns.length);
+ parts.push(seg,b.subarray(o));
+ return new Blob(parts,{type:'image/jpeg'});
+}
 async function exportPhotos(d){
  const base=nomFichierPV(d.numero);if(!base){toast('Attribuez d\'abord le numéro du PV');return}
- const fichiers=[],basses=[];
+ const fichiers=[],basses=[],sansMeta=[],fiche=ficheConstat(d);
  for(const [k,p] of (d.photos||[]).entries()){
   const b=p.hash&&window.AppSacWord&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);
   const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(!b)basses.push(k+1);
-  if(src)fichiers.push({nom:`${base}_${k+1}.${extDe(src.type)}`,blob:src});
+  if(src){const x=d.mat!=='statio'?await avecXmp(src,paquetXmp(d,fiche,k+1)).catch(()=>null):null;if(d.mat!=='statio'&&!x)sansMeta.push(k+1);
+   fichiers.push({nom:`${base}_${k+1}.${extDe(src.type)}`,blob:x||src});}
  }
+ // RGP / Env. : fiche texte jointe, pour copier-coller sur le PC
+ if(d.mat!=='statio'&&fichiers.length)fichiers.push({nom:`${base}_fiche.txt`,blob:new Blob(['\uFEFF'+texteFiche(fiche)+'\r\n'],{type:'text/plain'})});
  if(!fichiers.length){toast('Aucune photo à exporter');return}
  if(fichiers.length===1)telecharger(fichiers[0].blob,fichiers[0].nom);
  else{if(!window.JSZip){toast('Module zip non chargé');return}
   const z=new JSZip();for(const f of fichiers)z.file(f.nom,f.blob,{createFolders:false});
   telecharger(await z.generateAsync({type:'blob',compression:'STORE'}),`${base}_photos.zip`)}
  if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil).`);
- toast(`${fichiers.length} photo(s) : ${fichiers.map(f=>f.nom).join(', ')}`);
+ if(sansMeta.length)alert(`Photo(s) ${sansMeta.join(', ')} : format autre que JPEG, la fiche n'a pas pu y être écrite (elle reste dans le fichier ${base}_fiche.txt).`);
+ toast(`${fichiers.length} fichier(s) : ${fichiers.map(f=>f.nom).join(', ')}`);
+}
+async function copierTexte(t){
+ try{await navigator.clipboard.writeText(t);toast('Fiche copiée : collez-la où vous voulez')}
+ catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();
+  let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();toast(ok?'Fiche copiée':'Copie impossible sur cet appareil')}
 }
 function telecharger(blob,nom){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function exportWord(d){
@@ -926,6 +982,7 @@ document.addEventListener('click',e=>{
  if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='photosnum')return exportPhotos(S.d);
+ if(t.id==='copiefiche')return copierTexte(texteFiche(ficheConstat(S.d)).replace(/\r\n/g,'\n'));
  if(t.id==='xlsx'){journal('excel_exporte',null,{brouillons:drafts.length});return exportExcel()}
  if(t.id==='journal')return exportJournal();
  if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
@@ -956,6 +1013,7 @@ document.addEventListener('input',e=>{
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
+ if(e.target.id==='metaident'){CFG.metaIdentite=e.target.checked;saveCfg();return toast(e.target.checked?'Identité incluse dans la fiche et les photos':'Identité retirée de la fiche et des photos')}
  if(e.target.dataset.famille||e.target.dataset.variante){const cle=e.target.dataset.famille||e.target.dataset.variante;const v=await AppSacWord.Stock.lire('modeles',cle);const val=e.target.value.trim();if(v&&val){if(!v.famille)Object.assign(v,familleVariante(v.nom));v[e.target.dataset.famille?'famille':'variante']=cap(val);await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Enregistré')}return}
  if(e.target.dataset.modmat){const cle=e.target.dataset.modmat;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.mat=e.target.value;if((INF[v.type]||{}).mat!==v.mat)v.type='';await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Matière enregistrée')}return}
  if(e.target.dataset.assoc){const cle=e.target.dataset.assoc;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.type=e.target.value;await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Association enregistrée')}return}
