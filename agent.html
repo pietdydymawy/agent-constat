@@ -1207,6 +1207,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 </div>
 
+<!-- ── OVERLAY CONFIRMATION DU BINÔME PRÉVU AU PLANNING ── -->
+<div id="planConfirmOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(25,36,56,0.92);backdrop-filter:blur(6px);padding:24px;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:24px;padding:28px 24px;width:100%;max-width:380px;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:36px;margin-bottom:10px;">👋</div>
+      <div style="font-size:20px;font-weight:800;color:#192438;letter-spacing:-0.5px;" id="planConfirmNom">Bonjour !</div>
+      <div style="font-size:14px;color:#192438;margin-top:8px;line-height:1.45;" id="planConfirmQuestion"></div>
+      <div style="font-size:12px;color:#9B8E7A;margin-top:4px;" id="planConfirmEquipe"></div>
+    </div>
+    <div id="planConfirmBoutons" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
 <!-- ── OVERLAY CHANGER PARTENAIRE (accès depuis terrain) ── -->
 <div id="changePartenaireOverlay" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(25,36,56,0.85);backdrop-filter:blur(4px);padding:24px;align-items:flex-end;justify-content:center;">
   <div style="background:#fff;border-radius:24px 24px 0 0;padding:24px;width:100%;max-width:400px;">
@@ -2787,11 +2800,83 @@ async function checkPartenaireOverlay() {
       return;
     }
   } catch(e) { console.warn('partenaire lié', e); }
+  // Grille horaire + planning publiés : travaille-t-il aujourd'hui, et avec qui ?
+  const jour = await infoDuJour();
+  if (jour.travaille === false) return;   // repos, congé, récup, dimanche : pas de question
   _premiereConnexion = true;   // 1re connexion de la journée : on affichera aussi le rappel des collectes
   await loadAgentsList();
   renderAgentsLists();
+  if (jour.collegues && jour.collegues.length) { ouvrirConfirmationPlanning(jour); return; }
+  ouvrirChoixPartenaire();
+}
+
+function ouvrirChoixPartenaire() {
+  document.getElementById('planConfirmOverlay').style.display = 'none';
   document.getElementById('partOverlayName').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
   document.getElementById('partenaireOverlay').style.display = 'flex';
+}
+
+// Lit la grille horaire (hor_mois_*) et le planning (plan_sem_*) publiés pour aujourd'hui.
+// travaille : true / false / null (inconnu : pas de grille pour ce mois) ; collegues : prénoms de son équipe.
+async function infoDuJour() {
+  const res = { travaille: null, collegues: [], equipe: null };
+  try {
+    const norm = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const moi = norm(agentPrenom);
+    const d = new Date();
+    const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const [grilles, semaines] = await Promise.all([
+      withTimeout(HorairesView.load(sb)).catch(() => []),
+      withTimeout(PlanningView.load(sb)).catch(() => [])
+    ]);
+    // Grille du mois : connue si une grille publiée couvre ce mois
+    const duMois = (grilles||[]).filter(g => String(g.mois) === iso.slice(0,7) || (g.jours||[]).some(j => j.date.slice(0,7) === iso.slice(0,7)));
+    if (duMois.length) {
+      let v = '';
+      duMois.forEach(g => (g.jours||[]).forEach(j => { if (j.date === iso) for (const k in (j.h||{})) if (norm(k) === moi) v = String(j.h[k]||''); }));
+      res.travaille = /\d{1,2}[.:h]\d{2}\s*-\s*\d{1,2}[.:h]\d{2}/.test(v);
+    }
+    // Planning : son équipe du jour
+    (semaines||[]).forEach(w => (w.jours||[]).forEach(j => {
+      if (j.date !== iso) return;
+      (j.equipes||[]).forEach(e => {
+        if ((e.agents||[]).some(a => norm(a) === moi)) {
+          res.equipe = e.equipe;
+          res.collegues = e.agents.filter(a => norm(a) !== moi);
+          if (res.travaille === null) res.travaille = true;
+        }
+      });
+    }));
+  } catch(e) { console.warn('info du jour', e); }
+  return res;
+}
+
+// Nom complet d'un collègue (liste AppSac) à partir de son prénom du planning
+function nomCompletCollegue(prenom) {
+  const p = String(prenom||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const trouve = agentsList.find(n => n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(' ')[0] === p);
+  return trouve || prenom;
+}
+
+function ouvrirConfirmationPlanning(jour) {
+  const noms = jour.collegues;
+  const liste = noms.length === 1 ? noms[0] : noms.slice(0,-1).join(', ') + ' et ' + noms[noms.length-1];
+  document.getElementById('planConfirmNom').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
+  document.getElementById('planConfirmQuestion').innerHTML = 'Travailles-tu avec <b>' + liste.replace(/</g,'&lt;') + '</b> aujourd\'hui ?';
+  document.getElementById('planConfirmEquipe').textContent = jour.equipe ? 'D\'après le planning (équipe ' + jour.equipe.replace(/^0/,'') + ')' + (noms.length > 1 ? ' — choisis ton binôme' : '') : '';
+  const btn = (txt, sous, fond, coul, action) => {
+    const b = document.createElement('button');
+    b.style.cssText = 'padding:14px 16px;border-radius:14px;border:2px solid ' + (fond==='#192438'?'#192438':'#E0D9CE') + ';background:' + fond + ';color:' + coul + ';font-family:\'DM Sans\',sans-serif;font-size:14px;font-weight:700;cursor:pointer;text-align:left;';
+    b.innerHTML = txt + (sous ? '<div style="font-size:11px;font-weight:500;opacity:.75;margin-top:2px;">' + sous + '</div>' : '');
+    b.onclick = action; return b;
+  };
+  const zone = document.getElementById('planConfirmBoutons'); zone.innerHTML = '';
+  noms.forEach(n => zone.appendChild(btn('✅ Oui, avec ' + n.replace(/</g,'&lt;'), '', '#192438', '#fff', () => {
+    document.getElementById('planConfirmOverlay').style.display = 'none';
+    setPartenaire(nomCompletCollegue(n));
+  })));
+  zone.appendChild(btn('✏️ Non, ce n\'est pas ça', 'Je choisis avec qui je travaille, ou seul', '#fff', '#192438', ouvrirChoixPartenaire));
+  document.getElementById('planConfirmOverlay').style.display = 'flex';
 }
 
 async function loadAgentsList() {
