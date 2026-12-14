@@ -189,7 +189,7 @@ const MODELE_NOMS={trottoir:['Trottoir'],pp_dessus:['Passage Piéton Dessus','Pa
  pmr_invalide:['PMR invalide','PMR non conforme'],pmr_non_visible:['PMR non visible'],parallele:['Parallèle'],piste_cyclable:['Piste cyclable'],trottoir_obstacle:['Trottoir (obstacle)']};
 const MARQUES=['Alfa Romeo','Audi','BMW','Citroën','Cupra','Dacia','DS','Fiat','Ford','Honda','Hyundai','Jaguar','Jeep','Kia','Land Rover','Lexus','Mazda','Mercedes-Benz','MG','Mini','Mitsubishi','Nissan','Opel','Peugeot','Porsche','Renault','Seat','Skoda','Smart','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo'];
 const DEMO={plaque:'1-DEM-001',marque:'Voiture fictive',ville:'Tournai',rue:'Rue de l\'Exemple',qual:'à proximité du n°',num:'12',
- pNom:'EXEMPLE',pPrenom:'Personne',pAdresse:'Rue Imaginaire 1, 7500 Tournai',docDesc:'un courrier fictif au nom de la personne',pCiv:'Madame',pNaiss:'1990-01-01',pRue:'Rue Imaginaire',pNumA:'1',pVille:'7500 Tournai',pRN:'00.00.00-000.00'};
+ pNom:'EXEMPLE',pPrenom:'Personne',pAdresse:'Rue Imaginaire 1, 7500 Tournai',docDesc:'un courrier fictif au nom de la personne',pCiv:'Madame',pNaiss:'1990-01-01',pRue:'Rue Imaginaire',pNumA:'1',pVille:'7500 Tournai',pRN:'00.00.00-000.00',depNature:'deux sacs poubelle fictifs et des cartons',docType:'un courrier fictif',docSac:'le sac bleu fictif',docPosSac:'au sommet du dépôt',docEndroit:'sur le dessus du contenu du sac',megAttitude:'calme (fictif)',megDiscussion:'Discussion fictive de test.'};
 
 /* ── Stockage local (par compte) ── */
 const uid=(user&&user.id)||'anon';
@@ -269,10 +269,24 @@ const blank=mat=>{
  const b=binomeDuJour()||lastBinome();
  return {id:Date.now(),mat,type:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),
   plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du n°',num:'',
-  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
+  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
+/* Dépôts (sacs, cartons, dépôts sauvages… : Martin, 14/12) : étape « Dépôt » pour décrire le dépôt et le document
+ * personnel trouvé ; photo générale + photo du document à désigner. Les mégots n'en ont pas besoin. */
+const RE_DEPOT=/\bsacs?\b|carton|d[ée]p[ôo]t|d[ée]chet|encombrant|immondice|ordure|poubelle|conteneur|versage|abandon/i;
+const estDepot=d=>{if(d.mat==='statio'||estMegot(d))return false;const i=infD(d)||{};return RE_DEPOT.test([i.titre,i.sous,d.modele].join(' '))};
+const ROLES_PH=[['','—'],['generale','Vue générale'],['document','Document personnel'],['detail','Détail'],['autre','Autre']];
+const rolePh=(d,p,k)=>p.role!=null&&p.role!==''?p.role:d.depuisSignalement&&k<2?(k?'document':'generale'):'';
+/* Mégots (Martin, 14/12) : endroit (avaloir ou voie publique : cela change l'infraction), cendrier portatif remis,
+ * mégot ramassé, attitude et faits marquants de la discussion. Le choix de l'infraction reste celui de l'agent. */
+const RE_MEGOT=/m[ée]gots?/i;
+const estMegot=d=>{if(d.mat==='statio')return false;const i=infD(d)||{};return RE_MEGOT.test([i.titre,i.sous,d.modele,d.type].join(' '))};
+const MEG_LIEUX=[['voie','Sur la voie publique (rue, trottoir…)'],['avaloir','Dans un avaloir'],['autre','Autre endroit']];
+const ouiNon=(k,v,lab)=>`<div class="f"><label for="${k}">${lab}</label><select id="${k}" data-k="${k}"><option value=""></option><option value="oui" ${v==='oui'?'selected':''}>Oui</option><option value="non" ${v==='non'?'selected':''}>Non</option></select></div>`;
 function steps(d){
  const base=['Photos','Agents','Faits','Lieu'];
+ if(estDepot(d)) base.push('Dépôt');
+ else if(estMegot(d)) base.push('Mégot');
  if(d.mat!=='statio') base.push('Personne');
  return base.concat(['Constatations','Aperçu']);
 }
@@ -485,7 +499,7 @@ function wizard(){
  let body='';
  if(nom==='Photos'){
   body=`<div class="note n-info">Au moins <b>1 photo</b> de la preuve est obligatoire, jusqu'à ${MAX_PHOTOS}. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
-  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…${p.px?` · ${esc(p.px)} (qualité d'origine)`:' · <b style="color:var(--orange)">qualité réduite : retirez et ajoutez à nouveau cette photo</b>'}</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-zoomph="${k}">${zoomOk(d)&&d.zoomPlaque.hash===p.hash?'Refaire le zoom de plaque':'Zoom de la plaque'}</button></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
+  ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…${p.px?` · ${esc(p.px)} (qualité d'origine)`:' · <b style="color:var(--orange)">qualité réduite : retirez et ajoutez à nouveau cette photo</b>'}</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''} ${d.mat!=='statio'?` <select data-role="${k}" aria-label="Rôle de la photo ${k+1}" style="font-size:12px;padding:3px 4px;margin-top:4px">${ROLES_PH.map(([v,l])=>`<option value="${v}" ${rolePh(d,p,k)===v?'selected':''}>${v?l:'Rôle de la photo…'}</option>`).join('')}</select>`:''}<button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-zoomph="${k}">${zoomOk(d)&&d.zoomPlaque.hash===p.hash?'Refaire le zoom de plaque':'Zoom de la plaque'}</button></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
   ${zoomOk(d)?`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(d.zoomPlaque.thumb)?`<img src="${esc(d.zoomPlaque.thumb)}" alt="Zoom de la plaque" style="width:120px;max-height:72px;object-fit:contain;border-radius:6px;background:#eee">`:''}<div style="flex:1;font-size:12.5px"><b>Zoom de la plaque</b><br><span style="color:var(--muted);font-size:11.5px">Agrandi à côté de la photo principale dans le Word, recadré dans la photo d'origine (pas une nouvelle photo).</span></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delzoom" aria-label="Retirer le zoom">✕</button></div>`:''}
   ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" multiple style="display:none">`:''}`;
  }else if(nom==='Agents'){
@@ -511,6 +525,24 @@ function wizard(){
   <div class="f"><label for="rue">Rue</label><input type="text" id="rue" data-k="rue" value="${esc(d.rue)}"></div>
   <div class="row3"><div class="f"><label for="qual">Position</label><select id="qual" data-k="qual">${QUALS.map(v=>`<option value="${esc(v)}" ${d.qual===v?'selected':''}>${v||'(aucune)'}</option>`).join('')}</select></div><div class="f"><label for="num">N°</label><input type="text" id="num" data-k="num" value="${esc(d.num)}" inputmode="numeric"></div></div>
   <div class="note n-info">La position n'est utilisée que si vous appuyez sur le bouton. L'adresse proposée doit toujours être confirmée.</div>`;
+ }else if(nom==='Dépôt'){
+  const ph=r=>d.photos.map((p,k)=>rolePh(d,p,k)===r?k+1:0).filter(Boolean);
+  body=`<div class="note n-info">Décrivez le dépôt et l'endroit exact où le document personnel a été trouvé. Ces informations sont écrites dans la fiche du constat (photos exportées, « Copier la fiche ») et vous pourrez les ajouter aux constatations à l'étape suivante.</div>
+  <div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Photos désignées</b> (étape Photos, menu sous chaque photo)<br>Vue générale : ${ph('generale').length?'photo '+ph('generale').join(', '):'<b style="color:var(--red)">aucune</b>'}<br>Document personnel : ${ph('document').length?'photo '+ph('document').join(', '):d.sansDocument?'aucun document':'<b style="color:var(--red)">aucune</b>'}</div>
+  <div class="f"><label for="depNature">Nature et composition du dépôt</label><textarea id="depNature" data-k="depNature" rows="3" placeholder="ex. 3 sacs poubelle noirs, des cartons pliés, un seau de peinture…">${esc(d.depNature)}</textarea></div>
+  ${chkHtml('sansDocument',!!d.sansDocument,'Aucun document personnel trouvé','Cochez seulement si rien ne permet d\'identifier l\'auteur')}
+  ${d.sansDocument?'':`<div class="f"><label for="docType">Type de document trouvé</label><input type="text" id="docType" data-k="docType" list="doctypes" value="${esc(d.docType)}" placeholder="ex. courrier, facture, étiquette de colis…"><datalist id="doctypes">${['courrier','facture','étiquette de colis','ticket de caisse','extrait de compte','enveloppe','emballage avec étiquette d\'adresse','document administratif'].map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+  <div class="f"><label for="docSac">Sac ou élément où il a été trouvé</label><input type="text" id="docSac" data-k="docSac" value="${esc(d.docSac)}" placeholder="ex. sac blanc à liens rouges"></div>
+  <div class="f"><label for="docPosSac">Position de ce sac dans le dépôt</label><input type="text" id="docPosSac" data-k="docPosSac" value="${esc(d.docPosSac)}" placeholder="ex. au pied du tas, côté rue"></div>
+  <div class="f"><label for="docEndroit">Endroit exact du document</label><input type="text" id="docEndroit" data-k="docEndroit" value="${esc(d.docEndroit)}" placeholder="ex. au fond du sac, mélangé aux déchets"></div>`}`;
+ }else if(nom==='Mégot'){
+  body=`<div class="note n-info">Ces relevés vont dans la fiche du constat (photos exportées, « Copier la fiche ») et vous pourrez les ajouter aux constatations à l'étape suivante.</div>
+  <div class="f"><label for="megLieu">Où le mégot a-t-il été jeté ?</label><select id="megLieu" data-k="megLieu"><option value=""></option>${MEG_LIEUX.map(([v,l])=>`<option value="${v}" ${d.megLieu===v?'selected':''}>${l}</option>`).join('')}</select></div>
+  ${d.megLieu?`<div class="note n-warn">L'endroit change l'infraction. Vérifiez que l'infraction choisie correspond : « ${esc([i.titre,i.sous].filter(Boolean).join(' – '))} »${i.art?`<br><span style="font-size:11.5px">${esc(i.art)}</span>`:''}. Sinon, revenez au choix de l'infraction.</div>`:''}
+  ${ouiNon('megRamasse',d.megRamasse,'Le contrevenant a-t-il ramassé son mégot ?')}
+  ${ouiNon('megCendrier',d.megCendrier,'Un cendrier portatif lui a-t-il été remis ?')}
+  <div class="f"><label for="megAttitude">Attitude générale du contrevenant</label><input type="text" id="megAttitude" data-k="megAttitude" list="attitudes" value="${esc(d.megAttitude)}" placeholder="ex. calme et coopérant"><datalist id="attitudes">${['calme et coopérant','poli','indifférent','conteste les faits','agressif verbalement','refuse de collaborer'].map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+  <div class="f"><label for="megDiscussion">Faits marquants de la discussion</label><textarea id="megDiscussion" data-k="megDiscussion" rows="4" placeholder="Propos tenus, explications données, réaction…">${esc(d.megDiscussion)}</textarea></div>`;
  }else if(nom==='Personne'&&i.modele){
   const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c));
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
@@ -534,6 +566,7 @@ function wizard(){
   body=`<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester. Les mentions entre « » (ex. «Plaque_DIV») sont remplacées par vos saisies dans le Word.</div>
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
+  ${texteReleves(d)?`<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter à la fin des constatations</button></div>`:''}
   ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>`:''}
   ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
  }else if(nom==='Constatations'){
@@ -545,6 +578,7 @@ function wizard(){
    if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
   if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
+  if(texteReleves(d))body+=`<div class="card" style="margin:8px 0;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter ${i.statut==='a_integrer'?'à la constatation':'au complément'}</button></div>`;
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
  }else{
   body=apercu();
@@ -553,7 +587,7 @@ function wizard(){
  const nextLbl=nom==='Photos'&&!d.type?'Choisir l\'infraction':'Suivant';
  return `<button class="back" data-go="redac">${ic('back')}Mes constats · ${esc(MAT[d.mat].nom)}${d.type?' · '+esc(i.titre):''}</button>
   <div class="steps">${bars}</div><div class="stl"><span>Étape ${st+1} / ${ST.length}</span><b>${nom}</b></div>
-  <div class="scr">${['Faits','Lieu','Personne'].includes(nom)?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
+  <div class="scr">${['Faits','Lieu','Dépôt','Mégot','Personne'].includes(nom)?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
   <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
 }
 function chkHtml(k,on,t,s){return `<label class="chk ${on?'on':''}"><input type="checkbox" data-k="${k}" ${on?'checked':''}><div><div class="t">${t}</div><div class="s">${s}</div></div></label>`}
@@ -574,6 +608,20 @@ function completude(d){
   it.push([!!d.pNom&&!!(i.modele?adresseP(d):d.pAdresse),'Identité et adresse de la personne','',at('Personne')]);
   if(i.modele&&(i.champs||[]).includes('Plaque_DIV'))it.push([!!d.plaque,'Immatriculation du véhicule',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Personne')]);
   if(i.modele){it.push([!i.absent,'Modèle Word présent sur cet appareil',i.absent?'Rechargez le modèle':'',null]);it.push([!!d.texteRelu&&!!d.constatModele,'Textes relus et adaptés','',at('Constatations')]);}
+  if(estDepot(d)){const r=d.photos.map((p,k)=>rolePh(d,p,k));
+   it.push([r.includes('generale'),'Photo de la vue générale désignée','Menu sous la photo',at('Photos')]);
+   it.push([!!d.depNature,'Nature et composition du dépôt','',at('Dépôt')]);
+   if(!d.sansDocument){it.push([r.includes('document'),'Photo du document personnel désignée','Menu sous la photo',at('Photos')]);
+    it.push([!!d.docType,'Type de document trouvé','',at('Dépôt')]);
+    it.push([!!(d.docSac&&d.docPosSac&&d.docEndroit),'Sac, position dans le dépôt et endroit du document','',at('Dépôt')]);}
+  }
+  if(estMegot(d)){
+   it.push([!!d.megLieu,'Endroit où le mégot a été jeté (avaloir ou voie publique)','Il change l\'infraction : vérifiez votre choix',at('Mégot')]);
+   it.push([!!d.megRamasse,'Mégot ramassé ou non','',at('Mégot')]);
+   it.push([!!d.megCendrier,'Cendrier portatif remis ou non','',at('Mégot')]);
+   it.push([!!d.megAttitude,'Attitude du contrevenant','',at('Mégot')]);
+   it.push([!!d.megDiscussion,'Faits marquants de la discussion','',at('Mégot')]);
+  }
   if(i.document) it.push([!!d.docDesc,'Document / identifiant retrouvé','',at('Personne')]);
  }
  const libre=i.statut==='a_integrer';
@@ -750,12 +798,37 @@ const extDe=t=>({'image/png':'png','image/webp':'webp','image/heic':'heic','imag
  * métadonnées XMP des photos exportées (titre, description, mots-clés, visibles dans Propriétés › Détails sous Windows)
  * et dans une fiche texte à copier-coller. Ajout sans perte : les pixels de la photo ne changent pas (segment APP1).
  * L'identité de la personne n'y est écrite que si l'agent coche la case (la photo peut circuler hors de l'appli). */
+/* Phrase proposée à l'agent (bouton, jamais automatique) : il la relit et l'adapte dans la constatation. */
+function texteDepot(d){
+ const t=[];if(d.depNature)t.push(`Le dépôt se compose de ${d.depNature.trim().replace(/\.$/,'')}.`);
+ if(!d.sansDocument&&d.docType){t.push(`Un document personnel (${d.docType.trim()}) a été trouvé`+(d.docSac?` dans ${d.docSac.trim()}`:'')+(d.docPosSac?`, situé ${d.docPosSac.trim()}`:'')+(d.docEndroit?`, ${d.docEndroit.trim()}`:'')+'.')}
+ return t.join(' ');
+}
+function texteMegot(d){
+ const t=[];
+ if(d.megLieu==='avaloir')t.push('Le mégot a été jeté dans un avaloir.');else if(d.megLieu==='voie')t.push('Le mégot a été jeté sur la voie publique.');
+ if(d.megRamasse==='oui')t.push('Le contrevenant a ramassé son mégot.');else if(d.megRamasse==='non')t.push('Le contrevenant n\'a pas ramassé son mégot.');
+ if(d.megCendrier==='oui')t.push('Un cendrier portatif lui a été remis.');else if(d.megCendrier==='non')t.push('Aucun cendrier portatif ne lui a été remis.');
+ if(d.megAttitude)t.push(`Attitude du contrevenant : ${d.megAttitude.trim().replace(/\.$/,'')}.`);
+ if(d.megDiscussion)t.push(`Faits marquants de la discussion : ${d.megDiscussion.trim().replace(/\.$/,'')}.`);
+ return t.join(' ');
+}
+const texteReleves=d=>estDepot(d)?texteDepot(d):estMegot(d)?texteMegot(d):'';
 function ficheConstat(d){
  const i=infD(d)||{},m=MAT[d.mat]||{},two=!!d.agent2,l=[];
  const a=(k,v)=>{v=String(v==null?'':v).trim();if(v)l.push([k,v])};
  a('N° du constat',d.numero);a('Matière',m.nom);a('Infraction',[i.titre,i.sous].filter(Boolean).join(' – '));a('Article',i.art);
  a('Date',fr(d.date));a('Heure',d.heure);a('Lieu',[[d.rue,d.num].filter(Boolean).join(', '),d.ville?villePV(d.ville):''].filter(Boolean).join(' à '));
  a('Immatriculation',d.plaque?plaqueD(d):'');a('Marque',d.marque);
+ if(estDepot(d)){const r=(d.photos||[]).map((p,k)=>[rolePh(d,p,k),k+1]);const n=x=>r.filter(y=>y[0]===x).map(y=>y[1]).join(', ');
+  a('Photo vue générale',n('generale')&&'photo '+n('generale'));a('Photo document personnel',n('document')&&'photo '+n('document'));
+  a('Nature et composition du dépôt',d.depNature);
+  if(d.sansDocument)a('Document personnel','aucun document trouvé');else{a('Type de document',d.docType);a('Trouvé dans',d.docSac);a('Position du sac dans le dépôt',d.docPosSac);a('Endroit exact du document',d.docEndroit);}
+ }
+ if(estMegot(d)){const on=v=>v==='oui'?'oui':v==='non'?'non':'';
+  a('Mégot jeté',(MEG_LIEUX.find(x=>x[0]===d.megLieu)||[])[1]);a('Mégot ramassé',on(d.megRamasse));a('Cendrier portatif remis',on(d.megCendrier));
+  a('Attitude',d.megAttitude);a('Faits marquants de la discussion',d.megDiscussion);
+ }
  a('Agent(s)',nomPV()+(two?' et '+agent2PV(d)+' (absent à la clôture)':''));
  if(CFG.metaIdentite&&d.mat!=='statio'){
   a('Personne',[d.pCiv,d.pNom,d.pPrenom].filter(Boolean).join(' '));a('Née le',fr(d.pNaiss));
@@ -841,7 +914,8 @@ async function exportWord(d){
    Paragraphe_1_:two?`${nom} et ${a2}, ${pl}`:`${nom}, ${pl}`,
    Cloture_PV:`${nom}, Agent constatateur communal${two?' et '+a2+(abs?' '+abs:''):''}.`,
    __dateCloture:fr(d.cloture)};
-  const photos=[],basses=[];for(const [k,p] of (d.photos||[]).entries()){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(!b)basses.push(k+1);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
+  const ordre=(d.photos||[]).map((p,k)=>[p,k]);if(d.mat!=='statio'){const rg={generale:0,document:1};ordre.sort((a,b)=>((rg[rolePh(d,a[0],a[1])]??2)-(rg[rolePh(d,b[0],b[1])]??2))||a[1]-b[1])} // vue générale en grand, puis le document
+  const photos=[],basses=[];for(const [p,k] of ordre){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(!b)basses.push(k+1);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
   // photos d'origine entières ; le zoom de plaque (facultatif, Martin 12/12) s'ajoute à côté de la photo principale
   const zoom=await zoomPourWord(d);
   // signature : toujours un choix explicite pour CE constat (case à l'aperçu, ou question ici)
@@ -977,11 +1051,12 @@ document.addEventListener('click',e=>{
  if(t.id==='ocr')return ouvrirLecture();
  if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
- if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Lieu'?['ville','rue','qual','num']:(infD(d)||{}).modele?['pNom','pPrenom','pRue','pNumA','pCiv','pNaiss','pVille','pRN']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
+ if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Dépôt'?['depNature','docType','docSac','docPosSac','docEndroit']:nom==='Mégot'?['megAttitude','megDiscussion']:nom==='Lieu'?['ville','rue','qual','num']:(infD(d)||{}).modele?['pNom','pPrenom','pRue','pNumA','pCiv','pNaiss','pVille','pRN']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
  if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
  if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='photosnum')return exportPhotos(S.d);
+ if(t.id==='ajdepot'){const x=texteReleves(S.d),im=infD(S.d)||{},ch=im.modele?'constatModele':im.statut==='a_integrer'?'constatLibre':'complement';if(x&&!(S.d[ch]||'').includes(x)){S.d[ch]=((S.d[ch]||'').trim()+' '+x).trim();S.d.texteRelu=false}render();return toast('Ajouté à la fin : relisez et adaptez le texte')}
  if(t.id==='copiefiche')return copierTexte(texteFiche(ficheConstat(S.d)).replace(/\r\n/g,'\n'));
  if(t.id==='xlsx'){journal('excel_exporte',null,{brouillons:drafts.length});return exportExcel()}
  if(t.id==='journal')return exportJournal();
@@ -1000,6 +1075,7 @@ document.addEventListener('input',e=>{
  }
  if(e.target.dataset.choix&&S.d){S.d.choix=S.d.choix||{};S.d.choix[e.target.dataset.choix]=e.target.value;render();return}
  if(e.target.dataset.x&&S.d){S.d.extra=Object.assign({},S.d.extra);S.d.extra[e.target.dataset.x]=e.target.value;return}
+ if(e.target.dataset.role!=null&&S.d){const p=S.d.photos[+e.target.dataset.role];if(p)p.role=e.target.value;return}
  const k=e.target.dataset.k;if(!k||!S.d)return;
  if(e.target.type==='checkbox'){if(k.startsWith('conf.'))S.d.conf[k.slice(5)]=e.target.checked;else S.d[k]=e.target.checked;render();return}
  if(k==='plaque'){const el=e.target;
@@ -1010,6 +1086,7 @@ document.addEventListener('input',e=>{
   const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque,S.d.plaqueBrut))?'':PLAQ_WARN;
  }else S.d[k]=e.target.value;
  if(k==='agent2'){if(!S.d.agent2)S.d.abs2=false;render()}
+ if(k==='megLieu')render();
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
