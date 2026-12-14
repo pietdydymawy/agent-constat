@@ -303,6 +303,14 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
       <div class="empty-state">⏳ Chargement…</div>
     </div>
   </div>
+  <div class="section-label" style="margin-top:18px;">✉️ Destinataires de la liste des dépôts</div>
+  <div class="card" style="padding:14px;">
+    <div style="font-size:12px;color:#5F6B7A;margin-bottom:8px;">Adresses pré-remplies quand un agent appuie sur « Envoyer la liste ». Sépare-les par une virgule.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="mailDepotsInput" placeholder="olivier@exemple.be, bruno@exemple.be" style="flex:1;min-width:220px;padding:10px 12px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:inherit;font-size:13px;">
+      <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="enregistrerDestinatairesDepots()">Enregistrer</button>
+    </div>
+  </div>
 </div>
 
 <!-- ═══ RÉCAP ═══ -->
@@ -549,7 +557,7 @@ function showChefTab(name) {
   const tb = document.querySelector('.chef-tab[data-tab="'+name+'"]'); if (tb) tb.classList.add('active');
   window.scrollTo({top:0});
 
-  if (name==='points') loadPointsNoirs();
+  if (name==='points') { loadPointsNoirs(); chargerDestinatairesDepots(); }
   if (name==='recap') loadRecap();
   if (name==='signaux') loadSignaux();
   if (name==='missions') { loadMissionsActives(); loadAgents(); }
@@ -603,6 +611,19 @@ async function loadPointsNoirs() {
     el.innerHTML = '<div class="empty-state">⚠️ Erreur de chargement</div>';
     console.error(e);
   }
+}
+
+async function chargerDestinatairesDepots() {
+  try { const v = await DB.cfg.get('mail_depots'); document.getElementById('mailDepotsInput').value = (v && v.to) || ''; }
+  catch(e) { console.warn('destinataires', e); }
+}
+async function enregistrerDestinatairesDepots() {
+  const brut = document.getElementById('mailDepotsInput').value;
+  const liste = brut.split(/[,;\s]+/).filter(Boolean);
+  const invalides = liste.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (invalides.length) { showToast('⚠️ Adresse invalide : ' + invalides.join(', ')); return; }
+  try { await DB.cfg.set('mail_depots', { to: liste.join(', ') }); document.getElementById('mailDepotsInput').value = liste.join(', '); showToast('✅ Destinataires enregistrés'); }
+  catch(e) { console.error(e); showToast('⚠️ Enregistrement impossible : ' + (e.message || 'erreur')); }
 }
 
 async function reinitDepots() {
@@ -1164,7 +1185,7 @@ async function loadPDF(type) {
   currentOrgId = profile.org_id || null;
 
   // Charger l'onglet initial
-  loadPointsNoirs();
+  loadPointsNoirs(); chargerDestinatairesDepots();
   loadKpis();
 })();
 </script>

@@ -1678,7 +1678,7 @@ function showTab(name){
   { const p=(signalements||[]).filter(s=>s.statut==='en_attente').length; if(p) showTabNotif(p); else clearTabNotif(); }
   if(name!=='missions' && agentName) loadMissions();
   if(agentName) majBadgeSuivi();
-  if(name==='depots'){ renderDepots(); chargerDepotsBinome(); }
+  if(name==='depots'){ renderDepots(); chargerDepotsBinome(); chargerDestinatairesDepots(); }
   if(name==='missions'){loadMissions();renderPM();}
   if(name==='suivi'){showSuiviTab('encombrants');}
   if(name==='histo') loadHistorique();
@@ -2122,10 +2122,18 @@ async function copierDepots(){
   }
   showToast('📋 Liste copiée — colle-la dans ton mail');
 }
-function mailDepots(){
+// Destinataires de la liste des dépôts : réglés par le chef (config « mail_depots »)
+let mailDepotsTo=null;
+async function chargerDestinatairesDepots(){
+  try{ const v=await DB.cfg.get('mail_depots'); mailDepotsTo=(v&&v.to)||''; }catch(e){ mailDepotsTo=''; }
+  return mailDepotsTo;
+}
+async function mailDepots(){
   if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
   const jour=new Date().toLocaleDateString('fr-FR');
-  location.href='mailto:?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
+  const to=(mailDepotsTo===null?await chargerDestinatairesDepots():mailDepotsTo)
+    .split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).map(encodeURIComponent).join(',');
+  location.href='mailto:'+to+'?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
 }
 function viderDepots(){
   if(!tousDepots().length){showToast('La liste est déjà vide');return;}
