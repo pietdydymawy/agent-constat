@@ -564,7 +564,7 @@ setInterval(() => { if (!document.hidden) loadKpis(); }, 60000);
 // ── TABS ──
 let currentRole = null;
 function showChefTab(name) {
-  if (currentRole === 'responsable' && (name==='planning' || name==='horaires')) return;
+  if (currentRole === 'responsable' && (name==='planning' || name==='horaires' || name==='depotsjour')) return;
   document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-'+name).classList.add('active');
@@ -1266,8 +1266,8 @@ async function loadPDF(type) {
   // Responsable de service : pas d'accès au Planning ni aux Horaires
   if (currentRole === 'responsable') {
     ['navDocs'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
-    document.querySelectorAll('.chef-tab[data-tab="planning"],.chef-tab[data-tab="horaires"]').forEach(e=>e.remove());
-    ['pane-planning','pane-horaires'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
+    document.querySelectorAll('.chef-tab[data-tab="planning"],.chef-tab[data-tab="horaires"],.chef-tab[data-tab="depotsjour"]').forEach(e=>e.remove());
+    ['pane-planning','pane-horaires','pane-depotsjour'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
     const bn=document.querySelector('.chef-brand-name'); if(bn) bn.textContent='Tableau de bord';
     document.title='AppSac · Tableau de bord';
   }
