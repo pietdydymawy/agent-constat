@@ -142,7 +142,8 @@ Fonctions SQL (RPC, SECURITY DEFINER) utilisées par l'appli :
 
 Les modifications de la base se font en lançant des scripts SQL
 numérotés (SQL-xx) dans Supabase > SQL Editor. Ils sont à lancer une
-seule fois, dans l'ordre. Dernier script : SQL-47 (appsac_email_collegue : partenaire en copie).
+seule fois, dans l'ordre. Dernier script : SQL-48 (config emails_pro : adresses pro des agents, partenaire en copie).
+SQL-47 : NON utilisé (remplacé par le SQL-48).
 SQL-46 : grille de décembre (Martin) ; SQL-45 : vider la liste du binôme + journal des partenaires.
 SQL-44 : config mail_depots (destinataires de la liste des dépôts).
 SQL-43 : grille de décembre mise à jour.

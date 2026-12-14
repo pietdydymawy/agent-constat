@@ -2156,10 +2156,16 @@ async function mailDepots(){
   const jour=new Date().toLocaleDateString('fr-FR');
   // relu à chaque envoi (le chef a pu changer les adresses entre-temps)
   await chargerDestinatairesDepots();
-  // le partenaire du jour en copie (fonction sécurisée appsac_email_collegue, SQL-47)
+  // le partenaire du jour en copie, avec son adresse PRO (config « emails_pro », SQL-48)
   let ccPart='';
   if(currentPartenaire&&currentPartenaire!=='seul'){
-    try{ const r=await sb.rpc('appsac_email_collegue',{p_nom:currentPartenaire}); if(!r.error&&r.data) ccPart=String(r.data); }catch(e){}
+    try{
+      const v=await DB.cfg.get('emails_pro'), m=(v&&v.agents)||{};
+      const n=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+      const cle=Object.keys(m).find(k=>n(k)===n(currentPartenaire))
+             || Object.keys(m).find(k=>n(k).split(' ')[0]===n(currentPartenaire).split(' ')[0]);
+      if(cle) ccPart=m[cle];
+    }catch(e){}
   }
   const to=adressesValides(mailDepotsTo);
   const ccListe=adressesValides([mailDepotsCc,ccPart].filter(Boolean).join(',')).split(',').filter(Boolean);
