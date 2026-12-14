@@ -330,6 +330,10 @@ body{background:var(--cream);}
     <div class="hero-title">Horaires des agents</div>
     <div class="hero-sub">Qui travaille aujourd'hui, et à quelle heure.</div>
   </div>
+  <div style="display:flex;gap:6px;margin:0 0 12px;">
+    <button id="horModeJour" onclick="setHorMode('jour')" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid #192438;background:#192438;color:#fff;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">Aujourd'hui</button>
+    <button id="horModeSem" onclick="setHorMode('semaine')" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid #E0D9CE;background:#fff;color:#192438;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">Semaine</button>
+  </div>
   <div id="horairesJour"><div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">⏳ Chargement…</div></div>
 </div>
 
@@ -485,11 +489,21 @@ function switchTab(tab) {
   if (tab === 'horaires') loadHorairesJour();
 }
 // Horaires des agents : le jour où on consulte (grille publiée par le chef)
+let horMode='jour';
+function setHorMode(m){
+  horMode=m;
+  const on='#192438', off='#fff';
+  const bj=document.getElementById('horModeJour'), bs=document.getElementById('horModeSem');
+  bj.style.background=m==='jour'?on:off; bj.style.color=m==='jour'?'#fff':on; bj.style.borderColor=m==='jour'?on:'#E0D9CE';
+  bs.style.background=m==='semaine'?on:off; bs.style.color=m==='semaine'?'#fff':on; bs.style.borderColor=m==='semaine'?on:'#E0D9CE';
+  loadHorairesJour();
+}
 async function loadHorairesJour(){
   const el=document.getElementById('horairesJour');
   try{
     const docs=await HorairesView.load(sb);
-    if(!HorairesView.renderJour(el, docs)) el.innerHTML='<div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">Aucune grille horaire publiée pour aujourd\'hui.</div>';
+    const ok = horMode==='semaine' ? HorairesView.renderSemaine(el, docs) : HorairesView.renderJour(el, docs);
+    if(!ok) el.innerHTML='<div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">'+(horMode==='semaine'?'Aucune grille horaire publiée.':'Aucune grille horaire publiée pour aujourd\'hui.')+'</div>';
   }catch(e){ el.innerHTML='<div style="text-align:center;padding:24px;color:#DC2626;font-size:13px">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>'; }
 }
 

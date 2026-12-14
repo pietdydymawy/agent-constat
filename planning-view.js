@@ -284,5 +284,44 @@
     el.innerHTML=out+`</div>`;
     return true;
   }
-  window.HorairesView={render, renderJour, load};
+  // Vue semaine (pool) : chaque jour, qui est en service et à quelle heure, et qui est absent
+  function renderSemaine(el, docs){
+    PV.injectCss(); css();
+    const map={}, agents=[];
+    (docs||[]).sort((a,b)=>String(a.mois).localeCompare(String(b.mois))).forEach(doc=>{
+      (doc.agents||[]).forEach(a=>{ if(!agents.includes(a)) agents.push(a); });
+      (doc.jours||[]).forEach(j=>{ map[j.date]=Object.assign({}, map[j.date]||{}, j.h||{}); });
+    });
+    const dates=Object.keys(map).sort();
+    if(!dates.length){ el.innerHTML=''; return false; }
+    const weeks=[]; let cur=null;
+    dates.forEach(iso=>{ const d=dd(iso); const mon=new Date(d); mon.setDate(d.getDate()-((d.getDay()+6)%7)); const k=isoOf(mon);
+      if(!cur||cur.k!==k){ cur={k,days:[]}; weeks.push(cur); } cur.days.push(iso); });
+    const today=isoOf(new Date());
+    let wi=weeks.findIndex(w=>w.days[w.days.length-1]>=today); if(wi<0) wi=weeks.length-1;
+    function title(w){ const a=dd(w.days[0]), b=dd(w.days[w.days.length-1]);
+      return a.getMonth()===b.getMonth()?`Semaine du ${a.getDate()} au ${b.getDate()} ${MOIS[b.getMonth()]}`:`Semaine du ${a.getDate()} ${MOIS[a.getMonth()]} au ${b.getDate()} ${MOIS[b.getMonth()]}`; }
+    function draw(){
+      const w=weeks[wi];
+      let h=`<div class="pv"><div class="pv-week"><button class="pv-nav" data-nav="-1" ${wi>0?'':'disabled'} aria-label="Semaine précédente">‹</button>
+        <div class="pv-week-t">${title(w)}</div><button class="pv-nav" data-nav="1" ${wi<weeks.length-1?'':'disabled'} aria-label="Semaine suivante">›</button></div>`;
+      w.days.forEach(iso=>{
+        const d=dd(iso), serv=[], abs=[];
+        agents.forEach(a=>{
+          const v=String(map[iso][a]||'').replace(/\*/g,'').trim(), m=v.match(RX);
+          if(m) serv.push({a, k:+m[1]*60+ +m[2], html:fmt(v).html}); else if(v) abs.push({a, html:fmt(v).html});
+        });
+        serv.sort((x,y)=>x.k-y.k||x.a.localeCompare(y.a));
+        h+=`<div class="pv-card${iso===today?' hv-today':''}" style="${iso<today?'opacity:.55;':''}">
+          <div class="pv-h"><div class="pv-h1">${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}${iso===today?' · aujourd\'hui':''}</div><div class="pv-h2">${serv.length} en service</div></div>`+
+          (serv.length?serv.map(x=>`<div class="hv-t"><b>${esc(x.a)}</b><span>${x.html}</span></div>`).join(''):'<div class="pv-note">Personne en service.</div>')+
+          (abs.length?`<div class="pv-abs" style="margin-top:8px;padding-top:8px">Absents : ${abs.map(x=>esc(x.a)+' '+x.html).join(' ')}</div>`:'')+
+          `</div>`;
+      });
+      el.innerHTML=h+`</div>`;
+      el.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{ if(b.disabled) return; wi+=+b.dataset.nav; draw(); });
+    }
+    draw(); return true;
+  }
+  window.HorairesView={render, renderJour, renderSemaine, load};
 })();
