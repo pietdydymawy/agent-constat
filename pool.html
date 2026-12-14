@@ -380,10 +380,12 @@ body{background:var(--cream);}
     <label class="form-label">Description (optionnel)</label>
     <textarea class="form-textarea" id="signalDesc" placeholder="Type de déchets, quantité…"></textarea>
 
-    <label class="photo-label" for="signalPhoto" id="photoLabel">
-      📷 Ajouter une photo
-    </label>
+    <div id="photoLabel" style="display:flex;gap:8px;">
+      <label class="photo-label" for="signalPhoto" style="flex:1;">📷 Prendre une photo</label>
+      <label class="photo-label" for="signalPhotoGalerie" style="flex:1;">🖼️ Galerie</label>
+    </div>
     <input type="file" id="signalPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto(this)">
+    <input type="file" id="signalPhotoGalerie" accept="image/*" style="display:none" onchange="previewPhoto(this)">
     <div class="photo-preview" id="photoPreview">
       <img id="photoImg" src="" alt="Photo">
       <span class="photo-remove" onclick="clearPhoto()">✕ Supprimer la photo</span>
@@ -544,7 +546,7 @@ function previewPhoto(input) {
       _photoB64 = canvas.toDataURL('image/jpeg', 0.6);
       document.getElementById('photoImg').src = _photoB64;
       document.getElementById('photoPreview').style.display = 'block';
-      document.getElementById('photoLabel').innerHTML = '📷 Photo ajoutée ✓';
+      document.getElementById('photoLabel').style.display = 'none';
     };
     img.src = e.target.result;
   };
@@ -552,9 +554,9 @@ function previewPhoto(input) {
 }
 function clearPhoto() {
   _photoB64 = null;
-  const inp = document.getElementById('signalPhoto'); if (inp) inp.value = '';
+  ['signalPhoto','signalPhotoGalerie'].forEach(id => { const inp = document.getElementById(id); if (inp) inp.value = ''; });
   document.getElementById('photoPreview').style.display = 'none';
-  document.getElementById('photoLabel').innerHTML = '📷 Ajouter une photo';
+  document.getElementById('photoLabel').style.display = 'flex';
 }
 
 // ── SIGNALEMENTS ──
