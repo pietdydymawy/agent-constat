@@ -1719,7 +1719,7 @@ async function syncToSupabase(){
   try{
     const d=new Date();
     const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
-    const {error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert({
+    const ligne={
       id:`${deviceId}_${dayKey}`,
       agent_id:currentUser.id,
       agent_nom:agentName,
@@ -1731,7 +1731,10 @@ async function syncToSupabase(){
       partenaire:(currentPartenaire&&currentPartenaire!=='seul')?currentPartenaire:null,
       date_key:dayKey,
       updated_at:new Date().toISOString()
-    }));
+    };
+    const jp=journalPartenaires();
+    let {error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert(jp.length?{...ligne,partenaires_jour:JSON.stringify(jp)}:ligne));
+    if(syncErr && /partenaires_jour/.test(syncErr.message||'')) ({error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert(ligne)));
     if(syncErr) throw syncErr;
   }catch(e){
     console.error('sync err',e);
@@ -1742,12 +1745,14 @@ async function syncToSupabase(){
 // ── HISTORIQUE (mes journées + collègue) ──
 async function loadHistorique(){
   const box=document.getElementById('histoList'); if(!box||!currentUser) return;
-  const {data,error}=await sb.from('agent_sessions').select('date_key,partenaire,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400);
+  let {data,error}=await sb.from('agent_sessions').select('date_key,partenaire,partenaires_jour,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400);
+  if(error && /partenaires_jour/.test(error.message||'')) ({data,error}=await sb.from('agent_sessions').select('date_key,partenaire,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400));
   if(error){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--red);font-size:12px">Erreur : '+(error.message||error)+'</div>'; return; }
   const days={};
   (data||[]).forEach(r=>{
-    const d=days[r.date_key]||(days[r.date_key]={p:new Set(),sc:0,sn:0,dc:0,dn:0,dist:0});
+    const d=days[r.date_key]||(days[r.date_key]={p:new Set(),j:[],sc:0,sn:0,dc:0,dn:0,dist:0});
     if(r.partenaire) d.p.add(r.partenaire);
+    if(r.partenaires_jour){ try{ d.j=d.j.concat(JSON.parse(r.partenaires_jour)); }catch(e){} }
     d.sc+=r.sacs_c||0; d.sn+=r.sacs_nc||0; d.dc+=r.docs_c||0; d.dn+=r.docs_nc||0; d.dist+=r.distance||0;
   });
   // journées déclarées par un collègue qui m'a choisi comme partenaire
@@ -1764,7 +1769,13 @@ async function loadHistorique(){
   box.innerHTML=keys.map(k=>{
     const [y,m,dd]=k.split('_').map(Number); const d=days[k];
     const lib=new Date(y,m-1,dd).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-    const col=d.p.size?[...d.p].join(' + '):'Seul';
+    // changements de partenaire dans la journée : « Toufik dès 08h05 → Seul dès 11h30 »
+    let col=d.p.size?[...d.p].join(' + '):'Seul';
+    if(d.j&&d.j.length){
+      const j=d.j.slice().sort((a,b)=>String(a.h).localeCompare(String(b.h))).filter((x,i,a)=>!i||x.nom!==a[i-1].nom);
+      if(j.length>1) col=j.map(x=>x.nom+' dès '+x.h).join(' → ');
+      else if(j.length===1) col=j[0].nom;
+    }
     return `<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
       <div style="font-weight:800;font-size:13px;color:var(--navy);text-transform:capitalize;">${lib}</div>
       <div style="font-size:13px;margin-top:4px;">👥 ${col}</div>
@@ -2138,12 +2149,24 @@ async function mailDepots(){
     .split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
   location.href='mailto:'+to+'?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
 }
-function viderDepots(){
+async function viderDepots(){
   if(!tousDepots().length){showToast('La liste est déjà vide');return;}
-  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)\nLes dépôts saisis par ton partenaire ne sont pas supprimés.\nLes points noirs sont conservés.')) return;
-  depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
-  depotsPartenaire.filter(x=>x.mine).forEach(x=>DB.depot.remove(x.dbId).catch(()=>{}));
-  depotsPartenaire=depotsPartenaire.filter(x=>!x.mine);
+  const avecPart=depotsPartenaire.some(x=>!x.mine);
+  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)'+(avecPart?'\nLes dépôts de ton partenaire seront aussi retirés de la liste.':'')+'\nLes points noirs sont conservés.')) return;
+  const ids=depots.filter(x=>x.dbId).map(x=>x.dbId).concat(depotsPartenaire.map(x=>x.dbId));
+  try{
+    if(ids.length) await DB.depot.viderBinome(ids);
+  }catch(e){
+    // fonction SQL-45 absente : on retire au moins mes propres dépôts
+    console.warn('vider binome',e);
+    depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
+    depotsPartenaire.filter(x=>x.mine).forEach(x=>DB.depot.remove(x.dbId).catch(()=>{}));
+    depotsPartenaire=depotsPartenaire.filter(x=>!x.mine);
+    depots=[]; saveLocal(); renderDepots(); majCompteDepots();
+    showToast('🗑️ Tes dépôts sont retirés (ceux du partenaire restent)');
+    return;
+  }
+  depotsPartenaire=[];
   depots=[];
   saveLocal();
   renderDepots();
@@ -2803,6 +2826,7 @@ async function checkPartenaireOverlay() {
     const liee = !error && (data || []).find(x => x.date_key === dk && x.agent_nom);
     if (liee) {
       currentPartenaire = liee.agent_nom;
+      noterPartenaire(currentPartenaire);
       localStorage.setItem(partenaireKey(), currentPartenaire);
       updatePartenaireDisplay();
       updateSessionPartenaire(currentPartenaire);
@@ -2922,7 +2946,18 @@ function renderAgentsListsOld() {
   if (el2) el2.innerHTML = html;
 }
 
+// Journal du jour des partenaires (changements en cours de journée, mode seul compris)
+function cleJournalPartenaires(){ return 'partjour_'+partenaireKey().replace('partenaire_',''); }
+function journalPartenaires(){ try{ return JSON.parse(localStorage.getItem(cleJournalPartenaires())||'[]'); }catch(e){ return []; } }
+function noterPartenaire(nom){
+  const j=journalPartenaires(), n=(nom&&nom!=='seul')?nom:'Seul';
+  if(j.length && j[j.length-1].nom===n) return;
+  const d=new Date(); j.push({nom:n, h:String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')});
+  try{ localStorage.setItem(cleJournalPartenaires(), JSON.stringify(j)); }catch(e){}
+}
+
 function setPartenaire(nom) {
+  noterPartenaire(nom);
   currentPartenaire = nom;
   localStorage.setItem(partenaireKey(), nom);
   document.getElementById('partenaireOverlay').style.display = 'none';

@@ -166,6 +166,12 @@ window.AppDB = function(sb){
     },
     // retirerArchive = true pour une erreur de saisie (le dépôt sort aussi des points noirs) ;
     // « Vider la liste » appelle remove(id) sans ce paramètre : l'archive est conservée
+    // vide la liste du jour du binôme (mes dépôts + ceux de mon partenaire), via la fonction sécurisée (SQL-45)
+    async viderBinome(ids){
+      const r = await sb.rpc('appsac_vider_depots_binome',{p_day:dk(), p_ids:ids.map(String)});
+      if(r.error) throw r.error;
+      return r.data;
+    },
     async remove(id, retirerArchive){
       chk(await sb.from('depots').delete().eq('id',id));
       if(retirerArchive) await sb.from('depots_archive').delete().eq('depot_id',String(id));
