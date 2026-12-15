@@ -105,6 +105,19 @@ function remplacerConstatation(xml,txt,val){return remplacerBloc(xml,RE_T_CONSTA
 /* Ce que l'appli peut lire d'un modèle : matière, ligne d'infraction, qualité de la personne, textes types.
  * Les textes types sont proposés à l'agent, qui les relit et les adapte (jamais insérés sans sa confirmation). */
 const texteChamps=p=>texte(p.replace(new RegExp(RE_FIELD.source,'g'),f=>{const ins=decode((f.match(/<w:instrText[^>]*>[^<]*<\/w:instrText>/g)||[]).map(t=>t.replace(/<[^>]+>/g,'')).join(''));const mf=ins.match(/^\s*MERGEFIELD\s+"?([^\s"\\]+)/);return mf?`<w:t>«${xmlEsc(mf[1])}»</w:t>`:f})).trim();
+const RE_LIB_PLAQUE=/Immatriculation du v[ée]hicule\s*:$/i;
+/* Libellé « Immatriculation du véhicule : » laissé vide par le modèle (pas de champ de fusion) : la plaque est
+ * ajoutée juste après, dans la même mise en forme (constaté le 15/12 sur le modèle Zone herbeuse). */
+function remplirLibellePlaque(xml,plaque){
+ if(!plaque)return xml;
+ return xml.replace(RE_PARA,p=>{
+  if(!RE_LIB_PLAQUE.test(texte(p).trim()))return p;
+  return p.replace(/<w:r\b[^>]*>((?:(?!<\/w:r>)[\s\S])*?)Immatriculation du v[ée]hicule\s*:\s*<\/w:t><\/w:r>/i,(m,deb)=>{
+   const rpr=(deb.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)||[''])[0];
+   return m+`<w:r>${rpr}<w:t xml:space="preserve">${xmlEsc(plaque)}</w:t></w:r>`;
+  });
+ });
+}
 function infosDuXml(xml){
  const ps=paragraphes(xml);const tout=ps.map(p=>p.t).join('\n');
  const mat=/CODE DE LA ROUTE/i.test(tout)?'statio':/D[ÉE]LINQUANCE ENVIRONNEMENTALE|ENVIRONNEMENT/i.test(tout)?'env':/REGLEMENT G[ÉE]N[ÉE]RAL DE POLICE/i.test(tout)?'rgp':'';
@@ -112,7 +125,10 @@ function infosDuXml(xml){
  const article=(ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t||'';
  const personne=((ps.find(p=>/^(PERSONNE[^:]*|SUSPECT[^:]*|CONTREVENANT[^:]*|SOCI[ÉE]T[ÉE][^:]*|ENTREPRISE[^:]*)\s*:/.test(p.t))||{}).t||'').split(':')[0].trim();
  const texteDe=re=>{const c=bloc(ps,re);return c?c.map(p=>texteChamps(p.s)).join('\n'):null};
- return {v:2,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs:champsDuModele(xml)};
+ const champs=champsDuModele(xml);
+ // ligne « Immatriculation du véhicule : » sans champ dans certains modèles (ex. Zone herbeuse, personne physique) : remplie avec la plaque saisie
+ if(!champs.includes('Plaque_DIV')&&ps.some(p=>RE_LIB_PLAQUE.test(p.t)))champs.push('Plaque_DIV');
+ return {v:3,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs};
 }
 async function infosModele(buf){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);return infosDuXml(await zip.file('word/document.xml').async('string'));
@@ -276,19 +292,33 @@ async function nettoyerImages(zip,xml,rels){
  * Mesuré sur les modèles RGP : la signature finit vers le premier tiers de la page 2, il reste ~17 cm. Si un long
  * texte ne laisse pas la place, Word passe le bloc à la page suivante (limite de 4 pages fixée par Martin). */
 function photosALaSuite(xml,relsXml,ctXml,zip,photos,HAUT,zoom){
- const LARG=5753735,ECART=120000,p0=photos[0],autres=photos.slice(1);
- const parLigne=Math.min(4,autres.length),hLigne=autres.length?Math.floor((HAUT-ECART)*0.38):0;
- // photo seule : elle peut prendre tout le bloc (avec le zoom de plaque à côté, s'il y en a un)
- const pp=principaleEtZoom(zip,{rels:relsXml,ct:ctXml},p0,zoom,LARG,autres.length?Math.min(Math.floor(HAUT*0.62),HAUT-hLigne-ECART):HAUT,ECART);
+ const LARG=5753735,ECART=120000,p0=photos[0],autres=photos.slice(1,5);
+ // Martin, 15/12 : photo principale seule sur sa ligne, les autres et le zoom de plaque sur la ligne suivante.
+ // Photo seule : le zoom reste à côté d'elle.
+ const hLigne=autres.length?Math.floor((HAUT-ECART)*0.45):0;
+ const pp=principaleEtZoom(zip,{rels:relsXml,ct:ctXml},p0,autres.length?null:zoom,LARG,autres.length?HAUT-hLigne-ECART:HAUT,ECART);
  let r=pp.r;
- let corps=`<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="60" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${pp.runs}</w:p>`;
+ const pPr=(apres,suite)=>`<w:pPr>${suite?'<w:keepNext/>':''}<w:spacing w:before="0" w:after="${apres}" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>`;
+ let corps=`<w:p>${pPr(60,!!autres.length)}${pp.runs}</w:p>`;
  if(autres.length){
-  const lw=Math.floor((LARG-ECART*(parLigne-1))/parLigne);let ligne='';
-  autres.slice(0,4).forEach((ph,j)=>{const k=2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
+  const n=autres.length+(zoom?1:0),ZW=zoom?Math.min(2314575,Math.floor(LARG*0.3)):0;
+  const lw=Math.floor((LARG-ZW-ECART*(n-1))/Math.max(1,autres.length));let ligne='';
+  autres.forEach((ph,j)=>{const k=2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
    const [cx,cy]=ajuste(ph.w,ph.h,lw,hLigne);if(j)ligne+=`<w:r><w:t xml:space="preserve"> </w:t></w:r>`;ligne+=imageInline(id,cx,cy,k,'Photo')});
-  corps+=`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>${ligne}</w:p>`;
+  if(zoom){r=poserImage(zip,r.rels,r.ct,'rIdAppsacZoom','appsac-zoom-plaque',zoom);
+   const [bw,bh]=borne(zoom,ZW,hLigne);const [zx,zy]=ajuste(zoom.w,zoom.h,bw,bh);
+   ligne+=`<w:r><w:t xml:space="preserve"> </w:t></w:r>`+imageInline('rIdAppsacZoom',zx,zy,90,'Zoom plaque');}
+  corps+=`<w:p>${pPr(120,false)}${ligne}</w:p>`;
  }
- const z=zoneSignature(xml);let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
+ // Martin, 15/12 : les photos se placent sous « Annexe(s) : », avant « Dont acte » ; les paragraphes vides entre les deux sont retirés.
+ const z=zoneSignature(xml),ps=paragraphes(xml);
+ const a=z?ps.findIndex(p=>p.i<z.debut&&/^Annexes?(\s*\(s\))?\s*:?$/i.test(p.t)):-1;
+ if(a>=0){
+  const deb=ps[a].i+ps[a].s.length;let entre=xml.slice(deb,z.debut);
+  if(paragraphes(entre).every(p=>!p.t&&!/<w:drawing|<w:pict|<w:sectPr|<w:br\b[^>]*type="page"/.test(p.s))&&!/<w:tbl\b/.test(entre))entre='';
+  return {xml:xml.slice(0,deb)+corps+entre+xml.slice(z.debut),relsXml:r.rels,ctXml:r.ct};
+ }
+ let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
  return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
 }
 
@@ -323,6 +353,7 @@ async function remplir(buf,val,constatation,photos,signature,opts){
  zip.remove('word/recipientData.xml');ct=ct.replace(/<Override\b[^>]*PartName="\/word\/recipientData.xml"[^>]*\/>/,'');
  // contenu
  xml=remplacerChamps(xml,val,manquants);
+ xml=remplirLibellePlaque(xml,val.Plaque_DIV);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
  xml=remplacerConstatation(xml,constatation,val);
  if(val.__renseignements!=null&&bloc(paragraphes(xml),RE_T_RENS))xml=remplacerBloc(xml,RE_T_RENS,val.__renseignements,'RENSEIGNEMENTS',val);

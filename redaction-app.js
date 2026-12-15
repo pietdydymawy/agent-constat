@@ -405,7 +405,7 @@ async function signatureNette(f){
 async function chargerSignature(){try{const r=await AppSacWord.Stock.lire('photos',uid+'|signature');if(!r){MA_SIG='';return}let b='';const a=new Uint8Array(r.data);for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode.apply(null,a.subarray(i,i+8192));MA_SIG=`data:${/png/.test(r.type)?'image/png':'image/jpeg'};base64,${btoa(b)}`}catch(e){MA_SIG=''}}
 async function chargerModeles(){try{
  const l=await AppSacWord.Stock.liste('modeles',uid+'|');
- for(const [cle,v] of l){if((!v.info||v.info.v!==2)&&v.data){try{v.info=await AppSacWord.infosModele(v.data);if(!v.mat&&!INF[v.type])v.mat=v.info.mat||'';if(!v.famille)Object.assign(v,familleVariante(v.nom));await AppSacWord.Stock.poser('modeles',cle,v)}catch(e){}}}
+ for(const [cle,v] of l){if((!v.info||v.info.v!==3)&&v.data){try{v.info=await AppSacWord.infosModele(v.data);if(!v.mat&&!INF[v.type])v.mat=v.info.mat||'';if(!v.famille)Object.assign(v,familleVariante(v.nom));await AppSacWord.Stock.poser('modeles',cle,v)}catch(e){}}}
  MODELES=l.map(([cle,v])=>{const fv=v.famille?{famille:v.famille,variante:v.variante||'Standard'}:familleVariante(v.nom);const inf=v.info||{};
   return {cle,nom:v.nom,type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||inf.mat||'',famille:fv.famille,variante:fv.variante,
    info:{article:inf.article||'',personne:inf.personne||'',constat:inf.constat||'',renseignements:inf.renseignements==null?null:inf.renseignements,champs:inf.champs||[]}}})

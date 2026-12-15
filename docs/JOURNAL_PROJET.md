@@ -109,3 +109,9 @@
   - Les relevés vont dans la fiche du constat (métadonnées des photos, `_fiche.txt`, « Copier la fiche »). À l'étape Constatations, un bouton « Ajouter à la fin des constatations » (ou « au complément » dans la liste provisoire) propose une phrase neutre que l'agent relit. Rien n'est inséré sans ce clic, et la case « J'ai relu » est alors décochée.
   - Récidive : mise en suspens (D-22).
   - Tests navigateur, données fictives : dépôt Sac C (rôles, étape, phrase, Word avec la vue générale en premier, fiche) et mégot Env. (étape, alerte, cases). Les tests précédents ont été adaptés à la nouvelle étape et rejoués sans erreur.
+- 15/12 (8 h) : retours de Martin sur un PV « Zone herbeuse ».
+  - **Ligne « Immatriculation du véhicule : » restée vide.** Le modèle « Zone herbeuse (personne physique) » a ce libellé sans champ de fusion. L'appli le repère, affiche le champ plaque à l'étape Personne, puis écrit la plaque juste après le libellé, dans la même mise en forme. Les infos lues dans les modèles passent en version 3 et sont relues automatiquement.
+  - **Photos RGP / Env. placées sous « Annexe(s) : », avant « Dont acte ».** Elles étaient auparavant sous la signature. Les paragraphes vides laissés entre les deux par le modèle sont retirés.
+  - **Disposition** (modèle de Martin) : photo principale seule sur sa ligne, puis les autres photos et le zoom de plaque sur la ligne suivante. Avec une seule photo, le zoom reste à côté d'elle.
+  - **Contrôles LibreOffice** sur les 75 modèles, texte réaliste (LONG=20), avec 1, 3 ou 5 photos et zoom : 73/75 en 2 pages, les 2 mêmes en 3 pages. Le parcours navigateur Zone herbeuse (2 photos et zoom) donne un Word de 2 pages, avec la plaque remplie et les photos entre « Annexe(s) » et « Dont acte ».
+  - **Taille des photos** : un bloc de 13 cm a été essayé. Avec un texte très long, 41 modèles passent à 3 pages, contre 4 avec 11 cm : le bloc reste donc à 11 cm.
