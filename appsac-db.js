@@ -183,3 +183,51 @@ window.AppDB = function(sb){
   };
   return {ctx, sig, mis, cfg, depot, dayKey:dk};
 };
+
+// ── Photos : un appui ouvre la photo en grand (toutes les pages qui chargent ce fichier) ──
+(function(){
+  if (window.__appsacPhotoGrand) return; window.__appsacPhotoGrand = true;
+  let ov = null, img = null, zoom = false;
+  function fermer(depuisRetour){
+    if (!ov || ov.style.display === 'none') return;
+    ov.style.display = 'none'; img.src = ''; document.body.style.overflow = '';
+    if (!depuisRetour && history.state && history.state.appsacPhoto) history.back();
+  }
+  function creer(){
+    ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(10,14,24,.94);display:none;overflow:auto;-webkit-overflow-scrolling:touch;';
+    ov.innerHTML = '<button type="button" aria-label="Fermer" style="position:fixed;top:12px;right:12px;z-index:2;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:44px;cursor:pointer;">×</button>'
+      + '<div style="min-height:100%;display:flex;align-items:center;justify-content:center;"><img alt="Photo" style="display:block;max-width:100vw;max-height:100vh;object-fit:contain;cursor:zoom-in;"></div>'
+      + '<div style="position:fixed;bottom:12px;left:0;right:0;text-align:center;color:rgba(255,255,255,.6);font:12px sans-serif;pointer-events:none;">Touche la photo pour zoomer · ailleurs pour fermer</div>';
+    img = ov.querySelector('img');
+    ov.querySelector('button').onclick = e => { e.stopPropagation(); fermer(); };
+    ov.addEventListener('click', e => { if (e.target !== img) fermer(); });
+    img.addEventListener('click', e => {
+      e.stopPropagation(); zoom = !zoom;
+      img.style.maxWidth = zoom ? 'none' : '100vw'; img.style.maxHeight = zoom ? 'none' : '100vh';
+      img.style.width = zoom ? (img.naturalWidth > innerWidth * 2 ? innerWidth * 2.2 + 'px' : img.naturalWidth * 1.6 + 'px') : '';
+      img.style.cursor = zoom ? 'zoom-out' : 'zoom-in';
+    });
+    document.body.appendChild(ov);
+    addEventListener('popstate', () => fermer(true));
+    addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  }
+  function ouvrir(src){
+    if (!ov) creer();
+    zoom = false; img.style.cssText = 'display:block;max-width:100vw;max-height:100vh;object-fit:contain;cursor:zoom-in;';
+    img.src = src; ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
+    try { history.pushState({ appsacPhoto: 1 }, ''); } catch(_) {}
+  }
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (!t || t.tagName !== 'IMG' || (ov && ov.contains(t))) return;
+    if (t.closest('a, button, .leaflet-container, header, nav, [data-pas-grand]')) return;
+    const r = t.getBoundingClientRect();
+    if (r.width < 80 || r.height < 50 || !t.currentSrc && !t.src) return;   // logos, icônes
+    e.preventDefault(); e.stopPropagation();
+    ouvrir(t.currentSrc || t.src);
+  }, true);
+  const st = document.createElement('style');
+  st.textContent = 'img[src^="data:image"],img[src*="/storage/"],img[src^="blob:"]{cursor:zoom-in}';
+  (document.head || document.documentElement).appendChild(st);
+})();
