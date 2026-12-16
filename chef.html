@@ -585,6 +585,81 @@ function showChefTab(name) {
 // ══════════════════════════════════════════
 // POINTS NOIRS
 // ══════════════════════════════════════════
+// ── Regroupement des points noirs par RUE (sans numéro, sans description, fautes tolérées) ──
+const PN_TYPES = { 'r':'rue','rue':'rue','av':'avenue','ave':'avenue','avenue':'avenue','bd':'boulevard','bld':'boulevard','boul':'boulevard','boulevard':'boulevard',
+  'pl':'place','place':'place','chee':'chaussee','chssee':'chaussee','chaussee':'chaussee','chemin':'chemin','ch':'chemin','quai':'quai','square':'square','sq':'square',
+  'impasse':'impasse','imp':'impasse','allee':'allee','sentier':'sentier','passage':'passage','parvis':'parvis','pont':'pont','cour':'cour','ruelle':'ruelle',
+  'drève':'dreve','dreve':'dreve','voie':'voie','route':'route','rte':'route','galerie':'galerie','esplanade':'esplanade','rempart':'rempart','marche':'marche' };
+const PN_VIDES = new Set(['de','du','des','la','le','les','l','d','a','au','aux','en','et','sur','lez']);
+const PN_ABREV = { 'st':'saint','ste':'sainte','gal':'general','gen':'general','dr':'docteur','mal':'marechal','pres':'president','n':'' };
+// Mots de description souvent ajoutés après la rue : on coupe la rue à partir de là
+const PN_DESCR = new Set(['carton','cartons','sac','sacs','sacs-poubelle','poubelle','poubelles','dechet','dechets','depot','depots','encombrant','encombrants',
+  'meuble','meubles','matelas','pneu','pneus','bouteille','bouteilles','verre','verres','dechet','ordures','tas','divers','pmc','papier','papiers','bois','gravats',
+  'electromenager','frigo','canape','vetements','jouets','bulle','bulles','bulles-a-verre','coin','angle','face','devant','pres','proche','derriere','cote',
+  'parking','trottoir','arret','bus','container','containers','conteneur','conteneurs','boite','boites','plastique','plastiques','dechets-verts','branchages','x','×']);
+function pnSansAccent(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function pnLev(a,b){ if(a===b) return 0; const m=a.length,n=b.length; if(!m||!n) return m||n;
+  let p=Array.from({length:n+1},(_,j)=>j); for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; } return p[n]; }
+function pnMotProche(a,b){ if(a===b) return true; const L=Math.max(a.length,b.length); if(L<4) return false; return pnLev(a,b) <= (L>=8 ? 2 : 1); }
+// « Rue de la Madeleine 44, cartons » → { type:'rue', mots:['madeleine'], affiche:'Rue de la Madeleine', num:'44' }
+function pnAnalyse(adresse){
+  let brut = String(adresse||'').trim();
+  // couper à la première description séparée : virgule, tiret, parenthèse, deux-points, barre, point-virgule
+  const morceaux = brut.split(/\s*[,;:(\/|–—]\s*|\s+-\s+/).filter(Boolean);
+  // garder le morceau qui contient la rue (le premier qui n'est pas juste un numéro)
+  let part = morceaux.find(m => /[a-zA-ZÀ-ÿ]{3,}/.test(m)) || brut;
+  let num = (brut.match(/\b(\d{1,4}\s?[a-zA-Z]?)\b/) || [])[1] || '';
+  // enlever un numéro en tête (« 44 rue … ») et couper au premier numéro ensuite
+  part = part.replace(/^\s*(n°|no|nr)?\s*\d+\s*[a-zA-Z]?\b\s*/i,'');
+  const iNum = part.search(/\s(n°|no|nr\.?)?\s*\d/i);
+  if (iNum > 0) part = part.slice(0, iNum);
+  const tokens = pnSansAccent(part).toLowerCase().replace(/['’`]/g,' ').replace(/[^a-z0-9\- ]/g,' ').replace(/(^|\s)(st|ste)-/g,'$1$2 ').split(/\s+/).filter(Boolean);
+  const orig = part.replace(/\s+/g,' ').trim().split(' ');
+  let type = '', mots = [], garde = 0;
+  for (let i=0;i<tokens.length;i++){
+    let t = tokens[i];
+    if (i===0 && PN_TYPES[t.replace(/\.$/,'')]) { type = PN_TYPES[t.replace(/\.$/,'')]; garde = i+1; continue; }
+    if (mots.length && PN_DESCR.has(t)) break;        // description sans séparateur : « rue X cartons »
+    if (/^\d/.test(t)) break;
+    garde = i+1;
+    if (PN_VIDES.has(t)) continue;
+    t = PN_ABREV[t] !== undefined ? PN_ABREV[t] : t;
+    if (t) mots.push(t.replace(/-/g,''));
+  }
+  let affiche = orig.slice(0, Math.max(garde, 1)).join(' ').replace(/[\s,.\-]+$/,'');
+  affiche = affiche.charAt(0).toUpperCase() + affiche.slice(1);
+  return { type, mots, affiche, num: num.replace(/\s/g,''), cle: (type||'?') + ':' + mots.join(' ') };
+}
+// Deux rues sont la même si le type concorde (ou manque) et si les mots se ressemblent
+// (fautes tolérées), ou si l'une est le début de l'autre (description ajoutée sans séparateur).
+function pnMemeRue(a, b){
+  if (!a.mots.length || !b.mots.length) return false;
+  if (a.type && b.type && a.type !== b.type) return false;
+  const ja = a.mots.join(''), jb = b.mots.join('');
+  if (ja === jb) return true;
+  const L = Math.max(ja.length, jb.length);
+  if (L >= 5 && pnLev(ja, jb) <= Math.max(1, Math.floor(L / 6))) return true;
+  const [c, l] = a.mots.length <= b.mots.length ? [a.mots, b.mots] : [b.mots, a.mots];
+  if (c.length === l.length) return c.every((m, i) => pnMotProche(m, l[i]));
+  // préfixe : seulement si le mot ajouté ressemble à une description (évite « rue Royale » = « rue Royale Prolongée »)
+  return c.length >= 1 && c.join('').length >= 4 && c.every((m, i) => pnMotProche(m, l[i])) && l.slice(c.length).every(m => PN_DESCR.has(m));
+}
+function pnRegrouper(lignes){
+  const groupes = [];
+  lignes.forEach(d => {
+    const r = pnAnalyse(d.adresse);
+    if (!r.mots.length) r.mots = [pnSansAccent(String(d.adresse||'?')).toLowerCase().trim()];
+    let g = groupes.find(g => g.rues.some(x => pnMemeRue(x, r)));
+    if (!g) groupes.push(g = { rues: [], formes: {}, count: 0, dates: [], nums: new Set() });
+    g.rues.push(r); g.count++;
+    g.formes[r.affiche] = (g.formes[r.affiche] || 0) + 1;
+    if (r.num) g.nums.add(r.num);
+    if (d.created_at) g.dates.push(String(d.created_at).split('T')[0]);
+  });
+  // nom affiché : la forme la plus fréquente, à égalité la plus longue (souvent la mieux écrite)
+  groupes.forEach(g => { g.addr = Object.entries(g.formes).sort((a,b) => b[1]-a[1] || b[0].length-a[0].length)[0][0]; });
+  return groupes.sort((a,b) => b.count - a.count);
+}
 async function loadPointsNoirs() {
   const el = document.getElementById('pointsNoirsList');
   el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
@@ -597,15 +672,8 @@ async function loadPointsNoirs() {
       el.innerHTML = '<div class="empty-state">👍 Aucun dépôt enregistré</div>';
       return;
     }
-    // Agréger par adresse
-    const map = {};
-    data.forEach(d => {
-      const key = (d.adresse || '').trim().toLowerCase();
-      if (!map[key]) map[key] = { addr: d.adresse, count: 0, dates: [] };
-      map[key].count++;
-      if (d.created_at) map[key].dates.push(d.created_at.split('T')[0]);
-    });
-    const sorted = Object.values(map).sort((a,b) => b.count - a.count);
+    // Regrouper par rue : sans numéro ni description, petites fautes d'orthographe tolérées
+    const sorted = pnRegrouper(data);
     const max = sorted[0].count;
 
     el.innerHTML = sorted.map(item => {
@@ -613,7 +681,7 @@ async function loadPointsNoirs() {
       const lastDates = [...new Set(item.dates)].sort().reverse().slice(0,3)
         .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
       return `<div class="pn-item">
-        <div class="pn-addr">📍 ${item.addr}</div>
+        <div class="pn-addr">📍 ${djEsc(item.addr)}</div>
         <div class="pn-row">
           <div class="pn-count">${item.count}×</div>
           <div style="flex:1;">
