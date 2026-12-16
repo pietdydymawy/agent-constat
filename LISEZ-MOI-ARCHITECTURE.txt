@@ -4,7 +4,7 @@ CONFIGURATION DU SITE ET HÉBERGEMENT
 Document destiné à toute personne qui doit comprendre, reprendre ou
 dépanner le projet. À mettre à jour quand l'architecture change.
 
-Dernière mise à jour : 12/12/2026 (version de code : appsac-79)
+Dernière mise à jour : 16/12/2026 (version de code : appsac-80)
 
 
 1. EN BREF
@@ -132,6 +132,10 @@ Tables principales :
                          (SQL-35 et suivants). Si aucune de ces clés
                          n'existe, l'ancien PDF (clés planning / horaires)
                          est affiché à la place.
+                         L'agent peut exporter ses services à venir vers
+                         son agenda (bouton « Ajouter mes horaires à mon
+                         agenda », fichier .ics généré dans le navigateur,
+                         rien n'est envoyé au serveur).
   push_subscriptions     Abonnements aux notifications des téléphones
 Stockage de fichiers : un bucket "documents" (documents du chef).
 

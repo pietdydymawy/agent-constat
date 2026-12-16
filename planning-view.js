@@ -194,6 +194,9 @@
 .hv-t{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-top:1px solid #EEE9E1}
 .hv-t:first-child{border-top:none}
 .hv-t b{font-weight:600}
+.hv-ics{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:none;border-radius:12px;padding:12px 14px;background:#4B3A9A;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.hv-ics:active{opacity:.85}
+.hv-ics-s{font-size:11.5px;color:#9B8E7A;text-align:center;margin-top:-6px}
 `;
   function css(){ if(document.getElementById('hv-css')) return; const st=document.createElement('style'); st.id='hv-css'; st.textContent=CSS2; document.head.appendChild(st); }
   const RX=/(\d{1,2})[.:h](\d{2})\s*-\s*(\d{1,2})[.:h](\d{2})/;
@@ -205,6 +208,61 @@
     const n=norm(v), lbl = n==='conge'?'Congé':n==='recup'?'Récup':v.charAt(0).toUpperCase()+v.slice(1).toLowerCase();
     const c = n==='conge'?'conge':n==='recup'?'recup':'autre';
     return {html:`<span class="hv-chip hv-c-${c}">${esc(lbl)}</span>`, work:false};
+  }
+  // ── Export vers l'agenda (fichier .ics, heure de Bruxelles) ──
+  // Un événement par jour de service à partir d'aujourd'hui. L'UID est stable (date + prénom) :
+  // réimporter après une modification de la grille met l'événement à jour au lieu de le dupliquer
+  // (selon l'application d'agenda).
+  const VTZ=['BEGIN:VTIMEZONE','TZID:Europe/Brussels',
+    'BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT',
+    'BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD',
+    'END:VTIMEZONE'];
+  const icsTxt = s => String(s).replace(/[\\;,]/g,c=>'\\'+c).replace(/\r?\n/g,'\\n');
+  const icsDt = (iso,h,mi) => iso.replace(/-/g,'')+'T'+String(h).padStart(2,'0')+String(mi).padStart(2,'0')+'00';
+  function buildIcs(map, who, from){
+    const now=new Date(), stamp=now.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+    const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AppSac//Horaires//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:AppSac – Horaires', ...VTZ];
+    let n=0;
+    Object.keys(map).sort().filter(iso=>iso>=from).forEach(iso=>{
+      const v=String(map[iso][who]||'').replace(/\*/g,'').trim(), m=v.match(RX);
+      if(!m) return;
+      const h1=+m[1], m1=+m[2], h2=+m[3], m2=+m[4];
+      let fin=iso; // service qui passe minuit : fin le lendemain
+      if(h2*60+m2 <= h1*60+m1){ const d=dd(iso); d.setDate(d.getDate()+1); fin=isoOf(d); }
+      L.push('BEGIN:VEVENT',
+        'UID:appsac-hor-'+iso+'-'+norm(who).replace(/[^a-z0-9]/g,'')+'@appsac.be',
+        'DTSTAMP:'+stamp,
+        'DTSTART;TZID=Europe/Brussels:'+icsDt(iso,h1,m1),
+        'DTEND;TZID=Europe/Brussels:'+icsDt(fin,h2,m2),
+        'SUMMARY:'+icsTxt('Service SAC'),
+        'DESCRIPTION:'+icsTxt('Horaire publié dans AppSac : '+String(h1).padStart(2,'0')+'h'+m[2]+' – '+String(h2).padStart(2,'0')+'h'+m[4]),
+        'TRANSP:OPAQUE','END:VEVENT');
+      n++;
+    });
+    L.push('END:VCALENDAR');
+    // lignes de 75 octets maximum (RFC 5545) : repli simple sur les caractères
+    const out=L.map(l=>{ if(l.length<=73) return l; const p=[]; for(let i=0;i<l.length;i+=73) p.push((i?' ':'')+l.slice(i,i+73)); return p.join('\r\n'); });
+    return {txt:out.join('\r\n')+'\r\n', n};
+  }
+  async function exportIcs(map, who, from){
+    const {txt,n}=buildIcs(map, who, from);
+    if(!n){ alert('Aucun service à venir dans la grille publiée.'); return; }
+    const name='horaires-appsac.ics';
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+    const standalone=(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    // iPhone en appli installée : le téléchargement direct ne s'ouvre pas, on passe par le menu Partager
+    if(ios && standalone && navigator.canShare){
+      try{
+        const f=new File([txt], name, {type:'text/calendar'});
+        if(navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Mes horaires AppSac'}); return; }
+      }catch(e){ if(e && e.name==='AbortError') return; }
+    }
+    if(ios){ // Safari ouvre directement « Ajouter au calendrier »
+      location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt); return;
+    }
+    const url=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'}));
+    const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
   }
   function render(el, docs, opts){
     PV.injectCss(); // style commun (cartes, navigation)
@@ -244,11 +302,16 @@
         if(open===iso) h+=team(iso);
       });
       h+=`</div>`;
-      if(meKey) h+=`<div class="pv-note">Touche un jour pour voir les horaires de toute l'équipe.</div>`;
+      if(meKey){
+        const nb=dates.filter(x=>x>=today && fmt(map[x][meKey]).work).length;
+        if(nb) h+=`<button class="hv-ics" data-ics="1">📅 Ajouter mes horaires à mon agenda</button><div class="hv-ics-s">${nb} service${nb>1?'s':''} à venir, à partir d'aujourd'hui</div>`;
+        h+=`<div class="pv-note">Touche un jour pour voir les horaires de toute l'équipe.</div>`;
+      }
       h+=`</div>`;
       el.innerHTML=h;
       el.querySelectorAll('[data-d]').forEach(r=>r.onclick=()=>{ open = open===r.dataset.d?null:r.dataset.d; draw(); });
       el.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{ if(b.disabled) return; wi+=+b.dataset.nav; draw(); });
+      const bi=el.querySelector('[data-ics]'); if(bi) bi.onclick=()=>exportIcs(map, meKey, today);
     }
     draw();
     return title(weeks[wi]);
@@ -323,5 +386,5 @@
     }
     draw(); return true;
   }
-  window.HorairesView={render, renderJour, renderSemaine, load};
+  window.HorairesView={render, renderJour, renderSemaine, load, buildIcs};
 })();
