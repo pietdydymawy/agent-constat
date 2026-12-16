@@ -153,8 +153,12 @@ window.AppDB = function(sb){
         org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom, binome_key:it.binome||it.agentNom,
         day_key:dk(), adresse:it.addr, heure:it.heure, envoye:false
       };
-      let r = await sb.from('depots').insert({...row, deja_signale:!!it.deja}).select('id').maybeSingle();
-      // colonne deja_signale absente (SQL-33 pas encore lancé) : on enregistre quand même le dépôt
+      const n = it.sacs||{};
+      const sacs = {sacs_c:n.sacsC||0, docs_c:n.docsC||0, sacs_nc:n.sacsNC||0, docs_nc:n.docsNC||0};
+      let r = await sb.from('depots').insert({...row, deja_signale:!!it.deja, ...sacs}).select('id').maybeSingle();
+      // colonnes des sacs absentes (SQL-52 pas encore lancé) : on enregistre quand même le dépôt
+      if(r.error && /sacs_c|docs_c|sacs_nc|docs_nc/.test(r.error.message||'')) r = await sb.from('depots').insert({...row, deja_signale:!!it.deja}).select('id').maybeSingle();
+      // colonne deja_signale absente (SQL-33 pas encore lancé)
       if(r.error && /deja_signale/.test(r.error.message||'')) r = await sb.from('depots').insert(row).select('id').maybeSingle();
       return chk(r) && r.data.id;
     },
