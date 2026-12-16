@@ -2290,8 +2290,12 @@ function previewMissionPhoto(id,input){
 async function loadMissions(){
   try{
     const list=await withTimeout(DB.mis.list());
+    const d=new Date(), auj=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
     const myMissions=list.filter(m=>{
+      // dès qu'un agent l'a validée, elle disparaît pour lui et pour tous les autres :
+      // mission unique = définitivement ; permanente / planifiée = pour le reste de la journée
       if(m.terminee) return false;
+      if(m.validations&&m.validations[auj]&&Object.keys(m.validations[auj]).length) return false;
       const c=(m.cible||'').trim();
       if(!c||c.toLowerCase()==='tous') return true;
       return c.split(',').map(x=>x.trim().toLowerCase()).includes((agentName||'').trim().toLowerCase());
