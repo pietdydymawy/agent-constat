@@ -304,11 +304,26 @@
         <div class="field">
           <div class="label-row">
             <label for="login-pass">Mot de passe</label>
-            <a href="#" class="forgot-link">Oublié ?</a>
+            <a href="#" class="forgot-link" onclick="motDePasseOublie(event)">Oublié ?</a>
           </div>
           <input type="password" id="login-pass" placeholder="••••••••" required />
         </div>
         <button type="submit" class="btn-primary" id="login-btn">Se connecter</button>
+      </form>
+
+      <!-- NOUVEAU MOT DE PASSE (après le lien reçu par e-mail) -->
+      <form class="form-view" id="form-reset" onsubmit="nouveauMotDePasse(event)">
+        <div class="msg" id="reset-msg"></div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Choisis ton nouveau mot de passe</div>
+        <div class="field">
+          <label for="reset-pass">Nouveau mot de passe</label>
+          <input type="password" id="reset-pass" placeholder="6 caractères minimum" minlength="6" required />
+        </div>
+        <div class="field">
+          <label for="reset-pass2">Confirme le mot de passe</label>
+          <input type="password" id="reset-pass2" placeholder="••••••••" minlength="6" required />
+        </div>
+        <button type="submit" class="btn-primary" id="reset-btn">Enregistrer le mot de passe</button>
       </form>
 
       <!-- SIGNUP -->
@@ -557,10 +572,45 @@
     showPending();
   }
 
+  // ---- Mot de passe oublié ----
+  async function motDePasseOublie(e) {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value.trim();
+    if (!email) { showMsg('login-msg', 'error', 'Indique d\'abord ton adresse e-mail ci-dessus, puis appuie sur « Oublié ? ».'); document.getElementById('login-email').focus(); return; }
+    showMsg('login-msg', 'success', '⏳ Envoi de l\'e-mail…');
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/auth.html' });
+    if (error) { showMsg('login-msg', 'error', 'Envoi impossible : ' + (error.message || 'erreur') + '. Réessaie dans quelques minutes.'); return; }
+    showMsg('login-msg', 'success', '📧 Si un compte existe pour ' + email + ', un e-mail vient d\'être envoyé avec un lien pour choisir un nouveau mot de passe. Pense à regarder dans les indésirables.');
+  }
+  // Arrivée depuis le lien de l'e-mail : formulaire du nouveau mot de passe
+  function afficherNouveauMotDePasse() {
+    _recuperation = true;
+    document.querySelectorAll('.form-view').forEach(f => f.classList.remove('active'));
+    document.getElementById('form-reset').classList.add('active');
+    const tabs = document.getElementById('tab-login') && document.getElementById('tab-login').parentElement;
+    if (tabs) tabs.style.display = 'none';
+  }
+  async function nouveauMotDePasse(e) {
+    e.preventDefault();
+    const p1 = document.getElementById('reset-pass').value, p2 = document.getElementById('reset-pass2').value;
+    if (p1.length < 6) { showMsg('reset-msg', 'error', 'Le mot de passe doit faire au moins 6 caractères.'); return; }
+    if (p1 !== p2) { showMsg('reset-msg', 'error', 'Les deux mots de passe ne sont pas identiques.'); return; }
+    const btn = document.getElementById('reset-btn'); btn.disabled = true;
+    const { data, error } = await sb.auth.updateUser({ password: p1 });
+    btn.disabled = false;
+    if (error) { showMsg('reset-msg', 'error', 'Impossible : ' + (error.message || 'erreur') + '. Le lien a peut-être expiré : redemande un e-mail.'); return; }
+    showMsg('reset-msg', 'success', '✅ Mot de passe modifié. Connexion…');
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => redirectBasedOnProfile(data.user), 1200);
+  }
+  let _recuperation = /type=recovery/.test(location.hash + location.search);
+  sb.auth.onAuthStateChange((evt) => { if (evt === 'PASSWORD_RECOVERY') afficherNouveauMotDePasse(); });
+  if (_recuperation) afficherNouveauMotDePasse();
+
   // ---- Auto-login if already authenticated ----
   (async () => {
     const { data: { session } } = await sb.auth.getSession();
-    if (session?.user) {
+    if (session?.user && !_recuperation) {
       await redirectBasedOnProfile(session.user);
     }
   })();
