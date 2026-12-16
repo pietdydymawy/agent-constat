@@ -206,6 +206,38 @@
     const c = n==='conge'?'conge':n==='recup'?'recup':'autre';
     return {html:`<span class="hv-chip hv-c-${c}">${esc(lbl)}</span>`, work:false};
   }
+  // ── Export agenda (.ics) : jours de service (heures) + congés / récups (journée entière) ──
+  function icsEsc(t){ return String(t).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\n/g,'\\n'); }
+  function exporterAgenda(map, qui, depuis){
+    const z=n=>String(n).padStart(2,'0');
+    const st=new Date(), stamp=`${st.getUTCFullYear()}${z(st.getUTCMonth()+1)}${z(st.getUTCDate())}T${z(st.getUTCHours())}${z(st.getUTCMinutes())}00Z`;
+    const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AppSac//Horaires//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:AppSac',
+      'BEGIN:VTIMEZONE','TZID:Europe/Brussels',
+      'BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT',
+      'BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD',
+      'END:VTIMEZONE'];
+    let n=0;
+    Object.keys(map).sort().filter(d=>d>=depuis).forEach(d=>{
+      const v=String(map[d][qui]||'').replace(/\*/g,'').trim(); if(!v) return;
+      const j=d.replace(/-/g,''), uid=`appsac-${j}-${norm(qui).replace(/[^a-z0-9]/g,'')}@appsac.be`;
+      const m=v.match(RX);
+      L.push('BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+stamp,'SEQUENCE:'+Math.floor(st.getTime()/60000));
+      if(m){
+        L.push(`DTSTART;TZID=Europe/Brussels:${j}T${z(m[1])}${m[2]}00`,`DTEND;TZID=Europe/Brussels:${j}T${z(m[3])}${m[4]}00`,'SUMMARY:'+icsEsc('AppSac – Service'));
+      } else {
+        const fin=dd(d); fin.setDate(fin.getDate()+1);
+        const lbl=norm(v)==='conge'?'Congé':norm(v)==='recup'?'Récup':v.charAt(0).toUpperCase()+v.slice(1).toLowerCase();
+        L.push('DTSTART;VALUE=DATE:'+j,'DTEND;VALUE=DATE:'+isoOf(fin).replace(/-/g,''),'SUMMARY:'+icsEsc('AppSac – '+lbl),'TRANSP:TRANSPARENT');
+      }
+      L.push('END:VEVENT'); n++;
+    });
+    L.push('END:VCALENDAR');
+    if(!n){ alert('Aucun jour à ajouter.'); return; }
+    const blob=new Blob([L.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='AppSac-horaires.ics';
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000);
+  }
+
   function render(el, docs, opts){
     PV.injectCss(); // style commun (cartes, navigation)
     css(); opts=opts||{};
@@ -244,10 +276,12 @@
         if(open===iso) h+=team(iso);
       });
       h+=`</div>`;
-      if(meKey) h+=`<div class="pv-note">Touche un jour pour voir les horaires de toute l'équipe.</div>`;
+      if(meKey) h+=`<button class="pv-ics" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #192438;background:#192438;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">📅 Ajouter mes horaires à mon agenda</button>
+        <div class="pv-note">Ajoute tes jours de service, congés et récups à partir d'aujourd'hui. Si la grille change, refais-le : les rendez-vous sont remplacés. Touche un jour pour voir les horaires de toute l'équipe.</div>`;
       h+=`</div>`;
       el.innerHTML=h;
       el.querySelectorAll('[data-d]').forEach(r=>r.onclick=()=>{ open = open===r.dataset.d?null:r.dataset.d; draw(); });
+      const bi=el.querySelector('.pv-ics'); if(bi) bi.onclick=()=>exporterAgenda(map, meKey, today);
       el.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{ if(b.disabled) return; wi+=+b.dataset.nav; draw(); });
     }
     draw();
