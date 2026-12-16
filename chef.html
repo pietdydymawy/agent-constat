@@ -682,7 +682,6 @@ async function loadPointsNoirs() {
         .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
       return `<div class="pn-item">
         <div class="pn-addr">📍 ${djEsc(item.addr)}</div>
-        ${item.nums.size ? `<div class="pn-dates" style="margin-top:2px;">n° ${djEsc([...item.nums].sort((a,b)=>parseInt(a)-parseInt(b)).join(', '))}</div>` : ''}
         <div class="pn-row">
           <div class="pn-count">${item.count}×</div>
           <div style="flex:1;">
