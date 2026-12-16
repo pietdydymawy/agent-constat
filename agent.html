@@ -755,16 +755,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
   <!-- Tabs (5 onglets) -->
   <div class="tabs-terrain">
-    <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8a3 3 0 016 0"/></svg></span>Sacs</button>
+    <button class="tab-t active" onclick="showTab('depots')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z M9 12h6 M9 16h6"/></svg></span>Dépôts</button>
     <button class="tab-t" id="tabBtnFouiller" onclick="showTab('fouiller')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>À fouiller</button>
-    <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z M9 12h6 M9 16h6"/></svg></span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
     <button class="tab-t" id="tabBtnSuivi" onclick="showTab('suivi')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2z"/><path d="M10 21h4"/></svg></span>Suivi</button>
     <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16 M8 3v4 M16 3v4"/></svg></span>Historique</button>
   </div>
 
   <!-- TAB: SACS -->
-  <div class="tab-content" id="tab-sacs">
+  <div class="tab-content hidden" id="tab-sacs">
     <div class="sacs-section">
       <div class="session-card">
         <div>
@@ -854,7 +853,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 
   <!-- TAB: DÉPÔTS FOUILLÉS -->
-  <div class="tab-content hidden" id="tab-depots">
+  <div class="tab-content" id="tab-depots">
     <div class="depots-section">
       <div class="depots-header">
         <div>
@@ -1022,6 +1021,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <button type="button" id="dejaOui" onclick="setDejaSig(true)" style="padding:8px 22px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Oui</button>
       </div>
     </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Ce que tu as trouvé</div>
+    <div id="depotSacs" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;"></div>
     <div style="display:flex;gap:10px;">
       <button onclick="closeDepotModal()"
         style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
@@ -1611,6 +1612,7 @@ function _startMode(mode){
     loadMissions();
     initMap();
     startGPS();
+    showTab('depots');   // l'onglet Dépôts (avec le comptage des sacs) est le premier
     if(state.pathCoords&&state.pathCoords.length>0){
       setTimeout(()=>{
         if(pathLine)pathLine.setLatLngs(state.pathCoords);
@@ -1675,7 +1677,7 @@ function showTab(name){
   document.querySelectorAll('.tab-t').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('tab-'+name);
   if(el){el.classList.remove('hidden');}
-  const idx={sacs:0,fouiller:1,depots:2,missions:3,suivi:4,histo:5}[name];
+  const idx={depots:0,fouiller:1,missions:2,suivi:3,histo:4}[name];
   const btns=document.querySelectorAll('.tab-t');
   if(btns[idx])btns[idx].classList.add('active');
   // Carte toujours visible — invalider la taille au changement d'onglet
@@ -2019,7 +2021,8 @@ async function chargerDepotsBinome(){
     const connus=new Set(depots.map(x=>x.dbId&&String(x.dbId)).filter(Boolean));
     depotsPartenaire=rows.filter(x=>!connus.has(String(x.id))).map(x=>({
       id:'r'+x.id, dbId:x.id, addr:x.adresse, time:x.heure||'', deja:!!x.deja,
-      auteur:x.agent_nom, mine:x.agent_id===currentUser.id
+      auteur:x.agent_nom, mine:x.agent_id===currentUser.id,
+      sacsC:x.sacs_c||0, docsC:x.docs_c||0, sacsNC:x.sacs_nc||0, docsNC:x.docs_nc||0
     }));
     renderDepots(); majCompteDepots();
   }catch(e){ console.warn('depots binome',e); }
@@ -2033,6 +2036,7 @@ function setDejaSig(v){
   document.getElementById('dejaOui').style.cssText+=';'+(_dejaSig?on:off);
 }
 function openDepotModal(){
+  _depSacs={sacsC:0,docsC:0,sacsNC:0,docsNC:0}; renderDepotSacs();
   setDejaSig(false);
   document.getElementById('depotModal').classList.add('open');
   document.getElementById('depotAddrInput').value='';
@@ -2093,15 +2097,43 @@ function geolocVelo(){ fillAddressFromGPS('veloAddr','geoVeloStatus'); }
 function geolocEncombrant(){ fillAddressFromGPS('encAddr','geoEncStatus'); }
 
 
+// compteurs de la fenêtre dépôt (remis à 0 à chaque ouverture)
+let _depSacs={sacsC:0,docsC:0,sacsNC:0,docsNC:0};
+const DEP_SACS=[['sacsC','Sac conforme','#15803D'],['docsC','Document conforme','#15803D'],['sacsNC','Sac non conforme','#DC2626'],['docsNC','Document NC','#DC2626']];
+function renderDepotSacs(){
+  const el=document.getElementById('depotSacs'); if(!el) return;
+  el.innerHTML=DEP_SACS.map(([k,l,c])=>`<div style="border:1.5px solid var(--border);border-left:4px solid ${c};border-radius:12px;padding:8px 10px;">
+    <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px;">${l}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button type="button" onclick="depSacs('${k}',-1)" style="width:34px;height:34px;border-radius:9px;border:none;background:#FDECEC;color:#DC2626;font-size:18px;font-weight:700;cursor:pointer;">−</button>
+      <span style="font-size:20px;font-weight:800;color:var(--navy);min-width:24px;text-align:center;">${_depSacs[k]}</span>
+      <button type="button" onclick="depSacs('${k}',1)" style="width:34px;height:34px;border-radius:9px;border:none;background:#E8F5EC;color:#15803D;font-size:18px;font-weight:700;cursor:pointer;">+</button>
+    </div></div>`).join('');
+}
+function depSacs(k,d){ _depSacs[k]=Math.max(0,_depSacs[k]+d); renderDepotSacs(); }
+function resumeSacs(x){
+  const p=[]; if(x.sacsC) p.push(x.sacsC+' sac'+(x.sacsC>1?'s':'')+' C'); if(x.docsC) p.push(x.docsC+' doc C');
+  if(x.sacsNC) p.push(x.sacsNC+' sac'+(x.sacsNC>1?'s':'')+' NC'); if(x.docsNC) p.push(x.docsNC+' doc NC');
+  return p.join(' · ');
+}
+// ajoute (sens=1) ou retire (sens=-1) les sacs d'un dépôt aux compteurs du jour de l'agent
+function appliquerSacs(x,sens){
+  if(!x) return; let ch=false;
+  ['sacsC','docsC','sacsNC','docsNC'].forEach(k=>{ const n=x[k]||0; if(n){ state[k]=Math.max(0,state[k]+sens*n); ch=true; } });
+  if(ch){ updateDisplay(); saveLocal(); syncToSupabase(); }
+}
+
 function saveDepot(){
   const addr=document.getElementById('depotAddrInput').value.trim();
   if(!addr){showToast('⚠️ Veuillez indiquer une adresse');return;}
   const now=new Date();
   const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  const dep={addr, time:hm, id:Date.now(), deja:_dejaSig};
+  const sacs={..._depSacs};
+  const dep={addr, time:hm, id:Date.now(), deja:_dejaSig, ...sacs};
   const dejaNow=_dejaSig;
   depots.push(dep);
-  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm,deja:dejaNow})
+  appliquerSacs(sacs,1);
+  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm,deja:dejaNow,sacs})
     .then(id=>{dep.dbId=id;saveLocal();})
     .catch(e=>showError('⚠️ Dépôt gardé sur ton téléphone mais NON envoyé au chef : '+(e.message||e)));
   saveLocal();
@@ -2113,6 +2145,7 @@ function saveDepot(){
 
 function deleteDepot(id){
   const gone=depots.find(d=>d.id===id);
+  appliquerSacs(gone,-1);
   if(gone&&gone.dbId) DB.depot.remove(gone.dbId, true).catch(()=>{});
   depots=depots.filter(d=>d.id!==id);
   saveLocal();
@@ -2122,6 +2155,8 @@ function deleteDepot(id){
 }
 
 function deleteDepotRemote(dbId){
+  const loc=depots.find(d=>String(d.dbId)===String(dbId));
+  if(loc){ appliquerSacs(loc,-1); depots=depots.filter(d=>d!==loc); saveLocal(); }
   DB.depot.remove(dbId, true).catch(()=>{});
   depotsPartenaire=depotsPartenaire.filter(x=>String(x.dbId)!==String(dbId));
   renderDepots(); majCompteDepots(); showToast('🗑️ Dépôt supprimé');
@@ -2215,7 +2250,7 @@ function renderDepots(){
       <div class="depot-num">#${i+1}</div>
       <div class="depot-info">
         <div class="depot-addr">${escH(d.addr)}${d.deja?' <span style="font-size:10.5px;font-weight:700;color:#B54708;background:#FDF0E8;border-radius:6px;padding:2px 6px;margin-left:4px;white-space:nowrap">déjà signalé</span>':''}</div>
-        <div class="depot-meta">⏱ ${d.time}${autre?' · par '+escH(d.auteur):''}</div>
+        <div class="depot-meta">⏱ ${d.time}${autre?' · par '+escH(d.auteur):''}${resumeSacs(d)?' · '+resumeSacs(d):''}</div>
       </div>
       ${del}
     </div>`;}).join('');
