@@ -1138,7 +1138,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
   <div class="signal-history">
     <div class="signal-history-head">
-      Mes signalements (7 jours)
+      Mes signalements en attente
       <span class="sig-count" id="sigCount">0</span>
     </div>
     <div id="signalHistoryList"><div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement</div></div>
@@ -2449,12 +2449,14 @@ async function loadMySignalements(){
 
 function renderMySignalements(){
   const el=document.getElementById('signalHistoryList');
-  document.getElementById('sigCount').textContent=mySignalements.length;
-  if(!mySignalements.length){
-    el.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement les 7 derniers jours</div>';
+  // fouillé / absent = clôturé : disparaît chez l'agent (reste dans le tableau de bord)
+  const ouverts=mySignalements.filter(s=>s.statut==='en_attente');
+  document.getElementById('sigCount').textContent=ouverts.length;
+  if(!ouverts.length){
+    el.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement en attente</div>';
     return;
   }
-  el.innerHTML=mySignalements.map(s=>{
+  el.innerHTML=ouverts.map(s=>{
     const stClass=s.statut==='fouille'?'ss-fouille':s.statut==='absent'?'ss-absent':'ss-attente';
     const stLabel=s.statut==='fouille'?`✅ Fouillé par ${s.fouillePar}`:s.statut==='absent'?`🚫 Absent — ${s.fouillePar}`:'⏳ En attente';
     const opacity=s.statut!=='en_attente'?'opacity:0.72;':'';
@@ -2690,10 +2692,11 @@ async function loadVelos() {
 
 function renderVelos(list, verifs) {
   setTimeout(majBadgeSuivi,0);
+  list=(list||[]).filter(v=>v.statut==='actif'); // clôturé = disparaît chez l'agent (reste dans le tableau de bord)
   verifs=verifs||{}; list.forEach(v=>{_adrV['velo'+v.id]=v.adresse;});
   const el=document.getElementById('velosList');
   if(!list.length){
-    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🚲 Aucun vélo enregistré</div>';
+    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🚲 Aucun vélo en cours</div>';
     return;
   }
   const today=new Date();
@@ -2811,10 +2814,11 @@ async function loadEncombrants() {
 
 function renderEncombrants(list, verifs) {
   setTimeout(majBadgeSuivi,0);
+  list=(list||[]).filter(v=>v.statut==='actif'); // clôturé = disparaît chez l'agent (reste dans le tableau de bord)
   verifs=verifs||{}; list.forEach(v=>{_adrV['enc'+v.id]=v.adresse;});
   const el=document.getElementById('encombrantsList');
   if(!list.length){
-    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🛋️ Aucun encombrant enregistré</div>';
+    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🛋️ Aucun encombrant en cours</div>';
     return;
   }
   const today=new Date();
