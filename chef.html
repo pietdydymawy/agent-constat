@@ -754,7 +754,9 @@ async function djMail(i) {
   let v = null; try { v = await DB.cfg.get('mail_depots'); } catch(e) {}
   const ok = t => String(t||'').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
   const to = ok(v && v.to), cc = ok(v && v.cc);
-  location.href = 'mailto:' + to + '?' + (cc ? 'cc=' + cc + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR')) + '&body=' + encodeURIComponent(djTexte(g));
+  // Outlook installé sur PC (Windows) exige des points-virgules entre les adresses ; les téléphones, des virgules
+  const sep = /Windows/i.test(navigator.userAgent) ? ';' : ',';
+  location.href = 'mailto:' + to.split(',').join(sep) + '?' + (cc ? 'cc=' + cc.split(',').join(sep) + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR')) + '&body=' + encodeURIComponent(djTexte(g));
 }
 async function djVider(i) {
   const g = _djGroupes[i]; if (!g) return;
