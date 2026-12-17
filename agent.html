@@ -743,7 +743,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <div class="map-permanent">
     <div id="map" style="flex:1;min-height:0;"></div>
     <div class="map-perm-bar">
-      <div class="map-perm-dist">
+      <div class="map-perm-dist" style="display:none">
         <span id="distLabel" style="font-size:13px;font-weight:800;color:var(--gold);">0 m</span>
         <span style="font-size:9px;color:rgba(255,255,255,0.4);margin-left:2px;">parcouru</span>
       </div>
@@ -1787,7 +1787,7 @@ async function loadHistorique(){
     return `<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
       <div style="font-weight:800;font-size:13px;color:var(--navy);text-transform:capitalize;">${lib}</div>
       <div style="font-size:13px;margin-top:4px;">👥 ${col}</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn} · ${formatDist(d.dist)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn}</div>
       ${d.lie?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">Journée saisie par ${d.lie} — chiffres de ${d.lie}</div>`:''}
     </div>`;
   }).join('');
