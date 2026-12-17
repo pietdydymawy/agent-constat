@@ -889,6 +889,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <!-- TAB: SUIVI (Vélos + Encombrants) -->
   <div class="tab-content hidden" id="tab-histo">
     <div style="padding:14px;">
+      <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:8px">🔎 Avec qui je travaillais ?</div>
+        <div style="display:flex;gap:8px;">
+          <input type="date" id="hrDate" style="flex:1.4;min-width:0;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+          <input type="time" id="hrHeure" style="flex:1;min-width:0;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+        </div>
+        <button type="button" onclick="chercherBinome()" style="width:100%;margin-top:8px;padding:11px;border:none;border-radius:10px;background:var(--navy);color:#fff;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;">Rechercher</button>
+        <div id="hrResultat" style="font-size:13px;margin-top:10px;line-height:1.45;display:none;"></div>
+      </div>
       <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Mes journées de travail</div>
       <div id="histoList"><div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Chargement…</div></div>
     </div>
@@ -1772,6 +1781,9 @@ async function loadHistorique(){
       else{ days[x.date_key]={p:new Set([x.agent_nom]),sc:x.sacs_c||0,sn:x.sacs_nc||0,dc:x.docs_c||0,dn:x.docs_nc||0,dist:x.distance||0,lie:x.agent_nom}; }
     });
   }catch(e){}
+  _histoJours=days;
+  const hd=document.getElementById('hrDate'), hh=document.getElementById('hrHeure');
+  if(hd&&!hd.value){ const n=new Date(); hd.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); hh.value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); }
   const keys=Object.keys(days).sort().reverse();
   if(!keys.length){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucune journée enregistrée</div>'; return; }
   box.innerHTML=keys.map(k=>{
@@ -1791,6 +1803,34 @@ async function loadHistorique(){
       ${d.lie?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">Journée saisie par ${d.lie} — chiffres de ${d.lie}</div>`:''}
     </div>`;
   }).join('');
+}
+
+// Recherche : à telle date et telle heure, avec qui je travaillais ?
+let _histoJours={};
+function chercherBinome(){
+  const out=document.getElementById('hrResultat'), dv=document.getElementById('hrDate').value, hv=document.getElementById('hrHeure').value;
+  out.style.display='block';
+  if(!dv){ out.innerHTML='⚠️ Choisis une date.'; return; }
+  const [y,m,dd]=dv.split('-').map(Number);
+  const lib=new Date(y,m-1,dd).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  const quand=lib+(hv?' à '+hv.replace(':','h'):'');
+  const d=_histoJours[dv.replace(/-/g,'_')];
+  if(!d){ out.innerHTML='📭 Aucune journée enregistrée le <b>'+lib+'</b>.'; return; }
+  const b=t=>'<b>'+escH(t)+'</b>';
+  const j=(d.j||[]).slice().sort((a,c)=>String(a.h).localeCompare(String(c.h))).filter((x,i,a)=>!i||x.nom!==a[i-1].nom);
+  if(j.length && hv){
+    const h=hv.replace(':','h');
+    let k=-1; j.forEach((x,i)=>{ if(String(x.h)<=h) k=i; });
+    if(k<0){ out.innerHTML='Le '+quand+' : rien de noté avant '+j[0].h+'. Ta journée commence '+(j[0].nom==='Seul'?b('seul'):'avec '+b(j[0].nom))+' dès '+j[0].h+'.'; return; }
+    const x=j[k], fin=j[k+1]?' jusqu\'à '+j[k+1].h:'';
+    out.innerHTML='Le '+quand+', tu étais '+(x.nom==='Seul'?b('seul'):'avec '+b(x.nom))+' <span style="color:var(--muted)">(de '+x.h+fin+')</span>.'
+      +(j.length>1?'<div style="font-size:11px;color:var(--muted);margin-top:4px">Journée complète : '+j.map(z=>escH(z.nom)+' dès '+z.h).join(' → ')+'</div>':'');
+    return;
+  }
+  const noms=j.length?[...new Set(j.map(x=>x.nom))]:[...d.p];
+  const avec=noms.filter(n=>n&&n!=='Seul');
+  out.innerHTML='Le '+lib+', tu étais '+(avec.length?'avec '+avec.map(b).join(' + '):b('seul'))+'.'
+    +(hv?'<div style="font-size:11px;color:var(--muted);margin-top:4px">Les heures de changement de binôme n\'ont pas été notées ce jour-là.</div>':'');
 }
 
 // ── GPS ──
