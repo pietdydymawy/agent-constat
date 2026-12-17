@@ -731,7 +731,8 @@ async function loadDepotsJour() {
           <span style="margin-left:auto;color:#9B8E7A;font-size:11px;">${djEsc(r.agent_nom || '')}</span></div>`).join('') + `
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
           <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djCopier(${i})">📋 Copier</button>
-          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djMail(${i})">✉️ Ouvrir dans ma messagerie</button>
+          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djOutlookWeb(${i})">📧 Outlook (navigateur)</button>
+          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djMail(${i})">✉️ Appli de messagerie</button>
           <button class="btn-reset" onclick="djVider(${i})">🗑 Vider la liste</button>
         </div></div>`).join('');
   } catch(e) {
@@ -755,6 +756,18 @@ async function djMail(i) {
   const ok = t => String(t||'').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
   const to = ok(v && v.to), cc = ok(v && v.cc);
   location.href = 'mailto:' + to + '?' + (cc ? 'cc=' + cc + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR')) + '&body=' + encodeURIComponent(djTexte(g));
+}
+// Outlook sur le web (Office 365) : ouvre un nouveau mail pré-rempli dans un onglet, sans passer par l'appli de messagerie de Windows
+async function djOutlookWeb(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  const fen = window.open('about:blank', '_blank');   // ouvert tout de suite, sinon le navigateur bloque la fenêtre
+  let v = null; try { v = await DB.cfg.get('mail_depots'); } catch(e) {}
+  const ok = t => String(t||'').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(';');
+  const url = 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(ok(v && v.to))
+    + (ok(v && v.cc) ? '&cc=' + encodeURIComponent(ok(v && v.cc)) : '')
+    + '&subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR'))
+    + '&body=' + encodeURIComponent(djTexte(g));
+  if (fen) fen.location.href = url; else location.href = url;
 }
 async function djVider(i) {
   const g = _djGroupes[i]; if (!g) return;
