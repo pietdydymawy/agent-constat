@@ -252,3 +252,18 @@ window.AppPhotos = {
       + '</div><div style="font-size:11px;color:#9B8E7A;margin-top:3px">📷 '+liste.length+' photos · touche pour agrandir</div>';
   }
 };
+
+// ── Liste « suite » : l'équipe a-t-elle déjà envoyé (et vidé) une liste aujourd'hui ? ──
+// Vrai si l'archive contient un dépôt d'aujourd'hui d'un des agents, qui n'est plus dans la liste en cours.
+window.AppSuite = async function(sb, noms, idsEnCours){
+  try {
+    const n = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/)[0];
+    const prenoms = new Set((noms||[]).filter(Boolean).map(n));
+    if (!prenoms.size) return false;
+    const d = new Date(); d.setHours(0,0,0,0);
+    const { data, error } = await sb.from('depots_archive').select('depot_id, agent_nom').gte('created_at', d.toISOString()).limit(1000);
+    if (error || !data) return false;
+    const enCours = new Set((idsEnCours||[]).map(String));
+    return data.some(r => prenoms.has(n(r.agent_nom)) && !enCours.has(String(r.depot_id)));
+  } catch(e) { return false; }
+};

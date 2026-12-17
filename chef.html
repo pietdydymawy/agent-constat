@@ -812,10 +812,12 @@ async function loadDepotsJour() {
       (groupes[k] = groupes[k] || { nom: k, depots: [] }).depots.push(r);
     });
     _djGroupes = Object.values(groupes).sort((a,b) => a.nom.localeCompare(b.nom));
+    // l'équipe a déjà envoyé une liste aujourd'hui → « la suite de notre liste du jour »
+    await Promise.all(_djGroupes.map(async g => { g.suite = await AppSuite(sb, g.nom.split(' + '), g.depots.map(x => x.id)); }));
     if (!_djGroupes.length) { el.innerHTML = '<div class="card"><div class="empty-state">Aucune liste en cours : tout a été envoyé et vidé</div></div>'; return; }
     el.innerHTML = _djGroupes.map((g, i) => `<div class="card" style="margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <div style="font-weight:700;font-size:14px;">👥 ${djEsc(g.nom)}</div>
+          <div style="font-weight:700;font-size:14px;">👥 ${djEsc(g.nom)}${g.suite ? ' <span style="font-size:11px;font-weight:600;color:#9B8E7A">· 2e envoi du jour</span>' : ''}</div>
           <div style="font-size:12px;color:#9B8E7A;">${g.depots.length} dépôt${g.depots.length>1?'s':''}</div>
         </div>` + g.depots.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEE9E1;font-size:13px;">
           <span style="color:#9B8E7A;font-variant-numeric:tabular-nums;min-width:42px;">${djEsc(r.heure || '')}</span>
@@ -834,7 +836,7 @@ async function loadDepotsJour() {
 function djTexte(g) {
   const jour = new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   const lignes = g.depots.map(x => '- ' + x.adresse + (x.deja_signale ? ' (déjà signalé)' : '')).join('\n');
-  return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : ' + jour + '\n\n' + lignes + '\n\nBonne journée';
+  return 'Bonjour Olivier et Bruno,\n\nVoici ' + (g.suite ? 'la suite de notre liste du jour' : 'notre liste du jour') + ' : ' + jour + '\n\n' + lignes + '\n\nBonne journée';
 }
 async function djCopier(i) {
   const g = _djGroupes[i]; if (!g) return;
@@ -848,7 +850,7 @@ async function djMail(i) {
   const to = ok(v && v.to), cc = ok(v && v.cc);
   // Outlook installé sur PC (Windows) exige des points-virgules entre les adresses ; les téléphones, des virgules
   const sep = /Windows/i.test(navigator.userAgent) ? ';' : ',';
-  location.href = 'mailto:' + to.split(',').join(sep) + '?' + (cc ? 'cc=' + cc.split(',').join(sep) + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR')) + '&body=' + encodeURIComponent(djTexte(g));
+  location.href = 'mailto:' + to.split(',').join(sep) + '?' + (cc ? 'cc=' + cc.split(',').join(sep) + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR') + (g.suite ? ' (suite)' : '')) + '&body=' + encodeURIComponent(djTexte(g));
 }
 async function djVider(i) {
   const g = _djGroupes[i]; if (!g) return;
