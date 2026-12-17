@@ -714,7 +714,7 @@ async function pnCarte(top){
   if (!box) return;
   if (typeof L === 'undefined') { box.innerHTML = '<div class="empty-state">Carte indisponible (pas de connexion)</div>'; return; }
   if (!_pnMap) {
-    _pnMap = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([50.6066, 3.3889], 13);
+    _pnMap = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: true }).setView([50.6066, 3.3889], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(_pnMap);
     _pnCouche = L.layerGroup().addTo(_pnMap);
   }
