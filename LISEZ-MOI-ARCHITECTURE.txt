@@ -4,7 +4,7 @@ CONFIGURATION DU SITE ET HÉBERGEMENT
 Document destiné à toute personne qui doit comprendre, reprendre ou
 dépanner le projet. À mettre à jour quand l'architecture change.
 
-Dernière mise à jour : 16/12/2026 (version de code : appsac-86)
+Dernière mise à jour : 17/12/2026 (version de code : appsac-87)
 
 
 1. EN BREF
@@ -142,7 +142,8 @@ Fonctions SQL (RPC, SECURITY DEFINER) utilisées par l'appli :
 
 Les modifications de la base se font en lançant des scripts SQL
 numérotés (SQL-xx) dans Supabase > SQL Editor. Ils sont à lancer une
-seule fois, dans l'ordre. Dernier script : SQL-54 (correction de appsac_vider_depots_binome).
+seule fois, dans l'ordre. Dernier script : SQL-55 (signalements : photos multiples + lat/lng).
+SQL-54 : correction de appsac_vider_depots_binome.
 SQL-53 : appsac_depots_binome (binôme du jour + sacs) ; SQL-52 : sacs comptés avec chaque dépôt.
 SQL-51 : lecture des validations de mission ; SQL-50 : grille de décembre ; SQL-49 : planning du 14 ; SQL-48 : config emails_pro.
 SQL-47 : NON utilisé (remplacé par le SQL-48).

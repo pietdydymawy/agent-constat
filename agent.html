@@ -1933,8 +1933,11 @@ function renderFouillerList(){
   }
   el.innerHTML=[...pending].reverse().map(s=>{
     const descHtml=s.desc?`<div class="fouiller-meta" style="margin-top:6px;font-size:12px;color:#555;">💬 ${s.desc}</div>`:'';
-    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:'';
-    const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
+    const photoHtml=(window.AppPhotos?AppPhotos.html(s.photos&&s.photos.length?s.photos:[s.photo],90):(s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:''));
+    // point GPS exact quand le signaleur s'est localisé, sinon l'adresse
+    const mapsUrl=(s.lat!=null&&s.lng!=null)
+      ?`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`
+      :`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
     return `<div class="fouiller-card" id="fc_${s.id}">
       <div style="display:flex;align-items:flex-start;gap:10px;">
         <div style="font-size:22px;line-height:1;flex-shrink:0;">📍</div>
@@ -1945,7 +1948,7 @@ function renderFouillerList(){
         </div>
       </div>
       ${photoHtml}
-      <a class="maps-link" href="${mapsUrl}" target="_blank" style="margin-top:12px;">🧭 Itinéraire Google Maps</a>
+      <a class="maps-link" href="${mapsUrl}" target="_blank" style="margin-top:12px;">🧭 Itinéraire Google Maps${s.lat!=null?' (point GPS exact)':''}</a>
       <div class="fouiller-actions">
         <button class="btn-fouille btn-fouille-ok" onclick="demanderConfirm('${s.id}','fouille')">✅ Fouillé</button>
         <button class="btn-fouille btn-fouille-absent" onclick="demanderConfirm('${s.id}','absent')">🚫 Absent</button>
