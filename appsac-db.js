@@ -26,6 +26,8 @@ window.AppDB = function(sb){
   // ── SIGNALEMENTS ──
   const sigFromRow = r => ({
     id:r.id, addr:r.adresse||'', desc:r.description||'', photo:r.photo_url||null,
+    photos:(Array.isArray(r.photos)&&r.photos.length)?r.photos:(r.photo_url?[r.photo_url]:[]),
+    lat:r.lat!=null?Number(r.lat):null, lng:r.lng!=null?Number(r.lng):null,
     agentNom:r.agent_nom||'', heure:r.heure||'', dateLabel:r.date_label||'',
     statut:r.statut||'en_attente', fouillePar:r.fouille_par||null,
     fouilleHeure:r.fouille_heure||null, fouilleDate:r.fouille_date||null, fouilleCommentaire:r.fouille_commentaire||'',
@@ -38,13 +40,20 @@ window.AppDB = function(sb){
     },
     async add(dayKey, it){
       const c = await ctx();
-      const r = await sb.from('signalements').insert({
+      const row = {
         id: it.id || (Date.now()*1000 + Math.floor(Math.random()*1000)),
         org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom||'?', day_key:dayKey,
         date_label:it.dateLabel||'', heure:it.heure||'', adresse:it.addr,
-        description:it.desc||'', photo_url:it.photo||null, statut:it.statut||'en_attente',
+        description:it.desc||'', photo_url:it.photo||(it.photos&&it.photos[0])||null, statut:it.statut||'en_attente',
         source:it.source||null
-      });
+      };
+      const extra = {};
+      if (it.photos && it.photos.length > 1) extra.photos = it.photos;
+      if (it.lat != null && it.lng != null) { extra.lat = it.lat; extra.lng = it.lng; }
+      let r = await sb.from('signalements').insert(Object.assign({}, row, extra));
+      if (r.error && Object.keys(extra).length && /column|schema cache/i.test(r.error.message||'')) {
+        r = await sb.from('signalements').insert(row);   // SQL-55 pas encore lancé : 1re photo seulement, sans GPS
+      }
       chk(r);
       notifyPush({type:'signalement', adresse:it.addr});
     },
@@ -231,3 +240,15 @@ window.AppDB = function(sb){
   st.textContent = 'img[src^="data:image"],img[src*="/storage/"],img[src^="blob:"]{cursor:zoom-in}';
   (document.head || document.documentElement).appendChild(st);
 })();
+
+// ── Galerie de photos d'un signalement (1 grande photo, ou une rangée de vignettes si plusieurs) ──
+window.AppPhotos = {
+  html(liste, hauteur){
+    liste = (liste||[]).filter(Boolean); hauteur = hauteur || 120;
+    if (!liste.length) return '';
+    if (liste.length === 1) return '<img src="'+liste[0]+'" style="width:100%;border-radius:10px;margin-top:8px;max-height:'+hauteur+'px;object-fit:cover">';
+    return '<div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;-webkit-overflow-scrolling:touch">'
+      + liste.map(src => '<img src="'+src+'" style="flex:0 0 auto;width:'+Math.round(hauteur*1.25)+'px;height:'+hauteur+'px;object-fit:cover;border-radius:10px">').join('')
+      + '</div><div style="font-size:11px;color:#9B8E7A;margin-top:3px">📷 '+liste.length+' photos · touche pour agrandir</div>';
+  }
+};
