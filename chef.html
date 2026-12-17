@@ -391,7 +391,10 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   </div>
 
   <!-- Liste signalements -->
-  <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);">📋 EN ATTENTE</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+    <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);">📋 Historique du</div>
+    <input type="date" id="sigDate" class="form-input" style="width:auto;margin:0;padding:6px 10px;font-size:13px;" onchange="loadSignaux()">
+  </div>
   <div id="signauxList" style="display:flex;flex-direction:column;gap:8px;">
     <div class="empty-state">Aucun signalement pour aujourd'hui</div>
   </div>
@@ -900,7 +903,10 @@ function setRecapMode(mode) {
 // ══════════════════════════════════════════
 async function loadSignaux() {
   try {
-    allSignaux = (await DB.sig.load(todayKey())).map(x => ({
+    const inp = document.getElementById('sigDate');
+    if (inp && !inp.value) { const d = new Date(); inp.value = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+    const cle = inp && inp.value ? 'signalements_' + inp.value.replace(/-/g,'_') : todayKey();
+    allSignaux = (await DB.sig.load(cle)).map(x => ({
       id: x.id, agent_nom: x.agentNom, heure: x.heure, adresse: x.addr,
       description: x.desc, photo_url: x.photo, photos: x.photos, lat: x.lat, lng: x.lng, statut: x.statut, source: x.source,
       fouille_par: x.fouillePar, fouille_heure: x.fouilleHeure, fouille_commentaire: x.fouilleCommentaire
@@ -915,7 +921,7 @@ function renderSignaux() {
   const el = document.getElementById('signauxList');
   const cnt = document.getElementById('signalCount');
   if (cnt) cnt.textContent = allSignaux.length;
-  if (!allSignaux.length) { el.innerHTML = '<div class="empty-state">Aucun signalement pour aujourd\'hui</div>'; return; }
+  if (!allSignaux.length) { el.innerHTML = '<div class="empty-state">Aucun signalement ce jour-là</div>'; return; }
   el.innerHTML = allSignaux.map(s => {
     const st = s.statut === 'fouille' ? '<span style="color:#27AE60;font-weight:700">✅ Fouillé par ' + escS(s.fouille_par||'') + (s.fouille_heure ? ' · ' + escS(s.fouille_heure) : '') + '</span>'
              : s.statut === 'absent' ? '<span style="color:#E67E22;font-weight:700">🚫 Absent — ' + escS(s.fouille_par||'') + (s.fouille_heure ? ' · ' + escS(s.fouille_heure) : '') + '</span>'
