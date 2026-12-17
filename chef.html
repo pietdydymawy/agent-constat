@@ -84,6 +84,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .pn-bar{height:100%;background:linear-gradient(90deg,var(--red),#ff6b6b);border-radius:4px;transition:width .4s;}
 .pn-dates{font-size:10px;color:var(--muted);}
 .pn-row{display:flex;align-items:center;gap:10px;}
+.pn-mk{width:20px;height:20px;border-radius:50%;background:#C0392B;color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);font:700 11px/16px 'DM Sans',sans-serif;text-align:center;box-sizing:border-box;}
+.pn-rang{display:inline-block;min-width:20px;height:20px;border-radius:50%;background:#C0392B;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;margin-right:6px;}
 .empty-state{text-align:center;padding:32px 16px;color:var(--muted);font-size:13px;}
 
 /* RECAP */
@@ -252,6 +254,8 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   .chef-pane{padding:14px 12px 40px;}
 }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
 
@@ -298,6 +302,12 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   <div style="display:flex;align-items:center;justify-content:space-between;">
     <div class="section-label">📍 Points noirs récurrents</div>
     <button class="btn-reset" onclick="reinitDepots()">🗑 Réinitialiser</button>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
+    <div style="padding:10px 14px;font-size:12px;font-weight:700;color:var(--navy);display:flex;justify-content:space-between;align-items:center;">
+      <span>🗺️ Les 10 principaux points noirs</span><span id="pnCarteEtat" style="font-weight:500;color:var(--muted);font-size:11px;"></span>
+    </div>
+    <div id="pnCarte" style="height:340px;background:#EEE9E1;"></div>
   </div>
   <div class="card">
     <div id="pointsNoirsList">
@@ -663,6 +673,79 @@ function pnRegrouper(lignes){
   groupes.forEach(g => { g.addr = Object.entries(g.formes).sort((a,b) => b[1]-a[1] || b[0].length-a[0].length)[0][0]; });
   return groupes.sort((a,b) => b.count - a.count);
 }
+
+// ══ CARTE DES 10 PRINCIPAUX POINTS NOIRS ══
+// Les rues n'ont pas de coordonnées : on cherche leur position (OpenStreetMap) une seule fois,
+// puis on la garde (config « geo_rues », partagée, + mémoire du navigateur).
+const PN_SECTIONS = ['tournai','kain','templeuve','froyennes','orcq','marquain','gaurain','gaurain-ramecroix','ramecroix','vaulx','chercq','warchin','ramegnies-chin','mont-saint-aubert','esplechin','froidmont','willemeau','blandain','hertain','lamain','barry','maulde','vezon','thimougies','ere','saint-maur','havinnes','beclers','quartes','mourcourt','melles','rumillies','vezon'];
+function pnCommune(adresse){
+  const m = pnSansAccent(adresse).toLowerCase().split(/[,(]/).map(x => x.trim().replace(/^\d{4}\s*/,''));
+  for (let i = m.length - 1; i > 0; i--) if (PN_SECTIONS.includes(m[i].replace(/\s+/g,'-'))) return m[i].replace(/(^|[\s-])\S/g, c => c.toUpperCase());
+  return 'Tournai';
+}
+let _pnGeo = null, _pnMap = null, _pnCouche = null;
+async function pnGeoCache(){
+  if (_pnGeo) return _pnGeo;
+  let loc = {}; try { loc = JSON.parse(localStorage.getItem('appsac_geo_rues') || '{}'); } catch(e) {}
+  let par = {}; try { par = (await DB.cfg.get('geo_rues')) || {}; } catch(e) {}
+  _pnGeo = Object.assign({}, loc, par);
+  return _pnGeo;
+}
+function pnJSON(url, ms){
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms || 7000);
+  return fetch(url, { signal: c.signal, headers: { 'Accept-Language': 'fr' } }).then(r => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+async function pnLocaliser(rue, commune){
+  const box = '3.20,50.72,3.58,50.50';   // entité de Tournai
+  try {
+    const d = await pnJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&bounded=1&viewbox=' + box
+      + '&street=' + encodeURIComponent(rue) + '&city=' + encodeURIComponent(commune));
+    if (d && d[0]) return [ +(+d[0].lat).toFixed(5), +(+d[0].lon).toFixed(5) ];
+  } catch(e) {}
+  try {
+    const j = await pnJSON('https://photon.komoot.io/api/?limit=1&lang=fr&bbox=3.20,50.50,3.58,50.72&q=' + encodeURIComponent(rue + ', ' + commune));
+    const f = j.features && j.features[0];
+    if (f) return [ +f.geometry.coordinates[1].toFixed(5), +f.geometry.coordinates[0].toFixed(5) ];
+  } catch(e) {}
+  return null;
+}
+async function pnCarte(top){
+  const etat = document.getElementById('pnCarteEtat'), box = document.getElementById('pnCarte');
+  if (!box) return;
+  if (typeof L === 'undefined') { box.innerHTML = '<div class="empty-state">Carte indisponible (pas de connexion)</div>'; return; }
+  if (!_pnMap) {
+    _pnMap = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([50.6066, 3.3889], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(_pnMap);
+    _pnCouche = L.layerGroup().addTo(_pnMap);
+  }
+  setTimeout(() => _pnMap.invalidateSize(), 50);
+  _pnCouche.clearLayers();
+  if (!top.length) { etat.textContent = ''; return; }
+  const geo = await pnGeoCache();
+  let nouveaux = 0;
+  const manquants = top.filter(g => !Array.isArray(geo[g.geoCle]));   // rue pas encore placée (ou introuvable la dernière fois : on réessaie)
+  if (manquants.length) etat.textContent = '⏳ placement des rues…';
+  for (const g of manquants) {
+    const pos = await pnLocaliser(g.addr.replace(/^(\d+\s*)/,''), g.commune);
+    if (pos) { geo[g.geoCle] = pos; nouveaux++; }
+    await new Promise(r => setTimeout(r, 1100));   // règle d'OpenStreetMap : 1 recherche par seconde
+  }
+  if (nouveaux) {
+    try { localStorage.setItem('appsac_geo_rues', JSON.stringify(geo)); } catch(e) {}
+    try { await DB.cfg.set('geo_rues', geo); } catch(e) {}
+  }
+  const pts = [], absents = [];
+  top.forEach((g, i) => {
+    const p = geo[g.geoCle];
+    if (!p) { absents.push(g.addr); return; }
+    pts.push(p);
+    L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pn-mk">' + (i + 1) + '</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) })
+      .bindTooltip((i + 1) + '. ' + djEsc(g.addr) + ' — ' + g.count + '×', { direction: 'top', offset: [0, -8] })
+      .addTo(_pnCouche);
+  });
+  if (pts.length) _pnMap.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
+  etat.textContent = absents.length ? ('⚠️ non placée' + (absents.length > 1 ? 's' : '') + ' : ' + absents.join(', ')) : 'Mis à jour le ' + new Date().toLocaleDateString('fr-FR');
+}
 async function loadPointsNoirs() {
   const el = document.getElementById('pointsNoirsList');
   el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
@@ -677,14 +760,23 @@ async function loadPointsNoirs() {
     }
     // Regrouper par rue : sans numéro ni description, petites fautes d'orthographe tolérées
     const sorted = pnRegrouper(data);
+    // commune la plus citée de chaque rue (Kain, Templeuve…) pour la placer correctement sur la carte
+    const brut = {}; data.forEach(d => { const r = pnAnalyse(d.adresse); (brut[r.cle] = brut[r.cle] || []).push(pnCommune(d.adresse)); });
+    sorted.forEach(g => {
+      const n = {}; g.rues.forEach(r => (brut[r.cle] || []).forEach(c => n[c] = (n[c] || 0) + 1));
+      const tri = Object.entries(n).filter(([c]) => c !== 'Tournai').sort((a,b) => b[1]-a[1]);
+      g.commune = tri.length && tri[0][1] >= (n['Tournai'] || 0) ? tri[0][0] : 'Tournai';
+      g.geoCle = pnSansAccent(g.addr).toLowerCase().replace(/\s+/g,' ').trim() + '|' + g.commune.toLowerCase();
+    });
     const max = sorted[0].count;
 
-    el.innerHTML = sorted.map(item => {
+    pnCarte(sorted.slice(0, 10)).catch(e => console.warn('carte', e));
+    el.innerHTML = sorted.map((item, rang) => {
       const pct = Math.round((item.count / max) * 100);
       const lastDates = [...new Set(item.dates)].sort().reverse().slice(0,3)
         .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
       return `<div class="pn-item">
-        <div class="pn-addr">📍 ${djEsc(item.addr)}</div>
+        <div class="pn-addr">${rang < 10 ? '<span class="pn-rang">' + (rang + 1) + '</span>' : '📍 '}${djEsc(item.addr)}${item.commune && item.commune !== 'Tournai' ? ' <span style="font-weight:500;color:var(--muted)">(' + djEsc(item.commune) + ')</span>' : ''}</div>
         <div class="pn-row">
           <div class="pn-count">${item.count}×</div>
           <div style="flex:1;">
@@ -720,10 +812,12 @@ async function loadDepotsJour() {
       (groupes[k] = groupes[k] || { nom: k, depots: [] }).depots.push(r);
     });
     _djGroupes = Object.values(groupes).sort((a,b) => a.nom.localeCompare(b.nom));
+    // l'équipe a déjà envoyé une liste aujourd'hui → « la suite de notre liste du jour »
+    await Promise.all(_djGroupes.map(async g => { g.suite = await AppSuite(sb, g.nom.split(' + '), g.depots.map(x => x.id)); }));
     if (!_djGroupes.length) { el.innerHTML = '<div class="card"><div class="empty-state">Aucune liste en cours : tout a été envoyé et vidé</div></div>'; return; }
     el.innerHTML = _djGroupes.map((g, i) => `<div class="card" style="margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <div style="font-weight:700;font-size:14px;">👥 ${djEsc(g.nom)}</div>
+          <div style="font-weight:700;font-size:14px;">👥 ${djEsc(g.nom)}${g.suite ? ' <span style="font-size:11px;font-weight:600;color:#9B8E7A">· 2e envoi du jour</span>' : ''}</div>
           <div style="font-size:12px;color:#9B8E7A;">${g.depots.length} dépôt${g.depots.length>1?'s':''}</div>
         </div>` + g.depots.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEE9E1;font-size:13px;">
           <span style="color:#9B8E7A;font-variant-numeric:tabular-nums;min-width:42px;">${djEsc(r.heure || '')}</span>
@@ -742,7 +836,7 @@ async function loadDepotsJour() {
 function djTexte(g) {
   const jour = new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   const lignes = g.depots.map(x => '- ' + x.adresse + (x.deja_signale ? ' (déjà signalé)' : '')).join('\n');
-  return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : ' + jour + '\n\n' + lignes + '\n\nBonne journée';
+  return 'Bonjour Olivier et Bruno,\n\nVoici ' + (g.suite ? 'la suite de notre liste du jour' : 'notre liste du jour') + ' : ' + jour + '\n\n' + lignes + '\n\nBonne journée';
 }
 async function djCopier(i) {
   const g = _djGroupes[i]; if (!g) return;
@@ -756,7 +850,7 @@ async function djMail(i) {
   const to = ok(v && v.to), cc = ok(v && v.cc);
   // Outlook installé sur PC (Windows) exige des points-virgules entre les adresses ; les téléphones, des virgules
   const sep = /Windows/i.test(navigator.userAgent) ? ';' : ',';
-  location.href = 'mailto:' + to.split(',').join(sep) + '?' + (cc ? 'cc=' + cc.split(',').join(sep) + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR')) + '&body=' + encodeURIComponent(djTexte(g));
+  location.href = 'mailto:' + to.split(',').join(sep) + '?' + (cc ? 'cc=' + cc.split(',').join(sep) + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR') + (g.suite ? ' (suite)' : '')) + '&body=' + encodeURIComponent(djTexte(g));
 }
 async function djVider(i) {
   const g = _djGroupes[i]; if (!g) return;

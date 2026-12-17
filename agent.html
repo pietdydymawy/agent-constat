@@ -2028,6 +2028,7 @@ async function chargerDepotsBinome(){
       sacsC:x.sacs_c||0, docsC:x.docs_c||0, sacsNC:x.sacs_nc||0, docsNC:x.docs_nc||0
     }));
     renderDepots(); majCompteDepots();
+    majSuiteDuJour();
   }catch(e){ console.warn('depots binome',e); }
 }
 
@@ -2168,7 +2169,17 @@ function texteDepots(){
   const d=new Date();
   const jour=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const lignes=tousDepots().map(x=>'- '+x.addr+(x.deja?' (déjà signalé)':'')).join('\n');
-  return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
+  return _suiteDuJour
+    ? 'Bonjour Olivier et Bruno,\n\nVoici la suite de notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée'
+    : 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
+}
+// une liste a déjà été envoyée et vidée aujourd'hui par moi ou mon partenaire → le mail devient « la suite »
+let _suiteDuJour=false;
+async function majSuiteDuJour(){
+  if(!currentUser||!window.AppSuite) return _suiteDuJour;
+  const noms=[agentName, currentPartenaire&&currentPartenaire!=='seul'?currentPartenaire:null].concat(depotsPartenaire.map(x=>x.auteur));
+  _suiteDuJour=await AppSuite(sb, noms, tousDepots().map(x=>x.dbId).filter(Boolean));
+  return _suiteDuJour;
 }
 async function copierDepots(){
   if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
@@ -2194,6 +2205,7 @@ async function mailDepots(){
   const jour=new Date().toLocaleDateString('fr-FR');
   // relu à chaque envoi (le chef a pu changer les adresses entre-temps)
   await chargerDestinatairesDepots();
+  await majSuiteDuJour();
   // le partenaire du jour en copie, avec son adresse PRO (config « emails_pro », SQL-48)
   let ccPart='';
   if(currentPartenaire&&currentPartenaire!=='seul'){
@@ -2210,7 +2222,7 @@ async function mailDepots(){
   const cc=[...new Set(ccListe.map(x=>x.toLowerCase()))].filter(x=>!to.toLowerCase().split(',').includes(x)).join(',');
   // Outlook installé sur PC (Windows) exige des points-virgules entre les adresses ; les téléphones, des virgules
   const sep=/Windows/i.test(navigator.userAgent)?';':',';
-  location.href='mailto:'+to.split(',').join(sep)+'?'+(cc?'cc='+cc.split(',').join(sep)+'&':'')+'subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
+  location.href='mailto:'+to.split(',').join(sep)+'?'+(cc?'cc='+cc.split(',').join(sep)+'&':'')+'subject='+encodeURIComponent('Liste des dépôts du '+jour+(_suiteDuJour?' (suite)':''))+'&body='+encodeURIComponent(texteDepots());
 }
 async function viderDepots(){
   if(!tousDepots().length){showToast('La liste est déjà vide');return;}
