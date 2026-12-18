@@ -26,6 +26,8 @@ window.AppDB = function(sb){
   // ── SIGNALEMENTS ──
   const sigFromRow = r => ({
     id:r.id, addr:r.adresse||'', desc:r.description||'', photo:r.photo_url||null,
+    photos:(Array.isArray(r.photos)&&r.photos.length)?r.photos:(r.photo_url?[r.photo_url]:[]),
+    lat:r.lat!=null?Number(r.lat):null, lng:r.lng!=null?Number(r.lng):null,
     agentNom:r.agent_nom||'', heure:r.heure||'', dateLabel:r.date_label||'',
     statut:r.statut||'en_attente', fouillePar:r.fouille_par||null,
     fouilleHeure:r.fouille_heure||null, fouilleDate:r.fouille_date||null, fouilleCommentaire:r.fouille_commentaire||'',
@@ -38,13 +40,20 @@ window.AppDB = function(sb){
     },
     async add(dayKey, it){
       const c = await ctx();
-      const r = await sb.from('signalements').insert({
+      const row = {
         id: it.id || (Date.now()*1000 + Math.floor(Math.random()*1000)),
         org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom||'?', day_key:dayKey,
         date_label:it.dateLabel||'', heure:it.heure||'', adresse:it.addr,
-        description:it.desc||'', photo_url:it.photo||null, statut:it.statut||'en_attente',
+        description:it.desc||'', photo_url:it.photo||(it.photos&&it.photos[0])||null, statut:it.statut||'en_attente',
         source:it.source||null
-      });
+      };
+      const extra = {};
+      if (it.photos && it.photos.length > 1) extra.photos = it.photos;
+      if (it.lat != null && it.lng != null) { extra.lat = it.lat; extra.lng = it.lng; }
+      let r = await sb.from('signalements').insert(Object.assign({}, row, extra));
+      if (r.error && Object.keys(extra).length && /column|schema cache/i.test(r.error.message||'')) {
+        r = await sb.from('signalements').insert(row);   // SQL-55 pas encore lancé : 1re photo seulement, sans GPS
+      }
       chk(r);
       notifyPush({type:'signalement', adresse:it.addr});
     },
@@ -153,8 +162,12 @@ window.AppDB = function(sb){
         org_id:c.org, agent_id:c.uid, agent_nom:it.agentNom, binome_key:it.binome||it.agentNom,
         day_key:dk(), adresse:it.addr, heure:it.heure, envoye:false
       };
-      let r = await sb.from('depots').insert({...row, deja_signale:!!it.deja}).select('id').maybeSingle();
-      // colonne deja_signale absente (SQL-33 pas encore lancé) : on enregistre quand même le dépôt
+      const n = it.sacs||{};
+      const sacs = {sacs_c:n.sacsC||0, docs_c:n.docsC||0, sacs_nc:n.sacsNC||0, docs_nc:n.docsNC||0};
+      let r = await sb.from('depots').insert({...row, deja_signale:!!it.deja, ...sacs}).select('id').maybeSingle();
+      // colonnes des sacs absentes (SQL-52 pas encore lancé) : on enregistre quand même le dépôt
+      if(r.error && /sacs_c|docs_c|sacs_nc|docs_nc/.test(r.error.message||'')) r = await sb.from('depots').insert({...row, deja_signale:!!it.deja}).select('id').maybeSingle();
+      // colonne deja_signale absente (SQL-33 pas encore lancé)
       if(r.error && /deja_signale/.test(r.error.message||'')) r = await sb.from('depots').insert(row).select('id').maybeSingle();
       return chk(r) && r.data.id;
     },
@@ -164,7 +177,93 @@ window.AppDB = function(sb){
       if(r.error) throw r.error;
       return r.data||[];
     },
-    async remove(id){ chk(await sb.from('depots').delete().eq('id',id)); }
+    // retirerArchive = true pour une erreur de saisie (le dépôt sort aussi des points noirs) ;
+    // « Vider la liste » appelle remove(id) sans ce paramètre : l'archive est conservée
+    // vide la liste du jour du binôme (mes dépôts + ceux de mon partenaire), via la fonction sécurisée (SQL-45)
+    async viderBinome(ids){
+      const r = await sb.rpc('appsac_vider_depots_binome',{p_day:dk(), p_ids:ids.map(String)});
+      if(r.error) throw r.error;
+      return r.data;
+    },
+    async remove(id, retirerArchive){
+      chk(await sb.from('depots').delete().eq('id',id));
+      if(retirerArchive) await sb.from('depots_archive').delete().eq('depot_id',String(id));
+    }
   };
   return {ctx, sig, mis, cfg, depot, dayKey:dk};
+};
+
+// ── Photos : un appui ouvre la photo en grand (toutes les pages qui chargent ce fichier) ──
+(function(){
+  if (window.__appsacPhotoGrand) return; window.__appsacPhotoGrand = true;
+  let ov = null, img = null, zoom = false;
+  function fermer(depuisRetour){
+    if (!ov || ov.style.display === 'none') return;
+    ov.style.display = 'none'; img.src = ''; document.body.style.overflow = '';
+    if (!depuisRetour && history.state && history.state.appsacPhoto) history.back();
+  }
+  function creer(){
+    ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(10,14,24,.94);display:none;overflow:auto;-webkit-overflow-scrolling:touch;';
+    ov.innerHTML = '<button type="button" aria-label="Fermer" style="position:fixed;top:12px;right:12px;z-index:2;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:44px;cursor:pointer;">×</button>'
+      + '<div style="min-height:100%;display:flex;align-items:center;justify-content:center;"><img alt="Photo" style="display:block;max-width:100vw;max-height:100vh;object-fit:contain;cursor:zoom-in;"></div>'
+      + '<div style="position:fixed;bottom:12px;left:0;right:0;text-align:center;color:rgba(255,255,255,.6);font:12px sans-serif;pointer-events:none;">Touche la photo pour zoomer · ailleurs pour fermer</div>';
+    img = ov.querySelector('img');
+    ov.querySelector('button').onclick = e => { e.stopPropagation(); fermer(); };
+    ov.addEventListener('click', e => { if (e.target !== img) fermer(); });
+    img.addEventListener('click', e => {
+      e.stopPropagation(); zoom = !zoom;
+      img.style.maxWidth = zoom ? 'none' : '100vw'; img.style.maxHeight = zoom ? 'none' : '100vh';
+      img.style.width = zoom ? (img.naturalWidth > innerWidth * 2 ? innerWidth * 2.2 + 'px' : img.naturalWidth * 1.6 + 'px') : '';
+      img.style.cursor = zoom ? 'zoom-out' : 'zoom-in';
+    });
+    document.body.appendChild(ov);
+    addEventListener('popstate', () => fermer(true));
+    addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  }
+  function ouvrir(src){
+    if (!ov) creer();
+    zoom = false; img.style.cssText = 'display:block;max-width:100vw;max-height:100vh;object-fit:contain;cursor:zoom-in;';
+    img.src = src; ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
+    try { history.pushState({ appsacPhoto: 1 }, ''); } catch(_) {}
+  }
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (!t || t.tagName !== 'IMG' || (ov && ov.contains(t))) return;
+    if (t.closest('a, button, .leaflet-container, header, nav, [data-pas-grand]')) return;
+    const r = t.getBoundingClientRect();
+    if (r.width < 80 || r.height < 50 || !t.currentSrc && !t.src) return;   // logos, icônes
+    e.preventDefault(); e.stopPropagation();
+    ouvrir(t.currentSrc || t.src);
+  }, true);
+  const st = document.createElement('style');
+  st.textContent = 'img[src^="data:image"],img[src*="/storage/"],img[src^="blob:"]{cursor:zoom-in}';
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+// ── Galerie de photos d'un signalement (1 grande photo, ou une rangée de vignettes si plusieurs) ──
+window.AppPhotos = {
+  html(liste, hauteur){
+    liste = (liste||[]).filter(Boolean); hauteur = hauteur || 120;
+    if (!liste.length) return '';
+    if (liste.length === 1) return '<img src="'+liste[0]+'" style="width:100%;border-radius:10px;margin-top:8px;max-height:'+hauteur+'px;object-fit:cover">';
+    return '<div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;-webkit-overflow-scrolling:touch">'
+      + liste.map(src => '<img src="'+src+'" style="flex:0 0 auto;width:'+Math.round(hauteur*1.25)+'px;height:'+hauteur+'px;object-fit:cover;border-radius:10px">').join('')
+      + '</div><div style="font-size:11px;color:#9B8E7A;margin-top:3px">📷 '+liste.length+' photos · touche pour agrandir</div>';
+  }
+};
+
+// ── Liste « suite » : l'équipe a-t-elle déjà envoyé (et vidé) une liste aujourd'hui ? ──
+// Vrai si l'archive contient un dépôt d'aujourd'hui d'un des agents, qui n'est plus dans la liste en cours.
+window.AppSuite = async function(sb, noms, idsEnCours){
+  try {
+    const n = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/)[0];
+    const prenoms = new Set((noms||[]).filter(Boolean).map(n));
+    if (!prenoms.size) return false;
+    const d = new Date(); d.setHours(0,0,0,0);
+    const { data, error } = await sb.from('depots_archive').select('depot_id, agent_nom').gte('created_at', d.toISOString()).limit(1000);
+    if (error || !data) return false;
+    const enCours = new Set((idsEnCours||[]).map(String));
+    return data.some(r => prenoms.has(n(r.agent_nom)) && !enCours.has(String(r.depot_id)));
+  } catch(e) { return false; }
 };

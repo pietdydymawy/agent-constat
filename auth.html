@@ -305,11 +305,26 @@
         <div class="field">
           <div class="label-row">
             <label for="login-pass">Mot de passe</label>
-            <a href="#" class="forgot-link">Oublié ?</a>
+            <a href="#" class="forgot-link" onclick="motDePasseOublie(event)">Oublié ?</a>
           </div>
           <input type="password" id="login-pass" placeholder="••••••••" required />
         </div>
         <button type="submit" class="btn-primary" id="login-btn">Se connecter</button>
+      </form>
+
+      <!-- NOUVEAU MOT DE PASSE (après le lien reçu par e-mail) -->
+      <form class="form-view" id="form-reset" onsubmit="nouveauMotDePasse(event)">
+        <div class="msg" id="reset-msg"></div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:12px;">Choisis ton nouveau mot de passe</div>
+        <div class="field">
+          <label for="reset-pass">Nouveau mot de passe</label>
+          <input type="password" id="reset-pass" placeholder="6 caractères minimum" minlength="6" required />
+        </div>
+        <div class="field">
+          <label for="reset-pass2">Confirme le mot de passe</label>
+          <input type="password" id="reset-pass2" placeholder="••••••••" minlength="6" required />
+        </div>
+        <button type="submit" class="btn-primary" id="reset-btn">Enregistrer le mot de passe</button>
       </form>
 
       <!-- SIGNUP -->
@@ -335,12 +350,15 @@
         </div>
         <div class="field">
           <label>Mon rôle</label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="display:grid;grid-template-columns:1fr;gap:8px;">
             <label id="role-agent-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
               <input type="radio" name="signup-role" value="agent" id="role-agent" style="accent-color:#1A2332;" required> 🚗 Agent de terrain
             </label>
             <label id="role-pool-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
               <input type="radio" name="signup-role" value="pool" id="role-pool" style="accent-color:#1A2332;"> 🏛 Pôle administratif
+            </label>
+            <label id="role-resp-lbl" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border:1.5px solid #E8E6E1;border-radius:10px;cursor:pointer;background:#FAFAF8;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;color:#1A2332;transition:all .15s;">
+              <input type="radio" name="signup-role" value="responsable" id="role-resp" style="accent-color:#1A2332;"> 👔 Responsable de service
             </label>
           </div>
         </div>
@@ -414,16 +432,17 @@
       if (!profile.actif) { showPending(); return; }
 
       const role = profile.role;
-      if (role === 'admin' || role === 'chef') {
-        // admin et chef : menu de choix de l'interface
+      if (role === 'admin' || role === 'chef' || role === 'responsable') {
+        // admin, chef, responsable de service : menu de choix de l'interface
         showRoleMenu(role, profile);
       } else if (role === 'pool') {
         window.location.href = 'pool.html';
-      } else if (role === 'proprete') {
-        window.location.href = 'proprete.html';
-      } else {
+      } else if (role === 'agent') {
         // agent constatateur → terrain direct
         window.location.href = 'agent.html';
+      } else {
+        // rôle inconnu ou retiré : en attente d'un administrateur
+        showPending();
       }
     } catch (err) {
       showPending();
@@ -476,10 +495,9 @@
           <div class="rm-hello">Bonjour${prenom ? ' ' + prenom.replace(/[<>&"]/g,'') : ''}</div>
           <div class="rm-hint">Choisis l'espace que tu veux ouvrir.</div>
           <div class="rm-list">
-            ${row('agent.html','#1F4E8C','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>','App agent','Terrain · Signalement · GPS')}
+            ${role==='responsable' ? '' : row('agent.html','#1F4E8C','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>','App agent','Terrain · Signalement · GPS')}
             ${row('chef.html','#B8860B','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18 M8 14v2 M12 12v4 M16 15v1"/></svg>','Tableau de bord chef','Équipe · Missions · Récap')}
             ${row('pool.html','#6B4FA0','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18 M12 8h8v13 M4 21h16 M7 8h2 M7 12h2 M7 16h2 M15 12h2 M15 16h2"/></svg>','Pool administratif','Signaler un dépôt · Bureau')}
-            ${row('proprete.html','#157347','<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"/><path d="M5 19c2-4 5-7 9-9"/></svg>','Service propreté','Dépôts du jour · Temps réel')}
             ${adminCard}
           </div>
           <div class="rm-foot"><button class="rm-out" onclick="decoAdmin()">Se déconnecter</button></div>
@@ -550,7 +568,7 @@
       btn.textContent = 'Créer mon compte';
       return;
     }
-    const rolePref = roleInput.value; // 'agent' ou 'pool'
+    const rolePref = roleInput.value; // 'agent', 'pool' ou 'responsable'
 
     const { error } = await sb.auth.signUp({
       email,
@@ -568,10 +586,45 @@
     showPending();
   }
 
+  // ---- Mot de passe oublié ----
+  async function motDePasseOublie(e) {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value.trim();
+    if (!email) { showMsg('login-msg', 'error', 'Indique d\'abord ton adresse e-mail ci-dessus, puis appuie sur « Oublié ? ».'); document.getElementById('login-email').focus(); return; }
+    showMsg('login-msg', 'success', '⏳ Envoi de l\'e-mail…');
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/auth.html' });
+    if (error) { showMsg('login-msg', 'error', 'Envoi impossible : ' + (error.message || 'erreur') + '. Réessaie dans quelques minutes.'); return; }
+    showMsg('login-msg', 'success', '📧 Si un compte existe pour ' + email + ', un e-mail vient d\'être envoyé avec un lien pour choisir un nouveau mot de passe. Pense à regarder dans les indésirables.');
+  }
+  // Arrivée depuis le lien de l'e-mail : formulaire du nouveau mot de passe
+  function afficherNouveauMotDePasse() {
+    _recuperation = true;
+    document.querySelectorAll('.form-view').forEach(f => f.classList.remove('active'));
+    document.getElementById('form-reset').classList.add('active');
+    const tabs = document.getElementById('tab-login') && document.getElementById('tab-login').parentElement;
+    if (tabs) tabs.style.display = 'none';
+  }
+  async function nouveauMotDePasse(e) {
+    e.preventDefault();
+    const p1 = document.getElementById('reset-pass').value, p2 = document.getElementById('reset-pass2').value;
+    if (p1.length < 6) { showMsg('reset-msg', 'error', 'Le mot de passe doit faire au moins 6 caractères.'); return; }
+    if (p1 !== p2) { showMsg('reset-msg', 'error', 'Les deux mots de passe ne sont pas identiques.'); return; }
+    const btn = document.getElementById('reset-btn'); btn.disabled = true;
+    const { data, error } = await sb.auth.updateUser({ password: p1 });
+    btn.disabled = false;
+    if (error) { showMsg('reset-msg', 'error', 'Impossible : ' + (error.message || 'erreur') + '. Le lien a peut-être expiré : redemande un e-mail.'); return; }
+    showMsg('reset-msg', 'success', '✅ Mot de passe modifié. Connexion…');
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => redirectBasedOnProfile(data.user), 1200);
+  }
+  let _recuperation = /type=recovery/.test(location.hash + location.search);
+  sb.auth.onAuthStateChange((evt) => { if (evt === 'PASSWORD_RECOVERY') afficherNouveauMotDePasse(); });
+  if (_recuperation) afficherNouveauMotDePasse();
+
   // ---- Auto-login if already authenticated ----
   (async () => {
     const { data: { session } } = await sb.auth.getSession();
-    if (session?.user) {
+    if (session?.user && !_recuperation) {
       await redirectBasedOnProfile(session.user);
     }
   })();

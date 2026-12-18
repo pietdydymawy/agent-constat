@@ -20,6 +20,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
 <script src="appsac-perms.js"></script>
+<script src="planning-view.js"></script>
 <script src="ipalle-data.js"></script>
 <style>
 :root {
@@ -650,7 +651,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
     <div class="header-right">
       <div class="gps-dot" id="gpsDot" style="display:none"></div>
       <div class="mode-badge" id="modeBadge"></div>
-      <button class="btn-logout" id="btnRetourMenu" onclick="window.location.href='auth.html'" style="display:none">← Retour</button>
+      <button class="btn-logout" id="btnRetourMenu" onclick="retourEnTete()" style="display:none">← Retour</button>
       <button class="btn-logout" onclick="deconnexion()">Déco</button>
     </div>
   </div>
@@ -745,7 +746,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <div class="map-permanent">
     <div id="map" style="flex:1;min-height:0;"></div>
     <div class="map-perm-bar">
-      <div class="map-perm-dist">
+      <div class="map-perm-dist" style="display:none">
         <span id="distLabel" style="font-size:13px;font-weight:800;color:var(--gold);">0 m</span>
         <span style="font-size:9px;color:rgba(255,255,255,0.4);margin-left:2px;">parcouru</span>
       </div>
@@ -757,16 +758,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
   <!-- Tabs (5 onglets) -->
   <div class="tabs-terrain">
-    <button class="tab-t active" onclick="showTab('sacs')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8a3 3 0 016 0"/></svg></span>Sacs</button>
+    <button class="tab-t active" onclick="showTab('depots')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z M9 12h6 M9 16h6"/></svg></span>Dépôts</button>
     <button class="tab-t" id="tabBtnFouiller" onclick="showTab('fouiller')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>À fouiller</button>
-    <button class="tab-t" onclick="showTab('depots')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z M9 12h6 M9 16h6"/></svg></span>Dépôts</button>
     <button class="tab-t" onclick="showTab('missions')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>Missions<span class="tab-badge" id="badgeMissions" style="display:none"></span></button>
     <button class="tab-t" id="tabBtnSuivi" onclick="showTab('suivi')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2z"/><path d="M10 21h4"/></svg></span>Suivi</button>
     <button class="tab-t" onclick="showTab('histo')"><span class="tab-t-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16 M8 3v4 M16 3v4"/></svg></span>Historique</button>
   </div>
 
   <!-- TAB: SACS -->
-  <div class="tab-content" id="tab-sacs">
+  <div class="tab-content hidden" id="tab-sacs">
     <div class="sacs-section">
       <div class="session-card">
         <div>
@@ -856,7 +856,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   </div>
 
   <!-- TAB: DÉPÔTS FOUILLÉS -->
-  <div class="tab-content hidden" id="tab-depots">
+  <div class="tab-content" id="tab-depots">
     <div class="depots-section">
       <div class="depots-header">
         <div>
@@ -892,6 +892,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
   <!-- TAB: SUIVI (Vélos + Encombrants) -->
   <div class="tab-content hidden" id="tab-histo">
     <div style="padding:14px;">
+      <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+        <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:8px">🔎 Avec qui je travaillais ?</div>
+        <div style="display:flex;gap:8px;">
+          <input type="date" id="hrDate" style="flex:1.4;min-width:0;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+          <input type="time" id="hrHeure" style="flex:1;min-width:0;padding:10px;border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:14px;">
+        </div>
+        <button type="button" onclick="chercherBinome()" style="width:100%;margin-top:8px;padding:11px;border:none;border-radius:10px;background:var(--navy);color:#fff;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;">Rechercher</button>
+        <div id="hrResultat" style="font-size:13px;margin-top:10px;line-height:1.45;display:none;"></div>
+      </div>
       <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Mes journées de travail</div>
       <div id="histoList"><div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Chargement…</div></div>
     </div>
@@ -1024,6 +1033,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <button type="button" id="dejaOui" onclick="setDejaSig(true)" style="padding:8px 22px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Oui</button>
       </div>
     </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Ce que tu as trouvé</div>
+    <div id="depotSacs" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;"></div>
     <div style="display:flex;gap:10px;">
       <button onclick="closeDepotModal()"
         style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;">
@@ -1139,7 +1150,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 
   <div class="signal-history">
     <div class="signal-history-head">
-      Mes signalements (7 jours)
+      Mes signalements en attente
       <span class="sig-count" id="sigCount">0</span>
     </div>
     <div id="signalHistoryList"><div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement</div></div>
@@ -1206,6 +1217,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
       <input type="text" id="partenaireCustomInput" placeholder="Autre personne (hors liste)…" style="flex:1;padding:11px 14px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:#192438;outline:none;" />
       <button onclick="setPartenaireCustom()" style="padding:11px 16px;background:#192438;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">OK</button>
     </div>
+  </div>
+</div>
+
+<!-- ── OVERLAY CONFIRMATION DU BINÔME PRÉVU AU PLANNING ── -->
+<div id="planConfirmOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(25,36,56,0.92);backdrop-filter:blur(6px);padding:24px;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:24px;padding:28px 24px;width:100%;max-width:380px;box-shadow:0 8px 40px rgba(0,0,0,0.3);">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:36px;margin-bottom:10px;">👋</div>
+      <div style="font-size:20px;font-weight:800;color:#192438;letter-spacing:-0.5px;" id="planConfirmNom">Bonjour !</div>
+      <div style="font-size:14px;color:#192438;margin-top:8px;line-height:1.45;" id="planConfirmQuestion"></div>
+      <div style="font-size:12px;color:#9B8E7A;margin-top:4px;" id="planConfirmEquipe"></div>
+    </div>
+    <div id="planConfirmBoutons" style="display:flex;flex-direction:column;gap:10px;"></div>
   </div>
 </div>
 
@@ -1559,8 +1583,14 @@ function startMode(mode, fromPop){
 window.addEventListener('popstate',e=>{ startMode((e.state&&e.state.mode)||null,true); });
 try{ history.replaceState({mode:null},''); }catch(e){}
 
+// « ← Retour » : depuis Terrain, Signalement, Ipalle… on revient d'abord à l'accueil agent ;
+// depuis l'accueil agent, le chef / l'admin revient au menu principal.
+let estChefAdmin=false;
+function retourEnTete(){ if(agentMode) startMode(null); else window.location.href='auth.html'; }
+function majBoutonRetour(){ const br=document.getElementById('btnRetourMenu'); if(br) br.style.display=(agentMode||estChefAdmin)?'':'none'; }
 function _startMode(mode){
   agentMode=mode;
+  majBoutonRetour();
   ['modeScreen','appTerrain','appSignalement','appIpalle','appPlanning','appHoraire'].forEach(id=>{
     const el=document.getElementById(id); if(el)el.style.display='none';
   });
@@ -1594,6 +1624,7 @@ function _startMode(mode){
     loadMissions();
     initMap();
     startGPS();
+    showTab('depots');   // l'onglet Dépôts (avec le comptage des sacs) est le premier
     if(state.pathCoords&&state.pathCoords.length>0){
       setTimeout(()=>{
         if(pathLine)pathLine.setLatLngs(state.pathCoords);
@@ -1658,7 +1689,7 @@ function showTab(name){
   document.querySelectorAll('.tab-t').forEach(b=>b.classList.remove('active'));
   const el=document.getElementById('tab-'+name);
   if(el){el.classList.remove('hidden');}
-  const idx={sacs:0,fouiller:1,depots:2,missions:3,suivi:4,histo:5}[name];
+  const idx={depots:0,fouiller:1,missions:2,suivi:3,histo:4}[name];
   const btns=document.querySelectorAll('.tab-t');
   if(btns[idx])btns[idx].classList.add('active');
   // Carte toujours visible — invalider la taille au changement d'onglet
@@ -1667,7 +1698,7 @@ function showTab(name){
   { const p=(signalements||[]).filter(s=>s.statut==='en_attente').length; if(p) showTabNotif(p); else clearTabNotif(); }
   if(name!=='missions' && agentName) loadMissions();
   if(agentName) majBadgeSuivi();
-  if(name==='depots'){ renderDepots(); chargerDepotsBinome(); }
+  if(name==='depots'){ renderDepots(); chargerDepotsBinome(); chargerDestinatairesDepots(); }
   if(name==='missions'){loadMissions();renderPM();}
   if(name==='suivi'){showSuiviTab('encombrants');}
   if(name==='histo') loadHistorique();
@@ -1708,7 +1739,7 @@ async function syncToSupabase(){
   try{
     const d=new Date();
     const dayKey=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
-    const {error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert({
+    const ligne={
       id:`${deviceId}_${dayKey}`,
       agent_id:currentUser.id,
       agent_nom:agentName,
@@ -1720,7 +1751,10 @@ async function syncToSupabase(){
       partenaire:(currentPartenaire&&currentPartenaire!=='seul')?currentPartenaire:null,
       date_key:dayKey,
       updated_at:new Date().toISOString()
-    }));
+    };
+    const jp=journalPartenaires();
+    let {error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert(jp.length?{...ligne,partenaires_jour:JSON.stringify(jp)}:ligne));
+    if(syncErr && /partenaires_jour/.test(syncErr.message||'')) ({error:syncErr}=await withTimeout(sb.from('agent_sessions').upsert(ligne)));
     if(syncErr) throw syncErr;
   }catch(e){
     console.error('sync err',e);
@@ -1731,12 +1765,14 @@ async function syncToSupabase(){
 // ── HISTORIQUE (mes journées + collègue) ──
 async function loadHistorique(){
   const box=document.getElementById('histoList'); if(!box||!currentUser) return;
-  const {data,error}=await sb.from('agent_sessions').select('date_key,partenaire,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400);
+  let {data,error}=await sb.from('agent_sessions').select('date_key,partenaire,partenaires_jour,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400);
+  if(error && /partenaires_jour/.test(error.message||'')) ({data,error}=await sb.from('agent_sessions').select('date_key,partenaire,sacs_c,sacs_nc,docs_c,docs_nc,distance').eq('agent_id',currentUser.id).order('date_key',{ascending:false}).limit(400));
   if(error){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--red);font-size:12px">Erreur : '+(error.message||error)+'</div>'; return; }
   const days={};
   (data||[]).forEach(r=>{
-    const d=days[r.date_key]||(days[r.date_key]={p:new Set(),sc:0,sn:0,dc:0,dn:0,dist:0});
+    const d=days[r.date_key]||(days[r.date_key]={p:new Set(),j:[],sc:0,sn:0,dc:0,dn:0,dist:0});
     if(r.partenaire) d.p.add(r.partenaire);
+    if(r.partenaires_jour){ try{ d.j=d.j.concat(JSON.parse(r.partenaires_jour)); }catch(e){} }
     d.sc+=r.sacs_c||0; d.sn+=r.sacs_nc||0; d.dc+=r.docs_c||0; d.dn+=r.docs_nc||0; d.dist+=r.distance||0;
   });
   // journées déclarées par un collègue qui m'a choisi comme partenaire
@@ -1748,19 +1784,56 @@ async function loadHistorique(){
       else{ days[x.date_key]={p:new Set([x.agent_nom]),sc:x.sacs_c||0,sn:x.sacs_nc||0,dc:x.docs_c||0,dn:x.docs_nc||0,dist:x.distance||0,lie:x.agent_nom}; }
     });
   }catch(e){}
+  _histoJours=days;
+  const hd=document.getElementById('hrDate'), hh=document.getElementById('hrHeure');
+  if(hd&&!hd.value){ const n=new Date(); hd.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); hh.value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); }
   const keys=Object.keys(days).sort().reverse();
   if(!keys.length){ box.innerHTML='<div style="padding:16px;text-align:center;color:var(--muted);font-size:12px">Aucune journée enregistrée</div>'; return; }
   box.innerHTML=keys.map(k=>{
     const [y,m,dd]=k.split('_').map(Number); const d=days[k];
     const lib=new Date(y,m-1,dd).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-    const col=d.p.size?[...d.p].join(' + '):'Seul';
+    // changements de partenaire dans la journée : « Toufik dès 08h05 → Seul dès 11h30 »
+    let col=d.p.size?[...d.p].join(' + '):'Seul';
+    if(d.j&&d.j.length){
+      const j=d.j.slice().sort((a,b)=>String(a.h).localeCompare(String(b.h))).filter((x,i,a)=>!i||x.nom!==a[i-1].nom);
+      if(j.length>1) col=j.map(x=>x.nom+' dès '+x.h).join(' → ');
+      else if(j.length===1) col=j[0].nom;
+    }
     return `<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px;">
       <div style="font-weight:800;font-size:13px;color:var(--navy);text-transform:capitalize;">${lib}</div>
       <div style="font-size:13px;margin-top:4px;">👥 ${col}</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn} · ${formatDist(d.dist)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Sacs conformes ${d.sc} · non conformes ${d.sn} · Docs ${d.dc+d.dn}</div>
       ${d.lie?`<div style="font-size:11px;color:var(--muted);margin-top:3px;font-style:italic">Journée saisie par ${d.lie} — chiffres de ${d.lie}</div>`:''}
     </div>`;
   }).join('');
+}
+
+// Recherche : à telle date et telle heure, avec qui je travaillais ?
+let _histoJours={};
+function chercherBinome(){
+  const out=document.getElementById('hrResultat'), dv=document.getElementById('hrDate').value, hv=document.getElementById('hrHeure').value;
+  out.style.display='block';
+  if(!dv){ out.innerHTML='⚠️ Choisis une date.'; return; }
+  const [y,m,dd]=dv.split('-').map(Number);
+  const lib=new Date(y,m-1,dd).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  const quand=lib+(hv?' à '+hv.replace(':','h'):'');
+  const d=_histoJours[dv.replace(/-/g,'_')];
+  if(!d){ out.innerHTML='📭 Aucune journée enregistrée le <b>'+lib+'</b>.'; return; }
+  const b=t=>'<b>'+escH(t)+'</b>';
+  const j=(d.j||[]).slice().sort((a,c)=>String(a.h).localeCompare(String(c.h))).filter((x,i,a)=>!i||x.nom!==a[i-1].nom);
+  if(j.length && hv){
+    const h=hv.replace(':','h');
+    let k=-1; j.forEach((x,i)=>{ if(String(x.h)<=h) k=i; });
+    if(k<0){ out.innerHTML='Le '+quand+' : rien de noté avant '+j[0].h+'. Ta journée commence '+(j[0].nom==='Seul'?b('seul'):'avec '+b(j[0].nom))+' dès '+j[0].h+'.'; return; }
+    const x=j[k], fin=j[k+1]?' jusqu\'à '+j[k+1].h:'';
+    out.innerHTML='Le '+quand+', tu étais '+(x.nom==='Seul'?b('seul'):'avec '+b(x.nom))+' <span style="color:var(--muted)">(de '+x.h+fin+')</span>.'
+      +(j.length>1?'<div style="font-size:11px;color:var(--muted);margin-top:4px">Journée complète : '+j.map(z=>escH(z.nom)+' dès '+z.h).join(' → ')+'</div>':'');
+    return;
+  }
+  const noms=j.length?[...new Set(j.map(x=>x.nom))]:[...d.p];
+  const avec=noms.filter(n=>n&&n!=='Seul');
+  out.innerHTML='Le '+lib+', tu étais '+(avec.length?'avec '+avec.map(b).join(' + '):b('seul'))+'.'
+    +(hv?'<div style="font-size:11px;color:var(--muted);margin-top:4px">Les heures de changement de binôme n\'ont pas été notées ce jour-là.</div>':'');
 }
 
 // ── GPS ──
@@ -1903,8 +1976,11 @@ function renderFouillerList(){
   }
   el.innerHTML=[...pending].reverse().map(s=>{
     const descHtml=s.desc?`<div class="fouiller-meta" style="margin-top:6px;font-size:12px;color:#555;">💬 ${s.desc}</div>`:'';
-    const photoHtml=s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:'';
-    const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
+    const photoHtml=(window.AppPhotos?AppPhotos.html(s.photos&&s.photos.length?s.photos:[s.photo],90):(s.photo?`<img src="${s.photo}" style="width:100%;border-radius:10px;margin-top:10px;max-height:90px;object-fit:cover">`:''));
+    // point GPS exact quand le signaleur s'est localisé, sinon l'adresse
+    const mapsUrl=(s.lat!=null&&s.lng!=null)
+      ?`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`
+      :`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr+', Tournai, Belgique')}&travelmode=driving`;
     return `<div class="fouiller-card" id="fc_${s.id}">
       <div style="display:flex;align-items:flex-start;gap:10px;">
         <div style="font-size:22px;line-height:1;flex-shrink:0;">📍</div>
@@ -1915,7 +1991,7 @@ function renderFouillerList(){
         </div>
       </div>
       ${photoHtml}
-      <a class="maps-link" href="${mapsUrl}" target="_blank" style="margin-top:12px;">🧭 Itinéraire Google Maps</a>
+      <a class="maps-link" href="${mapsUrl}" target="_blank" style="margin-top:12px;">🧭 Itinéraire Google Maps${s.lat!=null?' (point GPS exact)':''}</a>
       <div class="fouiller-actions">
         <button class="btn-fouille btn-fouille-ok" onclick="demanderConfirm('${s.id}','fouille')">✅ Fouillé</button>
         <button class="btn-fouille btn-fouille-absent" onclick="demanderConfirm('${s.id}','absent')">🚫 Absent</button>
@@ -1983,12 +2059,19 @@ async function chargerDepotsBinome(){
   if(!currentUser) return;
   try{
     const rows=await DB.depot.binome();
+    // dépôts vidés entre-temps par le chef (ou le partenaire) : on les retire aussi de ma liste
+    const surServeur=new Set(rows.map(x=>String(x.id)));
+    const avant=depots.length;
+    depots=depots.filter(x=>!x.dbId||surServeur.has(String(x.dbId)));
+    if(depots.length!==avant) saveLocal();
     const connus=new Set(depots.map(x=>x.dbId&&String(x.dbId)).filter(Boolean));
     depotsPartenaire=rows.filter(x=>!connus.has(String(x.id))).map(x=>({
       id:'r'+x.id, dbId:x.id, addr:x.adresse, time:x.heure||'', deja:!!x.deja,
-      auteur:x.agent_nom, mine:x.agent_id===currentUser.id
+      auteur:x.agent_nom, mine:x.agent_id===currentUser.id,
+      sacsC:x.sacs_c||0, docsC:x.docs_c||0, sacsNC:x.sacs_nc||0, docsNC:x.docs_nc||0
     }));
     renderDepots(); majCompteDepots();
+    majSuiteDuJour();
   }catch(e){ console.warn('depots binome',e); }
 }
 
@@ -2000,6 +2083,7 @@ function setDejaSig(v){
   document.getElementById('dejaOui').style.cssText+=';'+(_dejaSig?on:off);
 }
 function openDepotModal(){
+  _depSacs={sacsC:0,docsC:0,sacsNC:0,docsNC:0}; renderDepotSacs();
   setDejaSig(false);
   document.getElementById('depotModal').classList.add('open');
   document.getElementById('depotAddrInput').value='';
@@ -2060,15 +2144,43 @@ function geolocVelo(){ fillAddressFromGPS('veloAddr','geoVeloStatus'); }
 function geolocEncombrant(){ fillAddressFromGPS('encAddr','geoEncStatus'); }
 
 
+// compteurs de la fenêtre dépôt (remis à 0 à chaque ouverture)
+let _depSacs={sacsC:0,docsC:0,sacsNC:0,docsNC:0};
+const DEP_SACS=[['sacsC','Sac conforme','#15803D'],['docsC','Document conforme','#15803D'],['sacsNC','Sac non conforme','#DC2626'],['docsNC','Document NC','#DC2626']];
+function renderDepotSacs(){
+  const el=document.getElementById('depotSacs'); if(!el) return;
+  el.innerHTML=DEP_SACS.map(([k,l,c])=>`<div style="border:1.5px solid var(--border);border-left:4px solid ${c};border-radius:12px;padding:8px 10px;">
+    <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px;">${l}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <button type="button" onclick="depSacs('${k}',-1)" style="width:34px;height:34px;border-radius:9px;border:none;background:#FDECEC;color:#DC2626;font-size:18px;font-weight:700;cursor:pointer;">−</button>
+      <span style="font-size:20px;font-weight:800;color:var(--navy);min-width:24px;text-align:center;">${_depSacs[k]}</span>
+      <button type="button" onclick="depSacs('${k}',1)" style="width:34px;height:34px;border-radius:9px;border:none;background:#E8F5EC;color:#15803D;font-size:18px;font-weight:700;cursor:pointer;">+</button>
+    </div></div>`).join('');
+}
+function depSacs(k,d){ _depSacs[k]=Math.max(0,_depSacs[k]+d); renderDepotSacs(); }
+function resumeSacs(x){
+  const p=[]; if(x.sacsC) p.push(x.sacsC+' sac'+(x.sacsC>1?'s':'')+' C'); if(x.docsC) p.push(x.docsC+' doc C');
+  if(x.sacsNC) p.push(x.sacsNC+' sac'+(x.sacsNC>1?'s':'')+' NC'); if(x.docsNC) p.push(x.docsNC+' doc NC');
+  return p.join(' · ');
+}
+// ajoute (sens=1) ou retire (sens=-1) les sacs d'un dépôt aux compteurs du jour de l'agent
+function appliquerSacs(x,sens){
+  if(!x) return; let ch=false;
+  ['sacsC','docsC','sacsNC','docsNC'].forEach(k=>{ const n=x[k]||0; if(n){ state[k]=Math.max(0,state[k]+sens*n); ch=true; } });
+  if(ch){ updateDisplay(); saveLocal(); syncToSupabase(); }
+}
+
 function saveDepot(){
   const addr=document.getElementById('depotAddrInput').value.trim();
   if(!addr){showToast('⚠️ Veuillez indiquer une adresse');return;}
   const now=new Date();
   const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  const dep={addr, time:hm, id:Date.now(), deja:_dejaSig};
+  const sacs={..._depSacs};
+  const dep={addr, time:hm, id:Date.now(), deja:_dejaSig, ...sacs};
   const dejaNow=_dejaSig;
   depots.push(dep);
-  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm,deja:dejaNow})
+  appliquerSacs(sacs,1);
+  DB.depot.add({agentNom:agentName,binome:(currentPartenaire&&currentPartenaire!=='seul')?agentName+' + '+currentPartenaire:agentName,addr,heure:hm,deja:dejaNow,sacs})
     .then(id=>{dep.dbId=id;saveLocal();})
     .catch(e=>showError('⚠️ Dépôt gardé sur ton téléphone mais NON envoyé au chef : '+(e.message||e)));
   saveLocal();
@@ -2080,7 +2192,8 @@ function saveDepot(){
 
 function deleteDepot(id){
   const gone=depots.find(d=>d.id===id);
-  if(gone&&gone.dbId) DB.depot.remove(gone.dbId).catch(()=>{});
+  appliquerSacs(gone,-1);
+  if(gone&&gone.dbId) DB.depot.remove(gone.dbId, true).catch(()=>{});
   depots=depots.filter(d=>d.id!==id);
   saveLocal();
   renderDepots();
@@ -2089,7 +2202,9 @@ function deleteDepot(id){
 }
 
 function deleteDepotRemote(dbId){
-  DB.depot.remove(dbId).catch(()=>{});
+  const loc=depots.find(d=>String(d.dbId)===String(dbId));
+  if(loc){ appliquerSacs(loc,-1); depots=depots.filter(d=>d!==loc); saveLocal(); }
+  DB.depot.remove(dbId, true).catch(()=>{});
   depotsPartenaire=depotsPartenaire.filter(x=>String(x.dbId)!==String(dbId));
   renderDepots(); majCompteDepots(); showToast('🗑️ Dépôt supprimé');
 }
@@ -2097,7 +2212,17 @@ function texteDepots(){
   const d=new Date();
   const jour=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const lignes=tousDepots().map(x=>'- '+x.addr+(x.deja?' (déjà signalé)':'')).join('\n');
-  return 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
+  return _suiteDuJour
+    ? 'Bonjour Olivier et Bruno,\n\nVoici la suite de notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée'
+    : 'Bonjour Olivier et Bruno,\n\nVoici notre liste du jour : '+jour+'\n\n'+lignes+'\n\nBonne journée';
+}
+// une liste a déjà été envoyée et vidée aujourd'hui par moi ou mon partenaire → le mail devient « la suite »
+let _suiteDuJour=false;
+async function majSuiteDuJour(){
+  if(!currentUser||!window.AppSuite) return _suiteDuJour;
+  const noms=[agentName, currentPartenaire&&currentPartenaire!=='seul'?currentPartenaire:null].concat(depotsPartenaire.map(x=>x.auteur));
+  _suiteDuJour=await AppSuite(sb, noms, tousDepots().map(x=>x.dbId).filter(Boolean));
+  return _suiteDuJour;
 }
 async function copierDepots(){
   if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
@@ -2111,17 +2236,55 @@ async function copierDepots(){
   }
   showToast('📋 Liste copiée — colle-la dans ton mail');
 }
-function mailDepots(){
+// Destinataires de la liste des dépôts : réglés par le chef (config « mail_depots »)
+let mailDepotsTo=null, mailDepotsCc='';
+async function chargerDestinatairesDepots(){
+  try{ const v=await DB.cfg.get('mail_depots'); mailDepotsTo=(v&&v.to)||''; mailDepotsCc=(v&&v.cc)||''; }catch(e){ if(mailDepotsTo===null) mailDepotsTo=''; }
+  return mailDepotsTo;
+}
+const adressesValides=txt=>String(txt||'').split(/[,;\s]+/).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
+async function mailDepots(){
   if(!tousDepots().length){showToast('⚠️ La liste est vide');return;}
   const jour=new Date().toLocaleDateString('fr-FR');
-  location.href='mailto:?subject='+encodeURIComponent('Liste des dépôts du '+jour)+'&body='+encodeURIComponent(texteDepots());
+  // relu à chaque envoi (le chef a pu changer les adresses entre-temps)
+  await chargerDestinatairesDepots();
+  await majSuiteDuJour();
+  // le partenaire du jour en copie, avec son adresse PRO (config « emails_pro », SQL-48)
+  let ccPart='';
+  if(currentPartenaire&&currentPartenaire!=='seul'){
+    try{
+      const v=await DB.cfg.get('emails_pro'), m=(v&&v.agents)||{};
+      const n=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+      const cle=Object.keys(m).find(k=>n(k)===n(currentPartenaire))
+             || Object.keys(m).find(k=>n(k).split(' ')[0]===n(currentPartenaire).split(' ')[0]);
+      if(cle) ccPart=m[cle];
+    }catch(e){}
+  }
+  const to=adressesValides(mailDepotsTo);
+  const ccListe=adressesValides([mailDepotsCc,ccPart].filter(Boolean).join(',')).split(',').filter(Boolean);
+  const cc=[...new Set(ccListe.map(x=>x.toLowerCase()))].filter(x=>!to.toLowerCase().split(',').includes(x)).join(',');
+  // Outlook installé sur PC (Windows) exige des points-virgules entre les adresses ; les téléphones, des virgules
+  const sep=/Windows/i.test(navigator.userAgent)?';':',';
+  location.href='mailto:'+to.split(',').join(sep)+'?'+(cc?'cc='+cc.split(',').join(sep)+'&':'')+'subject='+encodeURIComponent('Liste des dépôts du '+jour+(_suiteDuJour?' (suite)':''))+'&body='+encodeURIComponent(texteDepots());
 }
-function viderDepots(){
+async function viderDepots(){
   if(!tousDepots().length){showToast('La liste est déjà vide');return;}
-  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)\nLes dépôts saisis par ton partenaire ne sont pas supprimés.')) return;
-  depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
-  depotsPartenaire.filter(x=>x.mine).forEach(x=>DB.depot.remove(x.dbId).catch(()=>{}));
-  depotsPartenaire=depotsPartenaire.filter(x=>!x.mine);
+  const avecPart=depotsPartenaire.some(x=>!x.mine);
+  if(!confirm('Vider la liste des dépôts ? (pense à la copier avant)'+(avecPart?'\nLes dépôts de ton partenaire seront aussi retirés de la liste.':'')+'\nLes points noirs sont conservés.')) return;
+  const ids=depots.filter(x=>x.dbId).map(x=>x.dbId).concat(depotsPartenaire.map(x=>x.dbId));
+  try{
+    if(ids.length) await DB.depot.viderBinome(ids);
+  }catch(e){
+    // fonction SQL-45 absente : on retire au moins mes propres dépôts
+    console.warn('vider binome',e);
+    depots.forEach(x=>{ if(x.dbId) DB.depot.remove(x.dbId).catch(()=>{}); });
+    depotsPartenaire.filter(x=>x.mine).forEach(x=>DB.depot.remove(x.dbId).catch(()=>{}));
+    depotsPartenaire=depotsPartenaire.filter(x=>!x.mine);
+    depots=[]; saveLocal(); renderDepots(); majCompteDepots();
+    showToast('🗑️ Tes dépôts sont retirés (ceux du partenaire restent)');
+    return;
+  }
+  depotsPartenaire=[];
   depots=[];
   saveLocal();
   renderDepots();
@@ -2147,7 +2310,7 @@ function renderDepots(){
       <div class="depot-num">#${i+1}</div>
       <div class="depot-info">
         <div class="depot-addr">${escH(d.addr)}${d.deja?' <span style="font-size:10.5px;font-weight:700;color:#B54708;background:#FDF0E8;border-radius:6px;padding:2px 6px;margin-left:4px;white-space:nowrap">déjà signalé</span>':''}</div>
-        <div class="depot-meta">⏱ ${d.time}${autre?' · par '+escH(d.auteur):''}</div>
+        <div class="depot-meta">⏱ ${d.time}${autre?' · par '+escH(d.auteur):''}${resumeSacs(d)?' · '+resumeSacs(d):''}</div>
       </div>
       ${del}
     </div>`;}).join('');
@@ -2172,8 +2335,26 @@ async function loadDoc(cle,contentId,labelId,emoji,vide,labelKey){
     content.innerHTML='<div style="text-align:center;padding:16px;color:var(--red);font-size:13px;">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>';
   }
 }
-function loadPlanning(){ return loadDoc('planning','planningContent','planningPeriode','📅','Aucun planning disponible.','periode'); }
-function loadHoraires(){ return loadDoc('horaires','horairesContent','horairesMois','🕐','Aucun horaire disponible.','mois'); }
+// Planning : écran natif si des semaines sont publiées (config plan_sem_*), sinon l'ancien PDF
+let agentPrenom='';
+async function loadPlanning(){
+  const content=document.getElementById('planningContent'), label=document.getElementById('planningPeriode');
+  try{
+    const weeks=await withTimeout(PlanningView.load(sb));
+    const titre=weeks.length && PlanningView.render(content, weeks, {prenom:agentPrenom});
+    if(titre){ label.textContent='Mis à jour par le chef'; return; }
+  }catch(e){ console.warn('planning natif',e); }
+  return loadDoc('planning','planningContent','planningPeriode','📅','Aucun planning disponible.','periode');
+}
+// Horaires : écran natif si une grille est publiée (config hor_mois_*), sinon l'ancien PDF
+async function loadHoraires(){
+  const content=document.getElementById('horairesContent'), label=document.getElementById('horairesMois');
+  try{
+    const docs=await withTimeout(HorairesView.load(sb));
+    if(docs.length && HorairesView.render(content, docs, {prenom:agentPrenom})){ label.textContent='Grille publiée par le chef'; return; }
+  }catch(e){ console.warn('horaires natifs',e); }
+  return loadDoc('horaires','horairesContent','horairesMois','🕐','Aucun horaire disponible.','mois');
+}
 
 // ── MISSIONS ──
 function majBadgeMissions(list){
@@ -2204,8 +2385,12 @@ function previewMissionPhoto(id,input){
 async function loadMissions(){
   try{
     const list=await withTimeout(DB.mis.list());
+    const d=new Date(), auj=`${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`;
     const myMissions=list.filter(m=>{
+      // dès qu'un agent l'a validée, elle disparaît pour lui et pour tous les autres :
+      // mission unique = définitivement ; permanente / planifiée = pour le reste de la journée
       if(m.terminee) return false;
+      if(m.validations&&m.validations[auj]&&Object.keys(m.validations[auj]).length) return false;
       const c=(m.cible||'').trim();
       if(!c||c.toLowerCase()==='tous') return true;
       return c.split(',').map(x=>x.trim().toLowerCase()).includes((agentName||'').trim().toLowerCase());
@@ -2324,12 +2509,14 @@ async function loadMySignalements(){
 
 function renderMySignalements(){
   const el=document.getElementById('signalHistoryList');
-  document.getElementById('sigCount').textContent=mySignalements.length;
-  if(!mySignalements.length){
-    el.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement les 7 derniers jours</div>';
+  // fouillé / absent = clôturé : disparaît chez l'agent (reste dans le tableau de bord)
+  const ouverts=mySignalements.filter(s=>s.statut==='en_attente');
+  document.getElementById('sigCount').textContent=ouverts.length;
+  if(!ouverts.length){
+    el.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">Aucun signalement en attente</div>';
     return;
   }
-  el.innerHTML=mySignalements.map(s=>{
+  el.innerHTML=ouverts.map(s=>{
     const stClass=s.statut==='fouille'?'ss-fouille':s.statut==='absent'?'ss-absent':'ss-attente';
     const stLabel=s.statut==='fouille'?`✅ Fouillé par ${s.fouillePar}`:s.statut==='absent'?`🚫 Absent — ${s.fouillePar}`:'⏳ En attente';
     const opacity=s.statut!=='en_attente'?'opacity:0.72;':'';
@@ -2456,7 +2643,7 @@ async function majBadgeSuivi(){
   const fin=new Date(); fin.setHours(23,59,59,999);       // rappel échu dès le jour J (calendrier)
   for(const [tbl,type] of [['encombrants','enc'],['velos_abandonnes','velo']]){
     try{
-      const {data,error}=await sb.from(tbl).select('id,date_rappel').eq('agent_id',currentUser.id).eq('statut','actif').lte('date_rappel',fin.toISOString());
+      const {data,error}=await sb.from(tbl).select('id,date_rappel').eq('statut','actif').lte('date_rappel',fin.toISOString());
       if(error||!data||!data.length) continue;
       const v=await chargerVerifs(type,data);
       data.forEach(o=>{ const rap=new Date(o.date_rappel); rap.setHours(0,0,0,0);
@@ -2557,7 +2744,6 @@ async function loadVelos() {
   try{
     const {data,error}=await withTimeout(sb.from('velos_abandonnes')
       .select('*')
-      .eq('agent_id',currentUser.id)
       .order('date_etiquette',{ascending:false}));
     if(error) throw error;
     renderVelos(data||[], await chargerVerifs('velo',data||[]));
@@ -2566,10 +2752,11 @@ async function loadVelos() {
 
 function renderVelos(list, verifs) {
   setTimeout(majBadgeSuivi,0);
+  list=(list||[]).filter(v=>v.statut==='actif'); // clôturé = disparaît chez l'agent (reste dans le tableau de bord)
   verifs=verifs||{}; list.forEach(v=>{_adrV['velo'+v.id]=v.adresse;});
   const el=document.getElementById('velosList');
   if(!list.length){
-    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🚲 Aucun vélo enregistré</div>';
+    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🚲 Aucun vélo en cours</div>';
     return;
   }
   const today=new Date();
@@ -2588,6 +2775,7 @@ function renderVelos(list, verifs) {
       <div style="padding:12px 14px;">
         <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
         ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        ${v.agent_id!==currentUser.id&&v.agent_nom?`<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">👤 Signalé par ${v.agent_nom}</div>`:''}
         <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🏷️ Étiquette posée le ${dateEtiqStr}</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📅 Rappel le ${dateRappelStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -2678,7 +2866,6 @@ async function loadEncombrants() {
   try{
     const {data,error}=await withTimeout(sb.from('encombrants')
       .select('*')
-      .eq('agent_id',currentUser.id)
       .order('date_courrier',{ascending:false}));
     if(error) throw error;
     renderEncombrants(data||[], await chargerVerifs('enc',data||[]));
@@ -2687,10 +2874,11 @@ async function loadEncombrants() {
 
 function renderEncombrants(list, verifs) {
   setTimeout(majBadgeSuivi,0);
+  list=(list||[]).filter(v=>v.statut==='actif'); // clôturé = disparaît chez l'agent (reste dans le tableau de bord)
   verifs=verifs||{}; list.forEach(v=>{_adrV['enc'+v.id]=v.adresse;});
   const el=document.getElementById('encombrantsList');
   if(!list.length){
-    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🛋️ Aucun encombrant enregistré</div>';
+    el.innerHTML='<div style="text-align:center;padding:32px 20px;color:var(--muted);font-size:13px;">🛋️ Aucun encombrant en cours</div>';
     return;
   }
   const today=new Date();
@@ -2708,6 +2896,7 @@ function renderEncombrants(list, verifs) {
       <div style="padding:12px 14px;">
         <div style="font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px;">📍 ${v.adresse}</div>
         ${v.description?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">💬 ${v.description}</div>`:''}
+        ${v.agent_id!==currentUser.id&&v.agent_nom?`<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">👤 Signalé par ${v.agent_nom}</div>`:''}
         <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">📮 Courrier déposé le ${dateCourStr}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span style="font-size:11px;font-weight:700;color:${statusColor};">${statusTxt}</span>
@@ -2763,6 +2952,7 @@ async function checkPartenaireOverlay() {
     const liee = !error && (data || []).find(x => x.date_key === dk && x.agent_nom);
     if (liee) {
       currentPartenaire = liee.agent_nom;
+      noterPartenaire(currentPartenaire);
       localStorage.setItem(partenaireKey(), currentPartenaire);
       updatePartenaireDisplay();
       updateSessionPartenaire(currentPartenaire);
@@ -2771,11 +2961,83 @@ async function checkPartenaireOverlay() {
       return;
     }
   } catch(e) { console.warn('partenaire lié', e); }
+  // Grille horaire + planning publiés : travaille-t-il aujourd'hui, et avec qui ?
+  const jour = await infoDuJour();
+  if (jour.travaille === false) return;   // repos, congé, récup, dimanche : pas de question
   _premiereConnexion = true;   // 1re connexion de la journée : on affichera aussi le rappel des collectes
   await loadAgentsList();
   renderAgentsLists();
+  if (jour.collegues && jour.collegues.length) { ouvrirConfirmationPlanning(jour); return; }
+  ouvrirChoixPartenaire();
+}
+
+function ouvrirChoixPartenaire() {
+  document.getElementById('planConfirmOverlay').style.display = 'none';
   document.getElementById('partOverlayName').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
   document.getElementById('partenaireOverlay').style.display = 'flex';
+}
+
+// Lit la grille horaire (hor_mois_*) et le planning (plan_sem_*) publiés pour aujourd'hui.
+// travaille : true / false / null (inconnu : pas de grille pour ce mois) ; collegues : prénoms de son équipe.
+async function infoDuJour() {
+  const res = { travaille: null, collegues: [], equipe: null };
+  try {
+    const norm = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const moi = norm(agentPrenom);
+    const d = new Date();
+    const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const [grilles, semaines] = await Promise.all([
+      withTimeout(HorairesView.load(sb)).catch(() => []),
+      withTimeout(PlanningView.load(sb)).catch(() => [])
+    ]);
+    // Grille du mois : connue si une grille publiée couvre ce mois
+    const duMois = (grilles||[]).filter(g => String(g.mois) === iso.slice(0,7) || (g.jours||[]).some(j => j.date.slice(0,7) === iso.slice(0,7)));
+    if (duMois.length) {
+      let v = '';
+      duMois.forEach(g => (g.jours||[]).forEach(j => { if (j.date === iso) for (const k in (j.h||{})) if (norm(k) === moi) v = String(j.h[k]||''); }));
+      res.travaille = /\d{1,2}[.:h]\d{2}\s*-\s*\d{1,2}[.:h]\d{2}/.test(v);
+    }
+    // Planning : son équipe du jour
+    (semaines||[]).forEach(w => (w.jours||[]).forEach(j => {
+      if (j.date !== iso) return;
+      (j.equipes||[]).forEach(e => {
+        if ((e.agents||[]).some(a => norm(a) === moi)) {
+          res.equipe = e.equipe;
+          res.collegues = e.agents.filter(a => norm(a) !== moi);
+          if (res.travaille === null) res.travaille = true;
+        }
+      });
+    }));
+  } catch(e) { console.warn('info du jour', e); }
+  return res;
+}
+
+// Nom complet d'un collègue (liste AppSac) à partir de son prénom du planning
+function nomCompletCollegue(prenom) {
+  const p = String(prenom||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const trouve = agentsList.find(n => n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(' ')[0] === p);
+  return trouve || prenom;
+}
+
+function ouvrirConfirmationPlanning(jour) {
+  const noms = jour.collegues;
+  const liste = noms.length === 1 ? noms[0] : noms.slice(0,-1).join(', ') + ' et ' + noms[noms.length-1];
+  document.getElementById('planConfirmNom').textContent = 'Bonjour ' + agentName.split(' ')[0] + ' !';
+  document.getElementById('planConfirmQuestion').innerHTML = 'Travailles-tu avec <b>' + liste.replace(/</g,'&lt;') + '</b> aujourd\'hui ?';
+  document.getElementById('planConfirmEquipe').textContent = jour.equipe ? 'D\'après le planning (équipe ' + jour.equipe.replace(/^0/,'') + ')' + (noms.length > 1 ? ' — choisis ton binôme' : '') : '';
+  const btn = (txt, sous, fond, coul, action) => {
+    const b = document.createElement('button');
+    b.style.cssText = 'padding:14px 16px;border-radius:14px;border:2px solid ' + (fond==='#192438'?'#192438':'#E0D9CE') + ';background:' + fond + ';color:' + coul + ';font-family:\'DM Sans\',sans-serif;font-size:14px;font-weight:700;cursor:pointer;text-align:left;';
+    b.innerHTML = txt + (sous ? '<div style="font-size:11px;font-weight:500;opacity:.75;margin-top:2px;">' + sous + '</div>' : '');
+    b.onclick = action; return b;
+  };
+  const zone = document.getElementById('planConfirmBoutons'); zone.innerHTML = '';
+  noms.forEach(n => zone.appendChild(btn('✅ Oui, avec ' + n.replace(/</g,'&lt;'), '', '#192438', '#fff', () => {
+    document.getElementById('planConfirmOverlay').style.display = 'none';
+    setPartenaire(nomCompletCollegue(n));
+  })));
+  zone.appendChild(btn('✏️ Non, ce n\'est pas ça', 'Je choisis avec qui je travaille, ou seul', '#fff', '#192438', ouvrirChoixPartenaire));
+  document.getElementById('planConfirmOverlay').style.display = 'flex';
 }
 
 async function loadAgentsList() {
@@ -2810,7 +3072,18 @@ function renderAgentsListsOld() {
   if (el2) el2.innerHTML = html;
 }
 
+// Journal du jour des partenaires (changements en cours de journée, mode seul compris)
+function cleJournalPartenaires(){ return 'partjour_'+partenaireKey().replace('partenaire_',''); }
+function journalPartenaires(){ try{ return JSON.parse(localStorage.getItem(cleJournalPartenaires())||'[]'); }catch(e){ return []; } }
+function noterPartenaire(nom){
+  const j=journalPartenaires(), n=(nom&&nom!=='seul')?nom:'Seul';
+  if(j.length && j[j.length-1].nom===n) return;
+  const d=new Date(); j.push({nom:n, h:String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')});
+  try{ localStorage.setItem(cleJournalPartenaires(), JSON.stringify(j)); }catch(e){}
+}
+
 function setPartenaire(nom) {
+  noterPartenaire(nom);
   currentPartenaire = nom;
   localStorage.setItem(partenaireKey(), nom);
   document.getElementById('partenaireOverlay').style.display = 'none';
@@ -2893,6 +3166,33 @@ async function activerNotifications(){
   }catch(e){ showError('⚠️ Activation impossible : '+(e.message||e)); }
 }
 
+// ── DIAGNOSTIC NOTIFICATIONS : ouvrir agent.html?testpush ──
+async function testerPush(){
+  const box=document.createElement('div');
+  box.style.cssText='margin:10px 14px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid #E0D9CE;font-size:13px;line-height:1.5;color:#192438';
+  box.innerHTML='<b>Test des notifications</b><div id="tpRes">⏳ Test en cours…</div>';
+  const hdr=document.querySelector('.app-header'); (hdr&&hdr.parentNode?hdr.parentNode.insertBefore(box,hdr.nextSibling):document.body.prepend(box));
+  const out=t=>{ document.getElementById('tpRes').innerHTML=t; };
+  const L=[];
+  try{
+    L.push('Permission du téléphone : <b>'+(('Notification' in window)?Notification.permission:'non disponible')+'</b>');
+    if('Notification' in window && Notification.permission==='granted'){ try{ await _abonner(); L.push('Abonnement de cet appareil : <b>OK</b>'); }catch(e){ L.push('Abonnement de cet appareil : <b>échec</b> ('+(e.message||e)+')'); } }
+    const s=(await sb.auth.getSession()).data.session;
+    const r=await fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify({type:'test'})});
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok||j.erreur){ L.push('Serveur : <b style="color:#DC2626">erreur</b> — '+(j.erreur||('code '+r.status)));
+      if(j.raison) L.push('Raison : <b>'+j.raison+'</b>'); }
+    else{
+      L.push('Appareils enregistrés pour ce compte : <b>'+j.abonnements+'</b>');
+      L.push('Notifications acceptées par Google : <b>'+j.envoyes+'</b>');
+      if(j.abonnements===0) L.push('➡️ Aucun appareil : appuie sur « Activer » dans le bandeau jaune.');
+      else if(j.envoyes===0) L.push('➡️ <b style="color:#DC2626">Refusé par le service de notifications</b> : clé VAPID probablement différente entre Vercel et le code, ou abonnement périmé.');
+      else L.push('➡️ Le serveur a bien envoyé. Si rien n\'arrive sur le téléphone, le blocage est dans les réglages du téléphone (notifications de Chrome / d\'AppSac, économie de batterie).');
+    }
+  }catch(e){ L.push('<b style="color:#DC2626">Erreur</b> : '+(e.message||e)); }
+  out(L.join('<br>'));
+}
+
 // ── DECONNEXION ──
 async function deconnexion(){
   if(!confirm('Se déconnecter ?'))return;
@@ -2945,11 +3245,12 @@ async function initAccesRedaction(){
   }
 
   agentName=[profile.prenom,profile.nom].filter(Boolean).join(' ')||currentUser.email.split('@')[0];
-  if(['chef','admin'].includes(profile.role)){const br=document.getElementById('btnRetourMenu'); if(br) br.style.display='';}
+  agentPrenom=profile.prenom||agentName.split(' ')[0];
+  estChefAdmin=['chef','admin'].includes(profile.role); majBoutonRetour();
   document.getElementById('agentNameDisplay').textContent=agentName;
   await checkPartenaireOverlay();
   initAccesRedaction();
-  loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); initPush(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); } },60000);
+  loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); initPush(); if(/[?&]testpush/.test(location.search)) testerPush(); setInterval(()=>{ if(!document.hidden){ loadMissions(); majBadgeSuivi(); chargerDepotsBinome(); } },60000);
 
   // Date en français : "Sam. 28 novembre 2026"
   const now = new Date();
