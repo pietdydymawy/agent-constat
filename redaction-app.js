@@ -207,6 +207,23 @@ drafts.forEach(d=>{if(!d.mat)d.mat='statio';d.qual=qualMigre(d.qual);if(!d.photo
 const saveDrafts=()=>{try{localStorage.setItem(K_DRAFTS,JSON.stringify(drafts));return true}catch(e){toast('Mémoire du téléphone pleine : supprimez des brouillons ou des photos');return false}};
 let CFG={codeStatio:'',initiales:'',nomPV:'',nomsPV:{},next:{statio:1,rgp:1,env:1}};
 try{const c=JSON.parse(localStorage.getItem(K_CFG)||'{}');CFG=Object.assign(CFG,c);CFG.next=Object.assign({statio:1,rgp:1,env:1},c.next||{})}catch(e){}
+/* Constat en cours (Martin, 18/12) : gardé à chaque saisie pour le reprendre après une fausse manœuvre
+ * (appli fermée, retour arrière, « Mes constats » sans enregistrer). Effacé à l'enregistrement ou sur demande. */
+const K_ENCOURS='appsac-redac-test-encours-'+uid;
+let ENCOURS=null;try{ENCOURS=JSON.parse(localStorage.getItem(K_ENCOURS)||'null')}catch(e){}
+/* Second passage (Martin, 18/12) : pour lever le doute « chargement / déchargement », l'agent repasse et note l'heure.
+ * Infractions concernées par défaut : panneaux E1, E3, E9…, ligne jaune, zone de rencontre, zone piétonne ;
+ * l'agent étend ou réduit la liste dans « Mes réglages ». Un rappel est donné 10 min après la photo principale. */
+const P2_DEFAUT=['e1','e1_riviere','e1_pompe','e3','e9_30min','e9f_barge','lignes_jaunes','zone_rencontre','zone_pietonne'];
+const listeP2=()=>Array.isArray(CFG.p2)?CFG.p2:P2_DEFAUT;
+const estP2=d=>!!d&&d.mat==='statio'&&listeP2().includes(d.type);
+const RAPPEL_MIN=10;
+const heureTxt=h=>String(h||'').replace(':','h');
+// Phrase PROPOSÉE (pas dans les modèles : à valider par la hiérarchie, D-23) ; ajoutée seulement si l'agent coche.
+const phraseP2=d=>d&&d.heure2&&d.p2Phrase?`Lors d’un second passage à ${heureTxt(d.heure2)}, le véhicule se trouvait toujours au même endroit.`:'';
+const K_RAPPELS='appsac-redac-test-rappels-'+uid;
+let RAPPELS=[];try{RAPPELS=JSON.parse(localStorage.getItem(K_RAPPELS)||'[]')}catch(e){}
+const saveRappels=()=>{try{localStorage.setItem(K_RAPPELS,JSON.stringify(RAPPELS))}catch(e){}};
 /* Journal d'utilisation (sur l'appareil) : pour mesurer l'intérêt de l'application.
    Aucune donnée sur les contrevenants : ni plaque, ni nom, ni adresse ; seulement des événements et des durées. */
 const K_LOG='appsac-redac-test-journal-'+uid, K_LOGQ='appsac-redac-test-journal-envoi-'+uid;
@@ -217,7 +234,9 @@ function journal(evt,d,extra){
   const e=l[l.length-1];
   // copie ANONYME sur le serveur (SQL-37) : ni agent, ni constat, ni contrevenant ; envoyée plus tard si hors connexion
   const q=JSON.parse(localStorage.getItem(K_LOGQ)||'[]');
-  q.push({p_evenement:e.evenement,p_matiere:e.matiere||null,p_infraction:e.infraction||null,p_minutes:e.minutes_depuis_creation===''?null:e.minutes_depuis_creation,p_photos:e.photos===''?null:Math.min(5,e.photos),
+  // CHECK de SQL-37 : infraction en [a-z0-9_] ; les infractions tirées d'un modèle (« m|rgp|Famille ») sont envoyées comme « modele »
+  const inf=/^[a-z0-9_]{1,40}$/.test(e.infraction||'')?e.infraction:e.infraction?'modele':null;
+  q.push({p_evenement:e.evenement,p_matiere:e.matiere||null,p_infraction:inf,p_minutes:e.minutes_depuis_creation===''?null:e.minutes_depuis_creation,p_photos:e.photos===''?null:Math.min(5,e.photos),
    p_signe:typeof e.signe==='boolean'?e.signe:null,p_zoom:typeof e.zoom_plaque==='boolean'?e.zoom_plaque:null,p_plaque:e.resultat||null,p_plaque_gardee:typeof e.plaque_lue_conservee==='boolean'?e.plaque_lue_conservee:null});
   while(q.length>500)q.shift();localStorage.setItem(K_LOGQ,JSON.stringify(q));envoyerJournal();
  }catch(e){}
@@ -226,7 +245,10 @@ let ENVOI=false;
 async function envoyerJournal(){
  if(ENVOI||!navigator.onLine)return;ENVOI=true;
  try{let q=JSON.parse(localStorage.getItem(K_LOGQ)||'[]');
-  while(q.length){const {error}=await sb.rpc('appsac_journal_usage_ajouter',q[0]);if(error)break;q.shift();localStorage.setItem(K_LOGQ,JSON.stringify(q))}
+  while(q.length){const x=Object.assign({},q[0]);if(x.p_infraction&&!/^[a-z0-9_]{1,40}$/.test(x.p_infraction))x.p_infraction='modele'; // anciennes lignes en file
+   const {error}=await sb.rpc('appsac_journal_usage_ajouter',x);
+   // ligne refusée par un contrôle de la base (23514, 22P02…) : écartée, sinon elle bloquerait toutes les suivantes
+   if(error){if(/^(23|22)/.test(String(error.code||'')))q.shift();else break}else q.shift();localStorage.setItem(K_LOGQ,JSON.stringify(q))}
  }catch(e){}finally{ENVOI=false}
 }
 function exportJournal(){
@@ -240,7 +262,7 @@ function exportJournal(){
  const syn=[['Période',`${fr(l[0].quand.slice(0,10))} → ${fr(l[l.length-1].quand.slice(0,10))}`],['Constats commencés',par.constat_cree||0],['Word produits',par.word_produit||0],['Durée moyenne création → Word (min)',moy],
   ['Lectures de plaque lancées',lus.length],['Plaques proposées',lus.filter(e=>e.resultat==='proposee').length],['Plaques lues gardées telles quelles dans le Word',ok],['Plaques lues puis corrigées',ko],['Exports Excel',par.excel_exporte||0]];
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Indicateur','Valeur'],...syn]),'Synthèse');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(l),'Journal');
- telecharger(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`journal-redaction-${today()}.xlsx`);
+ sauver([{blob:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:MIME.xlsx}),nom:`journal-redaction-${today()}.xlsx`,dossier:'appsac-exports'}]);
 }
 const saveCfg=()=>{try{localStorage.setItem(K_CFG,JSON.stringify(CFG))}catch(e){}};
 const lastBinome=()=>{try{return localStorage.getItem(K_BIN)||''}catch(e){return ''}};
@@ -292,7 +314,169 @@ function steps(d){
 }
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
-function go(v,extra){Object.assign(S,{view:v},extra||{});render();window.scrollTo(0,0)}
+function go(v,extra){Object.assign(S,{view:v,confirmDel:''},extra||{});render();window.scrollTo(0,0)}
+const hm=t=>{const x=new Date(t);return `${pad(x.getHours())}:${pad(x.getMinutes())}`};
+
+/* ── Constat en cours : mémorisé à chaque saisie (voir K_ENCOURS) ── */
+let T_MEMO=null;
+function memoEnCours(){
+ clearTimeout(T_MEMO);T_MEMO=null;
+ const d=S.d;if(!d||!['wizard','infraction','variante'].includes(S.view))return;
+ if(!d.type&&!(d.photos||[]).length)return; // constat à peine ouvert : rien à reprendre
+ const x=drafts.find(y=>y.id===d.id);
+ if(x&&JSON.stringify(x)===JSON.stringify(d)){if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===d.id)oublierEnCours();return}
+ ENCOURS={d:clone(d),view:S.view,step:S.step,fam:S.fam||'',quand:Date.now()};
+ try{localStorage.setItem(K_ENCOURS,JSON.stringify(ENCOURS))}catch(e){}
+}
+const memoBientot=()=>{clearTimeout(T_MEMO);T_MEMO=setTimeout(memoEnCours,400)};
+function oublierEnCours(){ENCOURS=null;try{localStorage.removeItem(K_ENCOURS)}catch(e){}}
+function reprendreEnCours(){
+ if(!ENCOURS||!ENCOURS.d)return;const d=clone(ENCOURS.d),v=ENCOURS.view==='wizard'?'wizard':d.type?'wizard':'infraction';
+ go(v,{d,step:v==='wizard'?Math.min(ENCOURS.step||0,steps(d).length-1):0,fam:ENCOURS.fam||'',geo:null});toast('Constat repris là où vous l\'aviez laissé');
+}
+/* Photos d'un brouillon supprimé : effacées de l'appareil si aucun autre constat ne les utilise. */
+async function oterPhotosOrphelines(d){
+ if(!window.AppSacWord)return;const gardees=new Set();
+ drafts.concat(ENCOURS&&ENCOURS.d?[ENCOURS.d]:[],S.d?[S.d]:[]).forEach(x=>(x.photos||[]).forEach(p=>p.hash&&gardees.add(p.hash)));
+ for(const p of (d.photos||[]))if(p.hash&&!gardees.has(p.hash)){try{await AppSacWord.Stock.oter('photos',uid+'|'+p.hash)}catch(e){}}
+}
+
+/* ── Rappel du second passage. L'appli doit rester ouverte (ou être rouverte) : un site web ne peut pas
+ * sonner téléphone verrouillé sans serveur. Le rappel s'affiche dès le retour dans l'appli s'il est passé. ── */
+const rappelDe=id=>RAPPELS.find(r=>r.id===id);
+function planifierRappel(d){
+ let dep=Date.now();const p=d.photos&&d.photos[0];
+ if(p&&p.date&&p.heure){const t=new Date(`${p.date}T${p.heure}:00`).getTime();if(t&&t<=Date.now()&&Date.now()-t<3600000)dep=t}
+ const due=Math.max(dep+RAPPEL_MIN*60000,Date.now()+30000);
+ RAPPELS=RAPPELS.filter(r=>r.id!==d.id);RAPPELS.push({id:d.id,due,fait:false});saveRappels();
+ try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
+ // notification système (Android) : passe par le service worker de l'appli, enregistré ici s'il ne l'est pas encore
+ try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r||navigator.serviceWorker.register('sw.js')).catch(()=>{})}catch(e){}
+ armerRappels();return due;
+}
+function annulerRappel(id){RAPPELS=RAPPELS.filter(r=>r.id!==id);saveRappels();armerRappels()}
+let T_RAPPEL=null;
+function armerRappels(){clearTimeout(T_RAPPEL);const n=RAPPELS.filter(r=>!r.fait).sort((a,b)=>a.due-b.due)[0];if(n)T_RAPPEL=setTimeout(verifierRappels,Math.max(1000,Math.min(n.due-Date.now(),60000)))}
+function constatDe(id){id=+id;if(S.d&&S.d.id===id)return S.d;if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===id)return ENCOURS.d;return drafts.find(x=>x.id===id)||null}
+const lieuTxt=d=>[[d.rue,d.num].filter(Boolean).join(' '),d.ville].filter(Boolean).join(', ');
+const resumeRappel=d=>[titreD(d),lieuTxt(d)||'adresse à compléter',d.plaque?plaqueD(d):''].filter(Boolean).join(' · ');
+async function verifierRappels(){
+ const now=Date.now();let neuf=false;
+ for(const r of RAPPELS){if(r.fait||r.due>now)continue;r.fait=true;neuf=true;const d=constatDe(r.id);if(!d||d.heure2)continue;
+  try{if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+   const o={body:resumeRappel(d),tag:'p2-'+r.id,renotify:true,requireInteraction:true,icon:'icon-192.png',data:{url:'redaction.html?rappel='+r.id}};
+   if(reg)await reg.showNotification('Second passage à faire',o);else new Notification('Second passage à faire',o)}}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+ }
+ if(neuf){saveRappels();render()}
+ armerRappels();
+}
+function bandeauxRappel(){
+ return RAPPELS.filter(r=>r.fait&&!r.vu).map(r=>{const d=constatDe(r.id);if(!d||d.heure2)return '';const ici=S.view==='wizard'&&S.d&&S.d.id===r.id;
+  return `<div class="note n-warn" role="alert" style="margin:10px 14px 0;display:flex;gap:8px;align-items:center"><div style="flex:1">⏰ <b>Second passage à faire</b> (${RAPPEL_MIN} min écoulées)<br>${esc(resumeRappel(d))}</div><button class="btn bp" style="flex:0 0 auto;min-height:38px" data-rappelopen="${esc(r.id)}">${ici?'Noter l\'heure':'Ouvrir'}</button><button class="btn bs2" style="flex:0 0 auto;min-height:38px" data-rappelvu="${esc(r.id)}">OK</button></div>`}).join('');
+}
+function ouvrirConstat(id,etape){
+ id=+id;let d=null;
+ if(S.d&&S.d.id===id)d=S.d;else if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===id)d=clone(ENCOURS.d);else{const x=drafts.find(y=>y.id===id);if(x)d=clone(x)}
+ if(!d){toast('Constat introuvable sur cet appareil');return}
+ const ST=steps(d),k=etape?ST.indexOf(etape):-1;go('wizard',{d,step:k>=0?k:ST.length-1,geo:null});
+}
+
+/* ── Photo principale (Martin, 18/12 : « dans tous les cas ») : date, heure et lieu des faits en sont repris.
+ * Lieu : position GPS enregistrée dans la photo ; à défaut, pour une photo qui vient d'être prise, position de
+ * l'appareil. Seules les coordonnées partent vers le service d'adresse (OpenStreetMap), jamais la photo. ── */
+function positionAppareil(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('indisponible'));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),rej,{enableHighAccuracy:true,timeout:15000,maximumAge:30000})})}
+async function adresseDe(lat,lon){
+ const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${(+lat).toFixed(6)}&lon=${(+lon).toFixed(6)}&format=json&accept-language=fr&zoom=18`);
+ const a=(await r.json()).address||{};return {rue:a.road||a.pedestrian||a.footway||a.square||'',num:a.house_number||'',ville:a.village||a.suburb||a.town||a.city||''};
+}
+const villeConnue=v=>VILLES.find(x=>x.toLowerCase()===String(v||'').toLowerCase());
+async function appliquerPhotoPrincipale(d){
+ const p=d.photos&&d.photos[0];if(!p)return;const dits=[];
+ if(p.date&&p.heure){d.date=p.date;d.heure=p.heure;dits.push('date et heure')}
+ let pos=p.lat!=null&&p.lon!=null?{lat:p.lat,lon:p.lon,src:'photo'}:null;
+ if(!pos&&p.recente){try{pos=Object.assign(await positionAppareil(),{src:'appareil'})}catch(e){}}
+ if(pos){try{const a=await adresseDe(pos.lat,pos.lon);
+   if(a.rue){d.rue=a.rue;d.num=a.num||'';const v=villeConnue(a.ville);if(v)d.ville=v;d.lieuSource=pos.src;dits.push('lieu')}}
+  catch(e){d.lieuSource='';if(S.d===d)toast('Service d\'adresse injoignable : saisissez le lieu')}}
+ else d.lieuSource='';
+ if(S.d===d&&S.view==='wizard'){render();memoEnCours()}
+ if(dits.length&&S.d===d)toast(`${cap(dits.join(' et '))} repris de la photo principale : vérifiez`);
+}
+
+/* ── Enregistrement des fichiers (Martin, 18/12 : proposer le chemin) : sur PC (Chrome, Edge), la fenêtre
+ * « Enregistrer sous » s'ouvre dans le dernier dossier utilisé. Sinon (téléphone, Firefox, Safari) : téléchargement. ── */
+const PICKER=typeof window.showSaveFilePicker==='function';
+const MIME={docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',zip:'application/zip',jpg:'image/jpeg',png:'image/png',txt:'text/plain'};
+async function enregistrerSous(f){
+ if(!PICKER){telecharger(f.blob,f.nom);return 'telecharge'}
+ const ext=(f.nom.match(/\.([a-z0-9]+)$/i)||[])[1]||'';
+ try{
+  const h=await window.showSaveFilePicker({id:f.dossier||'appsac-redaction',suggestedName:f.nom,types:MIME[ext.toLowerCase()]?[{description:ext.toUpperCase(),accept:{[MIME[ext.toLowerCase()]]:['.'+ext.toLowerCase()]}}]:undefined});
+  const w=await h.createWritable();await w.write(f.blob);await w.close();toast(`Enregistré : ${h.name}`);return 'ok';
+ }catch(e){if(e&&e.name==='AbortError')return 'annule';if(e&&(e.name==='SecurityError'||e.name==='NotAllowedError'))return 'geste';telecharger(f.blob,f.nom);return 'telecharge'}
+}
+/* Plusieurs fichiers, ou fenêtre refusée faute de clic récent : une petite fenêtre propose « Enregistrer sous… » pour chacun. */
+async function sauver(fichiers){
+ const reste=[];
+ for(const [k,f] of fichiers.entries()){if(k===0){const r=await enregistrerSous(f);if(r==='geste')reste.push(f)}else reste.push(f)}
+ if(!reste.length)return;
+ if(!PICKER){reste.forEach((f,k)=>setTimeout(()=>telecharger(f.blob,f.nom),600*k));return}
+ const ov=document.createElement('div');ov.id='savebox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px';
+ ov.innerHTML=`<div class="card" style="max-width:440px;width:100%"><div style="font-weight:800;font-size:15px;margin-bottom:6px">Fichier(s) prêt(s)</div><p class="lead">Choisissez où enregistrer chaque fichier.</p>${reste.map((f,k)=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><div style="flex:1;font-size:13px;word-break:break-all">${esc(f.nom)}</div><button class="btn bp" style="flex:0 0 auto" data-sv="${k}">Enregistrer sous…</button></div>`).join('')}<button class="btn bs2" id="svclose" style="width:100%;margin-top:14px">Fermer</button></div>`;
+ document.body.appendChild(ov);
+ ov.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+  if(b.id==='svclose'){ov.remove();return}
+  const f=reste[+b.dataset.sv];const r=await enregistrerSous(f);if(r==='ok'||r==='telecharge'){b.textContent='Enregistré ✓';b.disabled=true;if([...ov.querySelectorAll('[data-sv]')].every(x=>x.disabled))setTimeout(()=>ov.remove(),700)}});
+}
+
+/* ── Import RN / DIV / BCE depuis une capture d'écran (Martin, 18/12) : lecture sur l'appareil (import-capture.js),
+ * proposition champ par champ, rien n'est appliqué sans clic. La capture n'est pas gardée. ── */
+const URL_BCE='https://economie.fgov.be/fr/themes/entreprises/banque-carrefour-des/services-pour-tous/consultation-et-recherche-de/banque-carrefour-des';
+const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNaiss','Date de naissance'],['pRN','N° de registre national'],['pRue','Rue'],['pNumA','N°'],['pVille','Code postal et localité'],['plaque','Immatriculation'],['marque','Marque'],['bceNum','N° d\'entreprise'],['bceNom','Dénomination'],['bceForme','Forme légale']];
+function ouvrirImport(){
+ if(!window.AppSacImport){toast('Module d\'import non chargé');return}
+ const d=S.d;const ov=document.createElement('div');ov.id='impbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9998;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+ ov.innerHTML=`<div class="card" style="max-width:520px;width:100%"><div style="font-weight:800;font-size:15px">Importer depuis une capture d'écran</div>
+  <p class="lead" style="margin-top:4px">Registre national, DIV ou BCE. Sur PC : faites la capture (Windows + Maj + S) puis <b>collez-la ici (Ctrl + V)</b>, ou choisissez le fichier. La lecture se fait sur cet appareil ; la capture n'est ni envoyée ni gardée.</p>
+  <label class="fill" for="impf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Choisir une ou plusieurs captures</label><input type="file" id="impf" accept="image/*" multiple style="display:none">
+  <div id="impres"></div><button class="btn bs2" id="impclose" style="width:100%;margin-top:10px">Fermer</button></div>`;
+ document.body.appendChild(ov);
+ const res=ov.querySelector('#impres');let champs={};
+ const fermer=()=>{document.removeEventListener('paste',colle);ov.remove()};
+ async function lire(blobs){
+  if(!blobs.length)return;res.innerHTML='<div class="note n-info">Lecture en cours… <span id="impp"></span><br><span style="font-size:11.5px">La première fois, le module de lecture et le dictionnaire français se téléchargent (quelques Mo).</span></div>';
+  try{const t=await AppSacImport.lireImages(blobs,x=>{const e=ov.querySelector('#impp');if(e)e.textContent=Math.round(x*100)+' %'});const a=AppSacImport.analyser(t);champs=a.champs;afficher(a,t)}
+  catch(err){res.innerHTML=`<div class="note n-warn">Lecture impossible : ${esc(err&&err.message||err)}</div>`}
+ }
+ function afficher(a,t){
+  const ks=LIB_IMP.filter(([k])=>champs[k]);
+  res.innerHTML=(ks.length?`<div class="lbl" style="margin-top:6px">Champs lus${a.type?' ('+({rn:'registre national',div:'DIV',bce:'BCE'})[a.type]+')':''} : relisez, corrigez, cochez</div>
+   ${ks.map(([k,l])=>{const cur=d[k]||'';const ok=!cur||cur===champs[k];return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" data-impk="${k}" ${ok?'checked':''} style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)" aria-label="Utiliser ${esc(l)}"><div style="flex:1"><label style="font-size:11.5px;font-weight:700" for="imp_${k}">${esc(l)}</label><input type="${k==='pNaiss'?'date':'text'}" id="imp_${k}" data-impv="${k}" value="${esc(champs[k])}" style="min-height:38px;padding:6px 10px;font-size:15px">${cur&&cur!==champs[k]?`<div style="font-size:11px;color:var(--orange)">Actuel : ${esc(cur)}</div>`:''}</div></div>`}).join('')}
+   ${a.notes.map(n=>`<div class="note n-warn">${esc(n)}</div>`).join('')}
+   <button class="btn bp" id="impok" style="width:100%;margin-top:6px">Utiliser les champs cochés</button>`
+   :'<div class="note n-warn">Aucun champ reconnu. Recadrez la capture sur la fiche (nom, adresse, numéros) et réessayez, ou recopiez à la main.</div>')
+   +`<details style="margin-top:8px"><summary style="font-size:12px;color:var(--muted);cursor:pointer">Texte lu (pour copier-coller)</summary><textarea readonly rows="6" style="font-size:12px;margin-top:6px">${esc(t)}</textarea></details>`;
+ }
+ function colle(e){const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type));if(fs.length){e.preventDefault();lire(fs)}}
+ document.addEventListener('paste',colle);
+ ov.addEventListener('change',e=>{if(e.target.id==='impf')lire([...e.target.files])});
+ ov.addEventListener('input',e=>{const k=e.target.dataset.impv;if(k){champs[k]=e.target.value;const c=ov.querySelector(`[data-impk="${k}"]`);if(c)c.checked=true}});
+ ov.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+  if(b.id==='impclose')return fermer();
+  if(b.id==='impok'){const pris=[...ov.querySelectorAll('[data-impk]:checked')].map(x=>x.dataset.impk);appliquerImport(d,champs,pris);fermer();render();memoEnCours();toast(`${pris.length} champ(s) repris de la capture : vérifiez`)}
+ });
+}
+function appliquerImport(d,c,ks){
+ const im=infD(d)||{},extras=(im.champs||[]).filter(x=>!CHAMPS_CONNUS.has(x));
+ for(const k of ks){const v=String(c[k]||'').trim();if(!v)continue;
+  if(k==='plaque'){d.plaque=plaqueNue(v);d.plaqueBrut=false}else d[k]=v;
+  // champs « entreprise » propres à un modèle (variantes entreprise à venir)
+  if(k==='bceNum'){const x=extras.find(f=>/entreprise|bce|tva/i.test(f)&&/num|n_|n°/i.test(f));if(x){d.extra=Object.assign({},d.extra,{[x]:v})}}
+  if(k==='bceNom'){const x=extras.find(f=>/d[ée]nomination|soci[ée]t[ée]|raison/i.test(f));if(x){d.extra=Object.assign({},d.extra,{[x]:v})}}
+ }
+ if(!im.modele&&(ks.includes('pRue')||ks.includes('pVille')))d.pAdresse=[[d.pRue,d.pNumA].filter(Boolean).join(' '),d.pVille].filter(Boolean).join(', ');
+}
 
 /* ── Contrôles ── */
 const PLAQ_WARN='Format non reconnu (belge 1-ABC-123, français AB-123-CD). Vérifiez, ou passez en « Brut » pour une plaque étrangère.';
@@ -314,11 +498,18 @@ async function exifDate(file){
     const exPtr=rd(ifd0,0x8769); let e=null;
     if(exPtr){const exIfd=t+u32(exPtr+8); e=rd(exIfd,0x9003)||rd(exIfd,0x9004);}
     if(!e) e=rd(ifd0,0x0132);
-    if(!e) return null;
-    const off=t+u32(e+8); let s='';
-    for(let i=0;i<19;i++) s+=String.fromCharCode(buf.getUint8(off+i));
-    const m=s.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/);
-    return m?{date:`${m[1]}-${m[2]}-${m[3]}`,heure:`${m[4]}:${m[5]}`}:null;
+    const r={};
+    if(e){const off=t+u32(e+8); let s='';
+     for(let i=0;i<19;i++) s+=String.fromCharCode(buf.getUint8(off+i));
+     const m=s.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/);
+     if(m){r.date=`${m[1]}-${m[2]}-${m[3]}`;r.heure=`${m[4]}:${m[5]}`}}
+    // Position GPS de la prise de vue (Martin, 18/12 : le lieu est repris de la photo principale)
+    try{const gp=rd(ifd0,0x8825);
+     if(gp){const g=t+u32(gp+8),ref=tag=>{const x=rd(g,tag);return x?String.fromCharCode(buf.getUint8(x+8)):''};
+      const dms=tag=>{const x=rd(g,tag);if(!x)return null;const o=t+u32(x+8),q=k=>{const den=u32(o+k*8+4);return den?u32(o+k*8)/den:0};return q(0)+q(1)/60+q(2)/3600};
+      const la=dms(2),lo=dms(4);
+      if(la!=null&&lo!=null&&(la||lo)){r.lat=ref(1)==='S'?-la:la;r.lon=ref(3)==='W'?-lo:lo}}}catch(x){}
+    return r.date||r.lat!=null?r:null;
    }
    if((mk&0xFF00)!==0xFF00) break;
    o+=2+len;
@@ -343,15 +534,26 @@ const rolePhoto=(d,k)=>d.depuisSignalement&&k<2?ROLE_PHOTO[k]:(d.mat==='statio'&
 const thumbOk=u=>/^data:image\/jpeg;base64,/.test(u||'');
 
 /* ── Écrans ── */
+/* Accueil (Martin, 18/12) : les boutons de paramétrage passent en haut, avant la liste ; chaque brouillon a sa croix
+ * de suppression, confirmée dans la liste ; un constat en cours non enregistré est proposé à la reprise. */
+const titreD=d=>(infD(d)||{titre:'Infraction à choisir'}).titre;
+const enCoursAReprendre=()=>{if(!ENCOURS||!ENCOURS.d)return false;const x=drafts.find(y=>y.id===ENCOURS.d.id);return !x||JSON.stringify(x)!==JSON.stringify(ENCOURS.d)};
+function confirmeHtml(t,s,oui,non){return `<div class="card" style="border-color:#F5C2C2;background:var(--red-light)"><div style="font-weight:700;font-size:14px">${t}</div><div style="font-size:12.5px;color:var(--muted);margin:2px 0 10px">${s}</div><div style="display:flex;gap:8px"><button class="btn bs2" ${non}>Annuler</button><button class="btn" style="background:var(--red);color:#fff" ${oui}>Supprimer</button></div></div>`}
 function redac(){
- const list=drafts.length?drafts.map(d=>{const i=infD(d)||{titre:'Infraction à choisir'};const c=completude(d);const m=MAT[d.mat]||MAT.statio;return `<button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(i.titre)}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button>`}).join('')
+ const list=drafts.length?drafts.map(d=>{const c=completude(d);const m=MAT[d.mat]||MAT.statio;
+  if(S.confirmDel===String(d.id))return confirmeHtml(`Supprimer « ${esc(titreD(d))}${d.numero?' '+esc(d.numero):''} » ?`,'Le brouillon et ses photos sont effacés de cet appareil. Cette action est définitive.',`data-delok="${esc(d.id)}"`,'data-delno="1"');
+  return `<div class="drow"><button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(titreD(d))}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button><button class="xdel" data-deldraft="${esc(d.id)}" aria-label="Supprimer ce brouillon" title="Supprimer ce brouillon">✕</button></div>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
- return `<div class="scr">
-  <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
-  <button class="pick" id="journal"><div><div class="t">Exporter mon journal d'utilisation</div><div class="s">Constats, Word produits, durées, lecture de plaque ; sans plaque ni nom</div></div></button>
-  ${drafts.length?`<button class="pick" id="xlsx"><div><div class="t">Exporter en Excel (publipostage)</div><div class="s">Une feuille par matière, créée sur l'appareil</div></div></button>`:''}
-  <button class="pick" data-go="modeles"><div><div class="t">Mes modèles Word et ma signature</div><div class="s">${MODELES.length?`${MODELES.length} modèle(s)`:'Aucun modèle'}${MA_SIG?' · signature enregistrée':' · pas de signature'}</div></div><span class="chev">${ic('chev')}</span></button>
-  <details class="card" ${!CFG.codeStatio?'open':''}><summary class="lbl" style="cursor:pointer">Mes numéros de constat</summary>
+ const ec=enCoursAReprendre()?ENCOURS:null;
+ const bandeau=!ec?'':S.confirmDel==='encours'?confirmeHtml('Abandonner le constat en cours ?','Les saisies non enregistrées sont perdues.','data-delok="encours"','data-delno="1"')
+  :`<div class="card" style="border:2px solid var(--gold-dark);background:var(--orange-light)"><div class="lbl" style="color:#7A4B00">Constat en cours non enregistré</div><div style="font-weight:700">${esc(titreD(ec.d))}${ec.d.numero?' <span class="tag t-mut">'+esc(ec.d.numero)+'</span>':''}</div><div style="font-size:12px;color:var(--muted)">${esc(MAT[ec.d.mat]?MAT[ec.d.mat].nom:'')} · ${esc((ec.d.plaque&&plaqueD(ec.d))||ec.d.pNom||ec.d.rue||'—')} · ${(ec.d.photos||[]).length} photo(s) · dernière saisie à ${esc(hm(ec.quand))}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn bs2" id="ecdel" style="flex:0 0 auto">Abandonner</button><button class="btn bg" id="ecgo">Reprendre</button></div></div>`;
+ return `<div class="scr">${bandeau}
+  <div class="g3">
+   <button class="tile" data-go="modeles"><b>Modèles Word et signature</b><span>${MODELES.length?`${MODELES.length} modèle(s)`:'Aucun modèle'}${MA_SIG?' · signée':' · sans signature'}</span></button>
+   <button class="tile" id="xlsx"><b>Export Excel</b><span>Publipostage, une feuille par matière</span></button>
+   <button class="tile" id="journal"><b>Journal d'utilisation</b><span>Sans plaque ni nom</span></button>
+  </div>
+  <details class="card" ${!CFG.codeStatio?'open':''}><summary class="lbl" style="cursor:pointer">Mes réglages : numéros, second passage</summary>
    <div class="f" style="margin-top:8px"><label for="nomPV">Mon nom sur les PV</label><input type="text" id="nomPV" value="${esc(nomPV())}" placeholder="ex. Dupont J."></div>
    <div class="row" style="margin-top:8px"><div class="f"><label for="codeStatio">Code agent (stationnement)</label><input type="text" inputmode="numeric" id="codeStatio" value="${esc(CFG.codeStatio)}" placeholder="ex. 7"></div>
     <div class="f"><label for="initiales">Initiales (RGP / Env.)</label><input type="text" id="initiales" value="${esc(CFG.initiales||initialesDe(MOI))}" style="text-transform:uppercase"></div></div>
@@ -359,8 +561,13 @@ function redac(){
    ${['statio','rgp','env'].map(m=>`<div class="f"><label for="next_${m}">${MAT[m].nom} → <span id="ex_${m}">${esc(formatNumero(m,CFG.next[m]))}</span></label><input type="text" inputmode="numeric" id="next_${m}" value="${esc(CFG.next[m])}"></div>`).join('')}
    <button class="btn bs2" id="savecfg" style="width:100%">Enregistrer</button>
    <p class="lead" style="margin-top:8px">Version de test : compteur propre à ce téléphone. Dans la version finale, il sera tenu par le serveur (pas de doublon).</p>
+   <details style="margin-top:10px"><summary class="lbl" style="cursor:pointer">Infractions à second passage (rappel ${RAPPEL_MIN} min)</summary>
+    <p class="lead" style="margin-top:6px">Pour ces infractions, l'appli demande l'heure du second passage et vous le rappelle ${RAPPEL_MIN} minutes après la photo principale.</p>
+    ${parInf('statio').map(([k,i])=>`<label class="chk ${listeP2().includes(k)?'on':''}" style="padding:8px 10px;margin-bottom:6px"><input type="checkbox" data-p2="${k}" ${listeP2().includes(k)?'checked':''}><div><div class="t" style="font-size:13px">${esc(i.titre)}</div></div></label>`).join('')}
+   </details>
    ${drafts.length?'<button class="btn bs2" id="purge" style="width:100%;margin-top:8px;color:var(--red)">Effacer tous mes brouillons de test</button>':''}
   </details>
+  <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
  </div><div class="bar"><button class="btn bg" data-go="matiere">+ Nouveau constat</button></div>`}
 
 const parInf=mt=>Object.entries(INF).filter(([,i])=>i.mat===mt).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
@@ -498,10 +705,11 @@ function wizard(){
  const bars=ST.map((n,k)=>`<i class="${k<st?'done':k===st?'on':''}"></i>`).join('');
  let body='';
  if(nom==='Photos'){
-  body=`<div class="note n-info">Au moins <b>1 photo</b> de la preuve est obligatoire, jusqu'à ${MAX_PHOTOS}. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
+  body=`<div class="note n-info">${d.mat==='statio'?'Au moins <b>1 photo</b> de la preuve est obligatoire':'Photos de la preuve'}, jusqu'à ${MAX_PHOTOS}. La <b>photo principale</b> (la première) donne la date, l'heure et le lieu des faits. ${d.depuisSignalement?'Ajoutez d\'abord la photo du cas, puis la photo de l\'identifiant retrouvé dans le même sac.':''} Les photos restent sur cet appareil.</div>
   ${d.photos.map((p,k)=>`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(p.thumb)?`<img src="${esc(p.thumb)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:''}<div style="flex:1;font-size:12.5px"><b>${esc(rolePhoto(d,k))}</b><br>${p.date?`prise le ${esc(fr(p.date))} à ${esc(p.heure)} <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-usephoto="${k}">Utiliser comme date des faits</button>`:'<span style="color:var(--muted)">date de prise de vue absente</span>'}<br><span style="color:var(--muted);font-size:11px">Empreinte : ${esc((p.hash||'').slice(0,12))}…${p.px?` · ${esc(p.px)} (qualité d'origine)`:' · <b style="color:var(--orange)">qualité réduite : retirez et ajoutez à nouveau cette photo</b>'}</span>${d.mat==='statio'&&k>0?` <button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-mainphoto="${k}">Plaque arrière : mettre en grand</button>`:''} ${d.mat!=='statio'?` <select data-role="${k}" aria-label="Rôle de la photo ${k+1}" style="font-size:12px;padding:3px 4px;margin-top:4px">${ROLES_PH.map(([v,l])=>`<option value="${v}" ${rolePh(d,p,k)===v?'selected':''}>${v?l:'Rôle de la photo…'}</option>`).join('')}</select>`:''}<button class="hbtn" style="color:var(--navy);border-color:var(--border);background:var(--cream2)" data-zoomph="${k}">${zoomOk(d)&&d.zoomPlaque.hash===p.hash?'Refaire le zoom de plaque':'Zoom de la plaque'}</button></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delphoto="${k}" aria-label="Retirer la photo">✕</button></div>`).join('')}
   ${zoomOk(d)?`<div class="card" style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${thumbOk(d.zoomPlaque.thumb)?`<img src="${esc(d.zoomPlaque.thumb)}" alt="Zoom de la plaque" style="width:120px;max-height:72px;object-fit:contain;border-radius:6px;background:#eee">`:''}<div style="flex:1;font-size:12.5px"><b>Zoom de la plaque</b><br><span style="color:var(--muted);font-size:11.5px">Agrandi à côté de la photo principale dans le Word, recadré dans la photo d'origine (pas une nouvelle photo).</span></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delzoom" aria-label="Retirer le zoom">✕</button></div>`:''}
-  ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" multiple style="display:none">`:''}`;
+  ${d.photos.length<MAX_PHOTOS?`<label class="fill" for="ph" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Ajouter ${d.photos.length?(d.depuisSignalement&&d.photos.length===1?'la photo de l\'identifiant':'une photo'):d.depuisSignalement?'la photo du cas':'une photo de la preuve'} (${d.photos.length}/${MAX_PHOTOS})</label><input type="file" id="ph" accept="image/*" multiple style="display:none">`:''}
+  ${d.mat!=='statio'&&!d.photos.length?chkHtml('sansPhoto',!!d.sansPhoto,'Constat sans photo','Rare : en tant qu\'agent assermenté, votre constat fait foi (force probante). À cocher seulement si aucune photo n\'a pu être prise.'):''}`;
  }else if(nom==='Agents'){
   const opts=AGENTS.filter(a=>a!==MOI);
   if(d.agent2&&!opts.includes(d.agent2)) opts.unshift(d.agent2);
@@ -516,7 +724,8 @@ function wizard(){
   if(d.mat==='statio') body+=`<div class="lbl">Véhicule</div>${champPlaque(d)}
   <div class="f"><label for="marque">Marque</label><input type="text" id="marque" data-k="marque" value="${esc(d.marque)}" list="marques" autocomplete="off"><datalist id="marques">${MARQUES.map(m=>`<option value="${esc(m)}">`).join('')}</datalist></div>
   ${LECTURE_PLAQUE&&d.photos.length?`<button class="fill" id="ocr" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">${ic('cam')} Lire la plaque sur la photo principale (essai)</button>`:''}
-  <p class="lead" style="margin-top:6px">Lecture sur l'appareil, sans envoi de la photo. Le résultat est à vérifier avant de l'utiliser.</p>`;
+  ${LECTURE_PLAQUE?'<p class="lead" style="margin-top:6px">Lecture sur l\'appareil, sans envoi de la photo. Le résultat est à vérifier avant de l\'utiliser.</p>':''}
+  ${estP2(d)||d.heure2||d.p2Ouvert?blocP2(d):'<button class="fill" id="p2ouvre" style="margin-top:6px">+ Ajouter un second passage</button>'}`;
  }else if(nom==='Lieu'){
   const g=S.geo;
   body=`<button class="fill" id="geo" style="border-color:var(--blue);color:var(--blue)">📍 Proposer l'adresse d'après ma position</button>
@@ -524,7 +733,7 @@ function wizard(){
   <div class="f"><label for="ville">Ville / village</label><select id="ville" data-k="ville">${(VILLES.includes(d.ville)?VILLES:[d.ville,...VILLES]).map(v=>`<option ${d.ville===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
   <div class="f"><label for="rue">Rue</label><input type="text" id="rue" data-k="rue" value="${esc(d.rue)}"></div>
   <div class="row3"><div class="f"><label for="qual">Position</label><select id="qual" data-k="qual">${QUALS.map(v=>`<option value="${esc(v)}" ${d.qual===v?'selected':''}>${v||'(aucune)'}</option>`).join('')}</select></div><div class="f"><label for="num">N°</label><input type="text" id="num" data-k="num" value="${esc(d.num)}" inputmode="numeric"></div></div>
-  <div class="note n-info">La position n'est utilisée que si vous appuyez sur le bouton. L'adresse proposée doit toujours être confirmée.</div>`;
+  ${d.lieuSource?`<div class="note n-warn">Adresse reprise ${d.lieuSource==='photo'?'de la position GPS de la photo principale':'de la position de l\'appareil au moment de la photo principale'} : vérifiez la rue et le numéro.</div>`:d.photos.length?'<div class="note n-info">La photo principale ne contient pas de position : saisissez le lieu, ou utilisez le bouton ci-dessus.</div>':''}`;
  }else if(nom==='Dépôt'){
   const ph=r=>d.photos.map((p,k)=>rolePh(d,p,k)===r?k+1:0).filter(Boolean);
   body=`<div class="note n-info">Décrivez le dépôt et l'endroit exact où le document personnel a été trouvé. Ces informations sont écrites dans la fiche du constat (photos exportées, « Copier la fiche ») et vous pourrez les ajouter aux constatations à l'étape suivante.</div>
@@ -547,7 +756,8 @@ function wizard(){
   const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c));
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   <a class="fill" href="${esc(URL_DIV)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);text-decoration:none">Ouvrir la DIV (nouvel onglet)</a>
-  <p class="lead" style="margin-top:4px">Connexion avec votre compte DIV. Copiez-collez ensuite les informations dans les champs ci-dessous : rien n'est lu ni envoyé automatiquement.</p>
+  <a class="fill" href="${esc(URL_BCE)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);text-decoration:none">Ouvrir la BCE (entreprises, nouvel onglet)</a>
+  ${boutonImport()}
   ${(i.champs||[]).includes('Plaque_DIV')?`<div class="lbl">Véhicule</div>${champPlaque(d)}`:''}
   <div class="lbl">${esc(i.personne)}</div>
   <div class="row"><div class="f" style="flex:0 0 34%"><label for="pCiv">Civilité</label><select id="pCiv" data-k="pCiv"><option value=""></option>${['Madame','Monsieur'].map(c=>`<option ${d.pCiv===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="f"><label for="pNaiss">Date de naissance</label><input type="date" id="pNaiss" data-k="pNaiss" value="${esc(d.pNaiss)}"></div></div>
@@ -555,13 +765,15 @@ function wizard(){
   <div class="row"><div class="f"><label for="pRue">Rue</label><input type="text" id="pRue" data-k="pRue" value="${esc(d.pRue!=null?d.pRue:d.pAdresse)}"></div><div class="f" style="flex:0 0 28%"><label for="pNumA">N°</label><input type="text" id="pNumA" data-k="pNumA" value="${esc(d.pNumA||'')}" placeholder="ex. 12/3"></div></div>
   <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
   <div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>
+  ${champsBce(d)}
   ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${extras.map(c=>`<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc((d.extra||{})[c]||'')}"></div>`).join('')}`:''}`;
  }else if(nom==='Personne'){
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
+  ${boutonImport()}
   <div class="lbl">${esc(i.personne||'Personne')}</div>
   <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
   <div class="f"><label for="pAdresse">Adresse</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
-  ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}`;
+  ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}${champsBce(d)}`;
  }else if(nom==='Constatations'&&i.modele){
   body=`<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester. Les mentions entre « » (ex. «Plaque_DIV») sont remplacées par vos saisies dans le Word.</div>
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
@@ -577,6 +789,7 @@ function wizard(){
    body=`<div class="card" style="margin-bottom:12px"><div class="lbl">Phrase du modèle</div>${esc(i.verbe||'avons constaté')} ${esc(i.constat).replace('{choix}','<b>'+esc((d.choix||{})[i.choix&&i.choix.k]||'…')+'</b>')}</div>`;
    if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
+  if(d.mat==='statio'&&d.heure2) body+=chkHtml('p2Phrase',!!d.p2Phrase,`Second passage à ${esc(heureTxt(d.heure2))} : véhicule toujours au même endroit`,'« Lors d’un second passage à '+esc(heureTxt(d.heure2))+', le véhicule se trouvait toujours au même endroit. » <span style="color:var(--orange)">(phrase proposée par l\'appli, à valider par la hiérarchie)</span>');
   if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
   if(texteReleves(d))body+=`<div class="card" style="margin:8px 0;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter ${i.statut==='a_integrer'?'à la constatation':'au complément'}</button></div>`;
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
@@ -590,18 +803,26 @@ function wizard(){
   <div class="scr">${['Faits','Lieu','Dépôt','Mégot','Personne'].includes(nom)?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
   <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
 }
+const boutonImport=()=>`<button class="fill" id="import" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture d'écran (RN, DIV, BCE)</button>`;
+const champsBce=d=>d.bceNum||d.bceNom?`<div class="lbl" style="margin-top:6px">Entreprise (BCE)</div><div class="row"><div class="f"><label for="bceNum">N° d'entreprise</label><input type="text" id="bceNum" data-k="bceNum" value="${esc(d.bceNum||'')}"></div><div class="f"><label for="bceForme">Forme légale</label><input type="text" id="bceForme" data-k="bceForme" value="${esc(d.bceForme||'')}"></div></div><div class="f"><label for="bceNom">Dénomination</label><input type="text" id="bceNom" data-k="bceNom" value="${esc(d.bceNom||'')}"></div>`:'';
+function blocP2(d){const r=rappelDe(d.id);
+ return `<div class="lbl" style="margin-top:10px">Second passage (doute chargement / déchargement)</div>
+ <div class="row"><div class="f"><label for="heure2">Heure du second passage</label><input type="time" id="heure2" data-k="heure2" value="${esc(d.heure2||'')}"></div><div class="f"><label>&nbsp;</label><button type="button" class="btn bs2" id="p2now">Maintenant</button></div></div>
+ ${d.heure2?'<p class="lead">La phrase du second passage se coche à l\'étape Constatations.</p>':r&&!r.fait?`<div class="note n-info" style="display:flex;gap:8px;align-items:center"><span style="flex:1">Rappel prévu à <b>${esc(hm(r.due))}</b> (${RAPPEL_MIN} min après la photo principale). Gardez l'appli ouverte : un téléphone verrouillé peut retarder le rappel.</span><button type="button" class="btn bs2" id="rapoff" style="flex:0 0 auto;min-height:36px">Annuler</button></div>`:`<button type="button" class="fill" id="rapon">Me rappeler le second passage dans ${RAPPEL_MIN} min</button>`}`}
 function chkHtml(k,on,t,s){return `<label class="chk ${on?'on':''}"><input type="checkbox" data-k="${k}" ${on?'checked':''}><div><div class="t">${t}</div><div class="s">${s}</div></div></label>`}
 
 /* ── Complétude : chaque point du modèle, avec lien « Corriger » ── */
 function completude(d){
  const i=infD(d)||{}, ST=steps(d), at=n=>ST.indexOf(n);
  const it=[];
- it.push([d.photos&&d.photos.length>0,'Au moins une photo de la preuve',d.photos&&d.photos.length?`${d.photos.length} photo(s)`:'Obligatoire',at('Photos')]);
+ const sansPh=d.mat!=='statio'&&!!d.sansPhoto&&!(d.photos||[]).length;
+ it.push([d.photos&&d.photos.length>0||sansPh,sansPh?'Constat sans photo (force probante)':'Au moins une photo de la preuve',d.photos&&d.photos.length?`${d.photos.length} photo(s)`:sansPh?'Choix de l\'agent':'Obligatoire',at('Photos')]);
  it.push([!!d.type,'Infraction choisie','','infraction']);
  it.push([!!d.date&&!!d.heure,'Date et heure des faits','',at('Faits')]);
  if(d.mat==='statio'){
   it.push([!!d.plaque,'Immatriculation',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Faits')]);
   it.push([!!d.marque,'Marque du véhicule','',at('Faits')]);
+  if(estP2(d))it.push([!!d.heure2,'Heure du second passage',d.heure2?(d.p2Phrase?'Phrase ajoutée aux constatations':'Phrase non cochée : absente du PV'):'Pour lever le doute chargement / déchargement',at('Faits'),!d.heure2||!d.p2Phrase]);
  }
  it.push([!!d.rue&&!!d.num,'Lieu complet (rue et n°)','',at('Lieu')]);
  if(d.mat!=='statio'){
@@ -609,9 +830,9 @@ function completude(d){
   if(i.modele&&(i.champs||[]).includes('Plaque_DIV'))it.push([!!d.plaque,'Immatriculation du véhicule',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Personne')]);
   if(i.modele){it.push([!i.absent,'Modèle Word présent sur cet appareil',i.absent?'Rechargez le modèle':'',null]);it.push([!!d.texteRelu&&!!d.constatModele,'Textes relus et adaptés','',at('Constatations')]);}
   if(estDepot(d)){const r=d.photos.map((p,k)=>rolePh(d,p,k));
-   it.push([r.includes('generale'),'Photo de la vue générale désignée','Menu sous la photo',at('Photos')]);
+   if(!sansPh)it.push([r.includes('generale'),'Photo de la vue générale désignée','Menu sous la photo',at('Photos')]);
    it.push([!!d.depNature,'Nature et composition du dépôt','',at('Dépôt')]);
-   if(!d.sansDocument){it.push([r.includes('document'),'Photo du document personnel désignée','Menu sous la photo',at('Photos')]);
+   if(!d.sansDocument){if(!sansPh)it.push([r.includes('document'),'Photo du document personnel désignée','Menu sous la photo',at('Photos')]);
     it.push([!!d.docType,'Type de document trouvé','',at('Dépôt')]);
     it.push([!!(d.docSac&&d.docPosSac&&d.docEndroit),'Sac, position dans le dépôt et endroit du document','',at('Dépôt')]);}
   }
@@ -638,7 +859,7 @@ function constatTexte(d){
  const i=infD(d)||{},libre=i.statut==='a_integrer';
  if(i.modele)return d.constatModele||'';
  const c=libre?(d.constatLibre||''):(i.choix?String(i.constat).replace('{choix}',(d.choix||{})[i.choix.k]||'…'):(i.constat||''));
- return [i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,',i.verbe||'avons constaté',c,confTxt(d),d.complement||''].filter(Boolean).join(' ');
+ return [i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,',i.verbe||'avons constaté',c,phraseP2(d),confTxt(d),d.complement||''].filter(Boolean).join(' ');
 }
 function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>d.conf[c.k]).map(c=>c.txt).join(' ')}
 function paper(d,brut){
@@ -661,7 +882,7 @@ function paper(d,brut){
   <p><b>${i.art?esc(i.art):Vv('','article à fournir par la hiérarchie')}</b></p>
   <p class="cit">${i.cit?i.cit:Vv('','citation à fournir')}</p>
   <h4>INFORMATIONS – CONSTATATIONS</h4>
-  <p>${esc(i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,')} ${esc(i.verbe||'avons constaté')} ${constat} ${esc(confTxt(d))}${cpl}</p>
+  <p>${esc(i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,')} ${esc(i.verbe||'avons constaté')} ${constat}${phraseP2(d)?' '+(brut?esc(phraseP2(d)):`<span class="c">${esc(phraseP2(d))}</span>`):''} ${esc(confTxt(d))}${cpl}</p>
   <h4>ANNEXE(S)</h4><p>Photographie(s) du véhicule en infraction</p>
   <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')} et transmis au Fonctionnaire Sanctionnateur de Tournai.</p>${sign}`;
  if(i.modele){const [ny,nm,nj]=(d.pNaiss||'').split('-');return `<h3>RAPPORT ADMINISTRATIF n° ${Vv(d.numero,'n° à attribuer')}</h3><div class="sub">${esc(MAT[d.mat].nom.toUpperCase())}</div>
@@ -704,8 +925,9 @@ function apercu(){
 
 function render(){
  const v=S.view;
- $('#view').innerHTML=v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():v==='variante'?variante():wizard();
+ $('#view').innerHTML=bandeauxRappel()+(v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():v==='variante'?variante():wizard());
  if(v==='infraction')filtrerInfractions();
+ memoBientot();
 }
 
 /* ── Lecture de plaque : l'agent encadre la plaque, la lecture se fait sur l'appareil ── */
@@ -877,10 +1099,10 @@ async function exportPhotos(d){
  // RGP / Env. : fiche texte jointe, pour copier-coller sur le PC
  if(d.mat!=='statio'&&fichiers.length)fichiers.push({nom:`${base}_fiche.txt`,blob:new Blob(['\uFEFF'+texteFiche(fiche)+'\r\n'],{type:'text/plain'})});
  if(!fichiers.length){toast('Aucune photo à exporter');return}
- if(fichiers.length===1)telecharger(fichiers[0].blob,fichiers[0].nom);
+ if(fichiers.length===1)await sauver([{blob:fichiers[0].blob,nom:fichiers[0].nom,dossier:'appsac-photos'}]);
  else{if(!window.JSZip){toast('Module zip non chargé');return}
   const z=new JSZip();for(const f of fichiers)z.file(f.nom,f.blob,{createFolders:false});
-  telecharger(await z.generateAsync({type:'blob',compression:'STORE'}),`${base}_photos.zip`)}
+  await sauver([{blob:await z.generateAsync({type:'blob',compression:'STORE'}),nom:`${base}_photos.zip`,dossier:'appsac-photos'}])}
  if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil).`);
  if(sansMeta.length)alert(`Photo(s) ${sansMeta.join(', ')} : format autre que JPEG, la fiche n'a pas pu y être écrite (elle reste dans le fichier ${base}_fiche.txt).`);
  toast(`${fichiers.length} fichier(s) : ${fichiers.map(f=>f.nom).join(', ')}`);
@@ -924,9 +1146,10 @@ async function exportWord(d){
   let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig,{photos:im.modele?{aLaSuite:true,hauteur:d.photosCompactes?2520000:3960000,zoom}:{zoom}}); // RGP / Env. : photos sous la signature (2 pages si possible)
   if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
-  telecharger(r.fichier,`${num||'constat-'+d.id}.docx`.replace(/[^\w.-]+/g,'-'));
   // courrier joint au modèle (ex. PMR invalide) : fichier séparé, pour que le PV tienne sur une feuille (Martin, 12/12)
-  if(r.courrier)setTimeout(()=>telecharger(r.courrier,`${num||'constat-'+d.id}-courrier.docx`.replace(/[^\w.-]+/g,'-')),600);
+  // « Enregistrer sous » dans le dernier dossier utilisé pour les Word (Martin, 18/12)
+  const nomW=`${num||'constat-'+d.id}`.replace(/[^\w.-]+/g,'-');
+  sauver([{blob:r.fichier,nom:nomW+'.docx',dossier:'appsac-word'}].concat(r.courrier?[{blob:r.courrier,nom:nomW+'-courrier.docx',dossier:'appsac-word'}]:[]));
   journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!zoom,points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):''});
   if(sig&&!r.signee)alert('La signature n\'a pas pu être placée dans ce modèle (ligne de signature introuvable). Signalez-le avec le nom du modèle.');
   toast((r.courrier?'PV + courrier séparé. ':'')+(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil')+(r.signee?' · signé':' · sans signature'));
@@ -996,7 +1219,7 @@ function exportExcel(){
  });
  if(!n){toast('Aucun brouillon à exporter');return}
  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
- telecharger(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`constats-essai-${today()}.xlsx`);
+ sauver([{blob:new Blob([out],{type:MIME.xlsx}),nom:`constats-essai-${today()}.xlsx`,dossier:'appsac-exports'}]);
 }
 
 /* ── Géolocalisation : seulement sur demande, proposition à valider ── */
@@ -1018,7 +1241,7 @@ function proposerAdresse(){
 /* ── Événements ── */
 function suivant(){
  const d=S.d, nom=steps(d)[S.step];
- if(nom==='Photos'&&!d.photos.length){toast('Ajoutez au moins une photo de la preuve');return}
+ if(nom==='Photos'&&!d.photos.length&&!(d.mat!=='statio'&&d.sansPhoto)){toast(d.mat==='statio'?'Ajoutez au moins une photo de la preuve':'Ajoutez une photo, ou cochez « Constat sans photo »');return}
  if(nom==='Photos'&&!d.type){go('infraction');return}
  go('wizard',{step:S.step+1});
 }
@@ -1032,17 +1255,39 @@ function lireCfgForm(){
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
+ if(t.closest('#savebox,#impbox'))return;
  if(t.dataset.go)return go(t.dataset.go);
+ if(t.dataset.deldraft){S.confirmDel=t.dataset.deldraft;return render()}
+ if(t.dataset.delno){S.confirmDel='';return render()}
+ if(t.dataset.delok){const id=t.dataset.delok;S.confirmDel='';
+  if(id==='encours'){const d=ENCOURS&&ENCOURS.d;oublierEnCours();if(d&&!drafts.some(x=>x.id===d.id)){annulerRappel(d.id);oterPhotosOrphelines(d)}render();return toast('Constat en cours abandonné')}
+  const d=drafts.find(x=>String(x.id)===id);if(!d)return render();
+  drafts=drafts.filter(x=>x!==d);saveDrafts();if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===d.id)oublierEnCours();annulerRappel(d.id);oterPhotosOrphelines(d);render();return toast('Brouillon supprimé')}
+ if(t.id==='ecgo')return reprendreEnCours();
+ if(t.id==='ecdel'){S.confirmDel='encours';return render()}
+ if(t.dataset.rappelopen)return ouvrirConstat(t.dataset.rappelopen,'Faits');
+ if(t.dataset.rappelvu){const r=rappelDe(+t.dataset.rappelvu);if(r){r.vu=true;saveRappels()}return render()}
+ if(t.id==='p2ouvre'){S.d.p2Ouvert=true;return render()}
+ if(t.id==='p2now'){S.d.heure2=nowT();annulerRappel(S.d.id);render();return toast('Heure du second passage notée : vérifiez-la')}
+ if(t.id==='rapon'){const due=planifierRappel(S.d);render();return toast(`Rappel du second passage à ${hm(due)}`)}
+ if(t.id==='rapoff'){annulerRappel(S.d.id);return render()}
+ if(t.id==='import')return ouvrirImport();
  if(t.dataset.mat){const nd=blank(t.dataset.mat);journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
- if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.modele='';S.d.conf={};return go('wizard',{step:1})}
+ if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.modele='';S.d.conf={};
+  // second passage : rappel automatique 10 min après la photo principale (Martin, 18/12)
+  if(estP2(S.d)&&!S.d.heure2&&!rappelDe(S.d.id)){const due=planifierRappel(S.d);setTimeout(()=>toast(`Second passage : rappel à ${hm(due)}`),50)}
+  return go('wizard',{step:1})}
  if(t.dataset.fam){const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===t.dataset.fam);if(ms.length===1)return choisirModele(ms[0]);return go('variante',{fam:t.dataset.fam})}
  if(t.dataset.modele){const m=MODELES.find(x=>x.cle===t.dataset.modele);if(m)return choisirModele(m);return}
  if(t.dataset.step!==undefined)return go('wizard',{step:+t.dataset.step});
  if(t.dataset.goinf!==undefined)return go('infraction');
- if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d){const c=clone(d);go('wizard',{d:c,step:steps(c).length-1,geo:null});}return}
+ if(t.dataset.open){const d=drafts.find(x=>String(x.id)===t.dataset.open);if(d){
+  // modifications non enregistrées de ce brouillon : reprises plutôt que perdues
+  if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===d.id&&JSON.stringify(ENCOURS.d)!==JSON.stringify(d))return reprendreEnCours();
+  const c=clone(d);go('wizard',{d:c,step:steps(c).length-1,geo:null});}return}
  if(t.dataset.usephoto){const p=S.d.photos[+t.dataset.usephoto];if(p&&p.date){S.d.date=p.date;S.d.heure=p.heure;render();toast('Date et heure des faits reprises de la photo')}return}
- if(t.dataset.mainphoto){const k=+t.dataset.mainphoto;const [ph]=S.d.photos.splice(k,1);S.d.photos.unshift(ph);render();return toast('Photo placée en premier : elle sera en grand dans le Word')}
- if(t.dataset.delphoto){S.d.photos.splice(+t.dataset.delphoto,1);render();return}
+ if(t.dataset.mainphoto){const k=+t.dataset.mainphoto;const [ph]=S.d.photos.splice(k,1);S.d.photos.unshift(ph);render();toast('Photo placée en premier : elle sera en grand dans le Word');return appliquerPhotoPrincipale(S.d)}
+ if(t.dataset.delphoto){const k=+t.dataset.delphoto;S.d.photos.splice(k,1);render();if(k===0&&S.d.photos.length)appliquerPhotoPrincipale(S.d);return}
  if(t.dataset.zoomph)return ouvrirZoom(+t.dataset.zoomph);
  if(t.id==='delzoom'){delete S.d.zoomPlaque;render();return toast('Zoom de la plaque retiré')}
  if(t.id==='next')return suivant();
@@ -1050,10 +1295,10 @@ document.addEventListener('click',e=>{
  if(t.id==='geo')return proposerAdresse();
  if(t.id==='ocr')return ouvrirLecture();
  if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
- if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
+ if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num,lieuSource:''});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Dépôt'?['depNature','docType','docSac','docPosSac','docEndroit']:nom==='Mégot'?['megAttitude','megDiscussion']:nom==='Lieu'?['ville','rue','qual','num']:(infD(d)||{}).modele?['pNom','pPrenom','pRue','pNumA','pCiv','pNaiss','pVille','pRN']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
  if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
- if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){toast('Brouillon enregistré sur cet appareil');go('redac')}return}
+ if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){oublierEnCours();toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='photosnum')return exportPhotos(S.d);
  if(t.id==='ajdepot'){const x=texteReleves(S.d),im=infD(S.d)||{},ch=im.modele?'constatModele':im.statut==='a_integrer'?'constatLibre':'complement';if(x&&!(S.d[ch]||'').includes(x)){S.d[ch]=((S.d[ch]||'').trim()+' '+x).trim();S.d.texteRelu=false}render();return toast('Ajouté à la fin : relisez et adaptez le texte')}
@@ -1068,6 +1313,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
  if(e.target.id==='cherche')return filtrerInfractions();
  if(e.target.id==='nomPV')return;
+ if(e.target.dataset.p2){const k=e.target.dataset.p2,l=listeP2().filter(x=>x!==k);if(e.target.checked)l.push(k);CFG.p2=l;saveCfg();e.target.closest('.chk').classList.toggle('on',e.target.checked);return}
  if(e.target.id==='nom2PV'){if(!S.d||!S.d.agent2)return;const v=e.target.value.trim();CFG.nomsPV=Object.assign({},CFG.nomsPV);if(v&&v!==(AG_PV[S.d.agent2]||S.d.agent2))CFG.nomsPV[S.d.agent2]=v;else delete CFG.nomsPV[S.d.agent2];saveCfg();if($('.paper'))$('.paper').innerHTML=paper(S.d,false);return}
  if(['codeStatio','initiales','next_statio','next_rgp','next_env'].includes(e.target.id)){
   const c=lireCfgForm();for(const m of ['statio','rgp','env']){const ex=$('#ex_'+m);if(ex)ex.textContent=formatNumero(m,c.next[m],null,c);}
@@ -1085,6 +1331,8 @@ document.addEventListener('input',e=>{
    if(auBout&&e.inputType!=='deleteContentBackward'&&el.value!==f){el.value=f;el.setSelectionRange(f.length,f.length)}}
   const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque,S.d.plaqueBrut))?'':PLAQ_WARN;
  }else S.d[k]=e.target.value;
+ if(k==='heure2'&&S.d.heure2)annulerRappel(S.d.id);
+ if(['rue','num','ville'].includes(k))S.d.lieuSource='';
  if(k==='agent2'){if(!S.d.agent2)S.d.abs2=false;render()}
  if(k==='megLieu')render();
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
@@ -1111,13 +1359,18 @@ document.addEventListener('change',async e=>{
  }
  if(e.target.dataset.k==='plaque'){const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque,S.d.plaqueBrut))?'':PLAQ_WARN;}
  if(e.target.id==='ph'){
-  const files=[...e.target.files].slice(0,MAX_PHOTOS-S.d.photos.length);
+  const d=S.d,files=[...e.target.files].slice(0,MAX_PHOTOS-d.photos.length),avant=d.photos[0]&&d.photos[0].hash;
   for(const f of files){const dt=await exifDate(f);const h=await sha256(f);
    let px='';try{const b=await photoPV(f);if(b&&h&&window.AppSacWord){await AppSacWord.Stock.poser('photos',uid+'|'+h,b);const dm=await dimensions(b);px=`${dm.w} × ${dm.h} px`}}catch(err){}
-   S.d.photos.push({date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:h,px,thumb:await vignette(f)});}
-  if(S.d.photos.length===1&&S.d.photos[0].date){S.d.date=S.d.photos[0].date;S.d.heure=S.d.photos[0].heure;toast('Date et heure des faits reprises de la photo (modifiable)')}
-  else toast(`${files.length} photo(s) ajoutée(s), rien n'est envoyé`);
+   // « récente » : prise à l'instant (date de prise de vue, sinon date du fichier) → la position de l'appareil peut servir
+   const tp=dt&&dt.date?new Date(`${dt.date}T${dt.heure||'00:00'}:00`).getTime():f.lastModified||0;
+   const ph={date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:h,px,thumb:await vignette(f),recente:!!tp&&Math.abs(Date.now()-tp)<15*60000};
+   if(dt&&dt.lat!=null){ph.lat=+dt.lat.toFixed(6);ph.lon=+dt.lon.toFixed(6)}
+   d.photos.push(ph);}
+  if(files.length)d.sansPhoto=false;
   render();
+  if(d.photos[0]&&d.photos[0].hash!==avant)appliquerPhotoPrincipale(d);
+  else toast(`${files.length} photo(s) ajoutée(s), rien n'est envoyé`);
  }
 });
 
@@ -1128,6 +1381,12 @@ document.addEventListener('change',async e=>{
  if(window.AppSacWord){await chargerModeles();await chargerSignature();}
  envoyerJournal();
  render();
+ armerRappels();verifierRappels();
+ // ouvert depuis la notification du rappel
+ const rp=params.get('rappel');if(rp){const r=rappelDe(+rp);if(r){r.vu=true;saveRappels()}history.replaceState(null,'',location.pathname);ouvrirConstat(rp,'Faits')}
 })();
+document.addEventListener('input',()=>{if(S.d)memoBientot()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)memoEnCours();else verifierRappels()});
+window.addEventListener('pagehide',memoEnCours);
 render();
 };

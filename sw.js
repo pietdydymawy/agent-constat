@@ -20,9 +20,11 @@ self.addEventListener('push',e=>{
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const url=(e.notification.data&&e.notification.data.url)||'agent.html';
+  const page=url.split('?')[0];
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
     for(const c of list){
-      if(c.url.indexOf('agent.html')>-1&&'focus' in c) return c.focus();
+      // rappel du second passage (Rédaction) : on revient sur la page Rédaction déjà ouverte
+      if(c.url.indexOf(page)>-1&&'focus' in c) return (page!==url&&'navigate' in c?c.navigate(url):Promise.resolve(c)).then(w=>(w||c).focus());
     }
     return self.clients.openWindow(url);
   }));
