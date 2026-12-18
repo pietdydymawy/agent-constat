@@ -231,31 +231,60 @@ function ajouterSignature(xml,rels,ct,zip,sig){
  return {xml:xml.slice(0,at)+par+xml.slice(at),rels:r.rels,ct:r.ct,ok:true};
 }
 
-/* Photos : seconde page (recto verso = une feuille). Photo principale (plaque arrière) en grand,
- * les autres en dessous, deux par ligne, dimensionnées pour que tout tienne sur cette page. */
+/* Photos du stationnement : page verso (recto verso = une feuille). Martin, 18/12 : le PV tient au recto, toute la
+ * page verso est donc pour les photos, réparties selon leur nombre :
+ *  1 photo  : toute la page ;
+ *  2 photos : une demi-page chacune ;
+ *  3 photos : principale sur la moitié haute, les deux autres côte à côte dessous (1/4 de page chacune) ;
+ *  4 photos : en haut, la principale sur les 3/4 de la largeur et une petite à côté ; dessous, deux photos (1/4 chacune) ;
+ *  5 photos : comme 4, mais trois photos dessous (1/3 de la largeur chacune).
+ * Le zoom de plaque (facultatif) reste à droite de la photo principale ; avec 4 ou 5 photos, sous la petite photo.
+ * Chaque photo garde ses proportions : elle remplit sa case en largeur ou en hauteur. */
+const TW=635; // EMU par twip
+function tableauHaut(r,zip,LARG,H,ECART,p0,p2,zoom){
+ const g0=Math.floor((LARG-ECART)*0.75),g1=LARG-ECART-g0;
+ r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto1','appsac-photo1',p0);
+ const [c0x,c0y]=ajuste(p0.w,p0.h,g0,H);
+ if(p2)r=poserImage(zip,r.rels,r.ct,'rIdAppsacPhoto2','appsac-photo2',p2);
+ let hz=0,zr='';
+ if(zoom){r=poserImage(zip,r.rels,r.ct,'rIdAppsacZoom','appsac-zoom-plaque',zoom);const [bw,bh]=borne(zoom,g1,Math.floor(H*0.3));const [zx,zy]=ajuste(zoom.w,zoom.h,bw,bh);hz=zy+ECART;zr=imageInline('rIdAppsacZoom',zx,zy,90,'Zoom plaque')}
+ const [c2x,c2y]=p2?ajuste(p2.w,p2.h,g1,H-hz):[0,0];
+ const par=(runs,apres)=>`<w:p><w:pPr><w:spacing w:before="0" w:after="${apres||0}"/><w:jc w:val="center"/></w:pPr>${runs}</w:p>`;
+ const cell=(w,inner)=>`<w:tc><w:tcPr><w:tcW w:w="${Math.floor(w/TW)}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+ const sans='<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>';
+ const tbl=`<w:tbl><w:tblPr><w:tblW w:w="${Math.floor(LARG/TW)}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${sans}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr>`
+  +`<w:tblGrid><w:gridCol w:w="${Math.floor(g0/TW)}"/><w:gridCol w:w="${Math.floor(ECART/TW)}"/><w:gridCol w:w="${Math.floor(g1/TW)}"/></w:tblGrid>`
+  +`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(g0,par(imageInline('rIdAppsacPhoto1',c0x,c0y,1,'Photo')))}${cell(ECART,par(''))}${cell(g1,(p2?par(imageInline('rIdAppsacPhoto2',c2x,c2y,2,'Photo'),zr?Math.floor(ECART/TW):0):'')+(zr?par(zr):'')+(!p2&&!zr?par(''):''))}</w:tr></w:tbl>`;
+ return {r,xml:tbl};
+}
 function ajouterPhotos(xml,relsXml,ctXml,zip,photos,opts){
  if(!photos||!photos.length)return {xml,relsXml,ctXml};
  if(opts&&opts.aLaSuite)return photosALaSuite(xml,relsXml,ctXml,zip,photos,opts.hauteur||3960000,opts.zoom);
- const LARG=5753735,HAUT=8892540-200000,ECART=180000,DEMI=Math.floor((LARG-ECART)/2);
- const autres=photos.slice(1),lignes=Math.ceil(autres.length/2);
- const dispo=HAUT-ECART*(lignes+1)-lignes*120000;
- const p0=photos[0];
- const pp=principaleEtZoom(zip,{rels:relsXml,ct:ctXml},p0,opts&&opts.zoom,LARG,lignes?Math.round(dispo*(lignes>1?0.5:0.6)):dispo,ECART);
- let r=pp.r;const resteH=lignes?Math.floor((dispo-pp.cy)/lignes):0;
- let corps=`<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/></w:pPr>${pp.runs}</w:p>`;
- for(let l=0;l<lignes;l++){
-  let ligne='';
-  autres.slice(l*2,l*2+2).forEach((ph,j)=>{
-   const k=2+l*2+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
-   const [bw,bh]=borne(ph,DEMI,resteH);const [cx,cy]=ajuste(ph.w,ph.h,bw,bh);
-   if(j===1)ligne+=`<w:r><w:t xml:space="preserve">  </w:t></w:r>`;
-   ligne+=imageInline(id,cx,cy,k,'Photo');
-  });
-  corps+=`<w:p><w:pPr><w:spacing w:before="0" w:after="120"/><w:jc w:val="center"/></w:pPr>${ligne}</w:p>`;
+ photos=photos.slice(0,5);
+ const LARG=5753735,ECART=150000,n=photos.length,zoom=opts&&opts.zoom;
+ // hauteur utile de la page moins une marge par ligne (interligne sous les images)
+ const HAUT=8892540-200000,lignes=n===1?1:2,H=HAUT-lignes*130000-(lignes-1)*ECART,demi=Math.floor(H/2);
+ const p0=photos[0];let r={rels:relsXml,ct:ctXml},corps='';
+ const debut='<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+ const par=(runs,apres)=>`<w:p><w:pPr><w:spacing w:before="0" w:after="${apres==null?Math.floor(ECART/TW):apres}"/><w:jc w:val="center"/></w:pPr>${runs}</w:p>`;
+ const ligne=(phs,k0,h)=>{const w=Math.floor((LARG-ECART*(phs.length-1))/phs.length);return phs.map((ph,j)=>{const k=k0+j,id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
+  const [bw,bh]=borne(ph,w,h);const [cx,cy]=ajuste(ph.w,ph.h,bw,bh);return (j?`<w:r><w:t xml:space="preserve">   </w:t></w:r>`:'')+imageInline(id,cx,cy,k,'Photo')}).join('')};
+ const espaceur=`<w:p><w:pPr><w:spacing w:before="0" w:after="${Math.floor(ECART/TW)}" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
+ if(n===1&&zoom){ // photo seule + zoom : le zoom dessous, en grand
+  r=poserImage(zip,r.rels,r.ct,'rIdAppsacZoom','appsac-zoom-plaque',zoom);const [bw,bh]=borne(zoom,LARG,Math.floor(H*0.2));const [zx,zy]=ajuste(zoom.w,zoom.h,bw,bh);
+  corps=par(ligne([p0],1,H-zy-ECART-130000))+par(imageInline('rIdAppsacZoom',zx,zy,90,'Zoom plaque'),0);
+ }else if(n<=3){
+  if(zoom){const t=tableauHaut(r,zip,LARG,demi,ECART,p0,null,zoom);r=t.r;corps=t.xml+espaceur}
+  else{const pp=principaleEtZoom(zip,r,p0,null,LARG,n===1?H:demi,ECART);r=pp.r;corps=par(pp.runs,n===1?0:null)}
+  if(n===2)corps+=par(ligne([photos[1]],2,demi),0);
+  if(n===3)corps+=par(ligne(photos.slice(1,3),2,demi),0);
+ }else{
+  const t=tableauHaut(r,zip,LARG,demi,ECART,p0,photos[1],zoom);r=t.r;
+  corps=t.xml+espaceur+par(ligne(photos.slice(2,5),3,demi),0);
  }
  // les photos suivent la signature, comme dans les PV validés (avant un éventuel courrier joint au modèle)
  const z=zoneSignature(xml);let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
- return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
+ return {xml:xml.slice(0,at)+debut+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
 }
 
 /* Une seule feuille pour le PV (demande de Martin, 12/12) : tout ce qui suit la zone de signature est retiré du PV
