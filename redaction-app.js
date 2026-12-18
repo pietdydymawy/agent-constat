@@ -779,7 +779,7 @@ function wizard(){
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
   ${texteReleves(d)?`<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter à la fin des constatations</button></div>`:''}
-  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>`:''}
+  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${blocIpalle(d)}`:''}
   ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
  }else if(nom==='Constatations'){
   if(i.statut==='a_integrer'){
@@ -809,6 +809,42 @@ function blocP2(d){const r=rappelDe(d.id);
  return `<div class="lbl" style="margin-top:10px">Second passage (doute chargement / déchargement)</div>
  <div class="row"><div class="f"><label for="heure2">Heure du second passage</label><input type="time" id="heure2" data-k="heure2" value="${esc(d.heure2||'')}"></div><div class="f"><label>&nbsp;</label><button type="button" class="btn bs2" id="p2now">Maintenant</button></div></div>
  ${d.heure2?'<p class="lead">La phrase du second passage se coche à l\'étape Constatations.</p>':r&&!r.fait?`<div class="note n-info" style="display:flex;gap:8px;align-items:center"><span style="flex:1">Rappel prévu à <b>${esc(hm(r.due))}</b> (${RAPPEL_MIN} min après la photo principale). Gardez l'appli ouverte : un téléphone verrouillé peut retarder le rappel.</span><button type="button" class="btn bs2" id="rapoff" style="flex:0 0 auto;min-height:36px">Annuler</button></div>`:`<button type="button" class="fill" id="rapon">Me rappeler le second passage dans ${RAPPEL_MIN} min</button>`}`}
+// --- Renseignements : calendrier Ipalle (zone de la rue de l'infraction, collectes avant / après la date des faits) ---
+const IP=()=>window.AppSacIpalle;
+const ipType=d=>d.ipType||(/carton|papier/i.test([(infD(d)||{}).titre,(infD(d)||{}).sous,d.modele].join(' '))?'cart':'pmc');
+const frD=x=>x?String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0')+'/'+x.getFullYear():'—';
+function ipCalcul(d){
+ const A=IP();if(!A)return null;const zs=A.zonesDeRue(d.rue,d.ville);
+ const z=zs.find(x=>x.zone===d.ipZone)||(zs.length===1?zs[0]:null);
+ const c=z&&d.date?A.collectesAutour(z.zone,ipType(d),d.date):null;
+ return {zs,z,c};
+}
+function blocIpalle(d){
+ const A=IP();if(!A||!A.concerneIpalle(d.rensModele))return'';
+ const {zs,z,c}=ipCalcul(d);let h='';
+ if(!d.rue)h='<div class="note n-warn">Indiquez d\'abord la rue de l\'infraction (étape Lieu).</div>';
+ else if(!zs.length)h=`<div class="note n-warn">« ${esc(d.rue)} » est introuvable dans le calendrier Ipalle de Tournai : vérifiez le nom de la rue ou la zone sur le calendrier.</div>`;
+ else{
+  if(zs.length>1)h+=`<div class="f"><label for="ipzone">Cette rue est partagée entre plusieurs zones : choisissez</label><select id="ipzone"><option value="">— choisir —</option>${zs.map(x=>`<option value="${esc(x.zone)}" ${z&&z.zone===x.zone?'selected':''}>Zone ${esc(x.zone)}${x.precision?' — '+esc(x.precision):''} (${esc(x.commune)})</option>`).join('')}</select></div>`;
+  else h+=`<div style="font-size:13px">${esc(z.rue)} (${esc(z.commune)}) : <b>zone ${esc(z.zone)}</b>${z.precision?' — '+esc(z.precision):''}</div>`;
+  if(z&&!d.date)h+='<div class="note n-warn">Date des faits manquante : elle est reprise de la photo principale.</div>';
+  if(z&&c){
+   if(!c.avant||!c.apres)h+=`<div class="note n-warn">Calendrier ${esc(c.annees.join(' et '))} seulement : ${!c.avant?'pas de collecte connue avant':'pas de collecte connue après'} le ${esc(fr(d.date))}.</div>`;
+   h+=`<div style="font-size:13px;margin-top:4px">Collecte précédente : <b>${frD(c.avant)}</b> · suivante : <b>${frD(c.apres)}</b></div>`;
+  }
+ }
+ const t=ipType(d);
+ return `<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Calendrier Ipalle</b> <span style="color:var(--muted)">(rue de l'infraction et date de la photo principale)</span>
+ <div class="f" style="margin-top:6px"><label for="iptype">Collecte</label><select id="iptype"><option value="pmc" ${t==='pmc'?'selected':''}>PMC</option><option value="cart" ${t==='cart'?'selected':''}>Papiers / cartons</option></select></div>
+ ${h}${z&&c&&(c.avant||c.apres)?'<button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ipadj">Ajuster la rue, la zone et les dates du paragraphe</button>':''}</div>`;
+}
+function ajusterIpalle(){
+ const d=S.d,A=IP(),r=ipCalcul(d);if(!A||!r||!r.z||!r.c)return toast('Zone ou date manquante');
+ const an=String(valModele(d).Année||'');const anneeConstat=an.length===2?2000+(+an):(+an||+String(d.date).slice(0,4));
+ const o=A.ajusterTexte(d.rensModele,{rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat,chiffres:an.length===2?2:4});
+ if(o.texte!==d.rensModele){d.rensModele=o.texte;d.texteRelu=false}
+ render();toast(o.manques.length?'Non trouvé dans le texte : '+o.manques.join(', ')+'. Relisez le paragraphe.':'Paragraphe ajusté : relisez-le');
+}
 function chkHtml(k,on,t,s){return `<label class="chk ${on?'on':''}"><input type="checkbox" data-k="${k}" ${on?'checked':''}><div><div class="t">${t}</div><div class="s">${s}</div></div></label>`}
 
 /* ── Complétude : chaque point du modèle, avec lien « Corriger » ── */
@@ -1301,6 +1337,7 @@ document.addEventListener('click',e=>{
  if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){oublierEnCours();toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='photosnum')return exportPhotos(S.d);
+ if(t.id==='ipadj'){ajusterIpalle();return}
  if(t.id==='ajdepot'){const x=texteReleves(S.d),im=infD(S.d)||{},ch=im.modele?'constatModele':im.statut==='a_integrer'?'constatLibre':'complement';if(x&&!(S.d[ch]||'').includes(x)){S.d[ch]=((S.d[ch]||'').trim()+' '+x).trim();S.d.texteRelu=false}render();return toast('Ajouté à la fin : relisez et adaptez le texte')}
  if(t.id==='copiefiche')return copierTexte(texteFiche(ficheConstat(S.d)).replace(/\r\n/g,'\n'));
  if(t.id==='xlsx'){journal('excel_exporte',null,{brouillons:drafts.length});return exportExcel()}
@@ -1338,6 +1375,8 @@ document.addEventListener('input',e=>{
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
+ if(e.target.id==='ipzone'){S.d.ipZone=e.target.value;render();return}
+ if(e.target.id==='iptype'){S.d.ipType=e.target.value;render();return}
  if(e.target.id==='metaident'){CFG.metaIdentite=e.target.checked;saveCfg();return toast(e.target.checked?'Identité incluse dans la fiche et les photos':'Identité retirée de la fiche et des photos')}
  if(e.target.dataset.famille||e.target.dataset.variante){const cle=e.target.dataset.famille||e.target.dataset.variante;const v=await AppSacWord.Stock.lire('modeles',cle);const val=e.target.value.trim();if(v&&val){if(!v.famille)Object.assign(v,familleVariante(v.nom));v[e.target.dataset.famille?'famille':'variante']=cap(val);await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Enregistré')}return}
  if(e.target.dataset.modmat){const cle=e.target.dataset.modmat;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.mat=e.target.value;if((INF[v.type]||{}).mat!==v.mat)v.type='';await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Matière enregistrée')}return}
