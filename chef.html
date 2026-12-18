@@ -16,6 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
+<script src="planning-view.js"></script>
 <script src="export-tools.js"></script>
 <style>
 :root {
@@ -83,6 +84,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 .pn-bar{height:100%;background:linear-gradient(90deg,var(--red),#ff6b6b);border-radius:4px;transition:width .4s;}
 .pn-dates{font-size:10px;color:var(--muted);}
 .pn-row{display:flex;align-items:center;gap:10px;}
+.pn-mk{width:20px;height:20px;border-radius:50%;background:#C0392B;color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);font:700 11px/16px 'DM Sans',sans-serif;text-align:center;box-sizing:border-box;}
+.pn-rang{display:inline-block;min-width:20px;height:20px;border-radius:50%;background:#C0392B;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;margin-right:6px;}
 .empty-state{text-align:center;padding:32px 16px;color:var(--muted);font-size:13px;}
 
 /* RECAP */
@@ -251,6 +254,8 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   .chef-pane{padding:14px 12px 40px;}
 }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
 
@@ -273,12 +278,13 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 <nav class="chef-tabs">
   <div class="nav-group">Terrain</div>
   <button class="chef-tab active" data-tab="points" onclick="showChefTab('points')"><span class="chef-tab-icon">📍</span><span class="chef-tab-lbl">Points noirs</span></button>
+  <button class="chef-tab" data-tab="depotsjour" onclick="showChefTab('depotsjour')"><span class="chef-tab-icon">🗑️</span><span class="chef-tab-lbl">Dépôts du jour</span></button>
   <button class="chef-tab" data-tab="signaux" onclick="showChefTab('signaux')"><span class="chef-tab-icon">📣</span><span class="chef-tab-lbl">Signaux</span></button>
   <button class="chef-tab" data-tab="suivi" onclick="showChefTab('suivi')"><span class="chef-tab-icon">🚲</span><span class="chef-tab-lbl">Encombrants &amp; vélos</span></button>
   <button class="chef-tab" data-tab="missions" onclick="showChefTab('missions')"><span class="chef-tab-icon">🎯</span><span class="chef-tab-lbl">Missions</span></button>
   <div class="nav-group">Pilotage</div>
   <button class="chef-tab" data-tab="recap" onclick="showChefTab('recap')"><span class="chef-tab-icon">📊</span><span class="chef-tab-lbl">Récap</span></button>
-  <div class="nav-group">Documents</div>
+  <div class="nav-group" id="navDocs">Documents</div>
   <button class="chef-tab" data-tab="planning" onclick="showChefTab('planning')"><span class="chef-tab-icon">📅</span><span class="chef-tab-lbl">Planning</span></button>
   <button class="chef-tab" data-tab="horaires" onclick="showChefTab('horaires')"><span class="chef-tab-icon">🕐</span><span class="chef-tab-lbl">Horaires</span></button>
 </nav>
@@ -297,9 +303,27 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
     <div class="section-label">📍 Points noirs récurrents</div>
     <button class="btn-reset" onclick="reinitDepots()">🗑 Réinitialiser</button>
   </div>
+  <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
+    <div style="padding:10px 14px;font-size:12px;font-weight:700;color:var(--navy);display:flex;justify-content:space-between;align-items:center;">
+      <span>🗺️ Les 10 principaux points noirs</span><span id="pnCarteEtat" style="font-weight:500;color:var(--muted);font-size:11px;"></span>
+    </div>
+    <div id="pnCarte" style="height:340px;background:#EEE9E1;"></div>
+  </div>
   <div class="card">
     <div id="pointsNoirsList">
       <div class="empty-state">⏳ Chargement…</div>
+    </div>
+  </div>
+  <div class="section-label" style="margin-top:18px;">✉️ Destinataires de la liste des dépôts</div>
+  <div class="card" style="padding:14px;">
+    <div style="font-size:12px;color:#5F6B7A;margin-bottom:8px;">Adresses pré-remplies quand un agent appuie sur « Envoyer la liste ». Sépare-les par une virgule.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="mailDepotsInput" placeholder="olivier@exemple.be, bruno@exemple.be" style="flex:1;min-width:220px;padding:10px 12px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:inherit;font-size:13px;">
+    </div>
+    <div style="font-size:12px;color:#5F6B7A;margin:10px 0 6px;">En copie (CC)</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="mailDepotsCcInput" placeholder="toi@exemple.be" style="flex:1;min-width:220px;padding:10px 12px;border:1.5px solid #E0D9CE;border-radius:10px;font-family:inherit;font-size:13px;">
+      <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="enregistrerDestinatairesDepots()">Enregistrer</button>
     </div>
   </div>
 </div>
@@ -338,6 +362,15 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 </div>
 
 <!-- ═══ SIGNAUX ═══ -->
+<!-- ═══ DÉPÔTS DU JOUR (tous les agents, mis à jour toutes les 30 s) ═══ -->
+<div class="chef-pane" id="pane-depotsjour">
+  <div style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="section-label">🗑️ Listes de dépôts en cours <span id="djTotal" style="margin-left:6px;color:#9B8E7A;"></span></div>
+    <span id="djMaj" style="font-size:11px;color:#9B8E7A;"></span>
+  </div>
+  <div id="djListe"><div class="card"><div class="empty-state">⏳ Chargement…</div></div></div>
+</div>
+
 <div class="chef-pane" id="pane-signaux">
   <div style="display:flex;align-items:center;justify-content:space-between;">
     <div class="section-label">📣 Signalements <span class="badge-count" id="signalCount">0</span></div>
@@ -368,7 +401,10 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   </div>
 
   <!-- Liste signalements -->
-  <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);">📋 EN ATTENTE</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+    <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);">📋 Historique du</div>
+    <input type="date" id="sigDate" class="form-input" style="width:auto;margin:0;padding:6px 10px;font-size:13px;" onchange="loadSignaux()">
+  </div>
   <div id="signauxList" style="display:flex;flex-direction:column;gap:8px;">
     <div class="empty-state">Aucun signalement pour aujourd'hui</div>
   </div>
@@ -416,6 +452,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 
 <!-- ═══ PLANNING ═══ -->
 <div class="chef-pane" id="pane-planning">
+  <div id="planningNatif" style="margin-bottom:14px;"></div>
   <div class="pdf-zone">
     <div class="pdf-header">
       <div class="pdf-title">📅 Planning hebdomadaire</div>
@@ -430,6 +467,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
 
 <!-- ═══ HORAIRES ═══ -->
 <div class="chef-pane" id="pane-horaires">
+  <div id="horairesNatif" style="margin-bottom:14px;"></div>
   <div class="pdf-zone">
     <div class="pdf-header">
       <div class="pdf-title">🕐 Horaires du mois</div>
@@ -537,52 +575,208 @@ async function loadKpis() {
 setInterval(() => { if (!document.hidden) loadKpis(); }, 60000);
 
 // ── TABS ──
+let currentRole = null;
 function showChefTab(name) {
+  if (currentRole === 'responsable' && (name==='planning' || name==='horaires' || name==='depotsjour')) return;
   document.querySelectorAll('.chef-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.chef-tab').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-'+name).classList.add('active');
   const tb = document.querySelector('.chef-tab[data-tab="'+name+'"]'); if (tb) tb.classList.add('active');
   window.scrollTo({top:0});
 
-  if (name==='points') loadPointsNoirs();
+  if (name==='points') { loadPointsNoirs(); chargerDestinatairesDepots(); }
+  clearInterval(window._djTimer);
+  if (name==='depotsjour') { loadDepotsJour(); window._djTimer = setInterval(loadDepotsJour, 30000); }
   if (name==='recap') loadRecap();
   if (name==='signaux') loadSignaux();
   if (name==='missions') { loadMissionsActives(); loadAgents(); }
-  if (name==='planning') loadPDF('planning');
-  if (name==='horaires') loadPDF('horaires');
+  if (name==='planning') { loadPDF('planning'); loadPlanningNatif(); }
+  if (name==='horaires') { loadPDF('horaires'); loadHorairesNatif(); }
   if (name==='suivi') loadSuivi();
 }
 
 // ══════════════════════════════════════════
 // POINTS NOIRS
 // ══════════════════════════════════════════
+// ── Regroupement des points noirs par RUE (sans numéro, sans description, fautes tolérées) ──
+const PN_TYPES = { 'r':'rue','rue':'rue','av':'avenue','ave':'avenue','avenue':'avenue','bd':'boulevard','bld':'boulevard','boul':'boulevard','boulevard':'boulevard',
+  'pl':'place','place':'place','chee':'chaussee','chssee':'chaussee','chaussee':'chaussee','chemin':'chemin','ch':'chemin','quai':'quai','square':'square','sq':'square',
+  'impasse':'impasse','imp':'impasse','allee':'allee','sentier':'sentier','passage':'passage','parvis':'parvis','pont':'pont','cour':'cour','ruelle':'ruelle',
+  'drève':'dreve','dreve':'dreve','voie':'voie','route':'route','rte':'route','galerie':'galerie','esplanade':'esplanade','rempart':'rempart','marche':'marche' };
+const PN_VIDES = new Set(['de','du','des','la','le','les','l','d','a','au','aux','en','et','sur','lez']);
+const PN_ABREV = { 'st':'saint','ste':'sainte','gal':'general','gen':'general','dr':'docteur','mal':'marechal','pres':'president','n':'' };
+// Mots de description souvent ajoutés après la rue : on coupe la rue à partir de là
+const PN_DESCR = new Set(['carton','cartons','sac','sacs','sacs-poubelle','poubelle','poubelles','dechet','dechets','depot','depots','encombrant','encombrants',
+  'meuble','meubles','matelas','pneu','pneus','bouteille','bouteilles','verre','verres','dechet','ordures','tas','divers','pmc','papier','papiers','bois','gravats',
+  'electromenager','frigo','canape','vetements','jouets','bulle','bulles','bulles-a-verre','coin','angle','face','devant','pres','proche','derriere','cote',
+  'parking','trottoir','arret','bus','container','containers','conteneur','conteneurs','boite','boites','plastique','plastiques','dechets-verts','branchages','x','×']);
+function pnSansAccent(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function pnLev(a,b){ if(a===b) return 0; const m=a.length,n=b.length; if(!m||!n) return m||n;
+  let p=Array.from({length:n+1},(_,j)=>j); for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; } return p[n]; }
+function pnMotProche(a,b){ if(a===b) return true; const L=Math.max(a.length,b.length); if(L<4) return false; return pnLev(a,b) <= (L>=8 ? 2 : 1); }
+// « Rue de la Madeleine 44, cartons » → { type:'rue', mots:['madeleine'], affiche:'Rue de la Madeleine', num:'44' }
+function pnAnalyse(adresse){
+  let brut = String(adresse||'').trim();
+  // couper à la première description séparée : virgule, tiret, parenthèse, deux-points, barre, point-virgule
+  const morceaux = brut.split(/\s*[,;:(\/|–—]\s*|\s+-\s+/).filter(Boolean);
+  // garder le morceau qui contient la rue (le premier qui n'est pas juste un numéro)
+  let part = morceaux.find(m => /[a-zA-ZÀ-ÿ]{3,}/.test(m)) || brut;
+  let num = (brut.match(/\b(\d{1,4}\s?[a-zA-Z]?)\b/) || [])[1] || '';
+  // enlever un numéro en tête (« 44 rue … ») et couper au premier numéro ensuite
+  part = part.replace(/^\s*(n°|no|nr)?\s*\d+\s*[a-zA-Z]?\b\s*/i,'');
+  const iNum = part.search(/\s(n°|no|nr\.?)?\s*\d/i);
+  if (iNum > 0) part = part.slice(0, iNum);
+  const tokens = pnSansAccent(part).toLowerCase().replace(/['’`]/g,' ').replace(/[^a-z0-9\- ]/g,' ').replace(/(^|\s)(st|ste)-/g,'$1$2 ').split(/\s+/).filter(Boolean);
+  const orig = part.replace(/\s+/g,' ').trim().split(' ');
+  let type = '', mots = [], garde = 0;
+  for (let i=0;i<tokens.length;i++){
+    let t = tokens[i];
+    if (i===0 && PN_TYPES[t.replace(/\.$/,'')]) { type = PN_TYPES[t.replace(/\.$/,'')]; garde = i+1; continue; }
+    if (mots.length && PN_DESCR.has(t)) break;        // description sans séparateur : « rue X cartons »
+    if (/^\d/.test(t)) break;
+    garde = i+1;
+    if (PN_VIDES.has(t)) continue;
+    t = PN_ABREV[t] !== undefined ? PN_ABREV[t] : t;
+    if (t) mots.push(t.replace(/-/g,''));
+  }
+  let affiche = orig.slice(0, Math.max(garde, 1)).join(' ').replace(/[\s,.\-]+$/,'');
+  affiche = affiche.charAt(0).toUpperCase() + affiche.slice(1);
+  return { type, mots, affiche, num: num.replace(/\s/g,''), cle: (type||'?') + ':' + mots.join(' ') };
+}
+// Deux rues sont la même si le type concorde (ou manque) et si les mots se ressemblent
+// (fautes tolérées), ou si l'une est le début de l'autre (description ajoutée sans séparateur).
+function pnMemeRue(a, b){
+  if (!a.mots.length || !b.mots.length) return false;
+  if (a.type && b.type && a.type !== b.type) return false;
+  const ja = a.mots.join(''), jb = b.mots.join('');
+  if (ja === jb) return true;
+  const L = Math.max(ja.length, jb.length);
+  if (L >= 5 && pnLev(ja, jb) <= Math.max(1, Math.floor(L / 6))) return true;
+  const [c, l] = a.mots.length <= b.mots.length ? [a.mots, b.mots] : [b.mots, a.mots];
+  if (c.length === l.length) return c.every((m, i) => pnMotProche(m, l[i]));
+  // préfixe : seulement si le mot ajouté ressemble à une description (évite « rue Royale » = « rue Royale Prolongée »)
+  return c.length >= 1 && c.join('').length >= 4 && c.every((m, i) => pnMotProche(m, l[i])) && l.slice(c.length).every(m => PN_DESCR.has(m));
+}
+function pnRegrouper(lignes){
+  const groupes = [];
+  lignes.forEach(d => {
+    const r = pnAnalyse(d.adresse);
+    if (!r.mots.length) r.mots = [pnSansAccent(String(d.adresse||'?')).toLowerCase().trim()];
+    let g = groupes.find(g => g.rues.some(x => pnMemeRue(x, r)));
+    if (!g) groupes.push(g = { rues: [], formes: {}, count: 0, dates: [], nums: new Set() });
+    g.rues.push(r); g.count++;
+    g.formes[r.affiche] = (g.formes[r.affiche] || 0) + 1;
+    if (r.num) g.nums.add(r.num);
+    if (d.created_at) g.dates.push(String(d.created_at).split('T')[0]);
+  });
+  // nom affiché : la forme la plus fréquente, à égalité la plus longue (souvent la mieux écrite)
+  groupes.forEach(g => { g.addr = Object.entries(g.formes).sort((a,b) => b[1]-a[1] || b[0].length-a[0].length)[0][0]; });
+  return groupes.sort((a,b) => b.count - a.count);
+}
+
+// ══ CARTE DES 10 PRINCIPAUX POINTS NOIRS ══
+// Les rues n'ont pas de coordonnées : on cherche leur position (OpenStreetMap) une seule fois,
+// puis on la garde (config « geo_rues », partagée, + mémoire du navigateur).
+const PN_SECTIONS = ['tournai','kain','templeuve','froyennes','orcq','marquain','gaurain','gaurain-ramecroix','ramecroix','vaulx','chercq','warchin','ramegnies-chin','mont-saint-aubert','esplechin','froidmont','willemeau','blandain','hertain','lamain','barry','maulde','vezon','thimougies','ere','saint-maur','havinnes','beclers','quartes','mourcourt','melles','rumillies','vezon'];
+function pnCommune(adresse){
+  const m = pnSansAccent(adresse).toLowerCase().split(/[,(]/).map(x => x.trim().replace(/^\d{4}\s*/,''));
+  for (let i = m.length - 1; i > 0; i--) if (PN_SECTIONS.includes(m[i].replace(/\s+/g,'-'))) return m[i].replace(/(^|[\s-])\S/g, c => c.toUpperCase());
+  return 'Tournai';
+}
+let _pnGeo = null, _pnMap = null, _pnCouche = null;
+async function pnGeoCache(){
+  if (_pnGeo) return _pnGeo;
+  let loc = {}; try { loc = JSON.parse(localStorage.getItem('appsac_geo_rues') || '{}'); } catch(e) {}
+  let par = {}; try { par = (await DB.cfg.get('geo_rues')) || {}; } catch(e) {}
+  _pnGeo = Object.assign({}, loc, par);
+  return _pnGeo;
+}
+function pnJSON(url, ms){
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms || 7000);
+  return fetch(url, { signal: c.signal, headers: { 'Accept-Language': 'fr' } }).then(r => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+async function pnLocaliser(rue, commune){
+  const box = '3.20,50.72,3.58,50.50';   // entité de Tournai
+  try {
+    const d = await pnJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&bounded=1&viewbox=' + box
+      + '&street=' + encodeURIComponent(rue) + '&city=' + encodeURIComponent(commune));
+    if (d && d[0]) return [ +(+d[0].lat).toFixed(5), +(+d[0].lon).toFixed(5) ];
+  } catch(e) {}
+  try {
+    const j = await pnJSON('https://photon.komoot.io/api/?limit=1&lang=fr&bbox=3.20,50.50,3.58,50.72&q=' + encodeURIComponent(rue + ', ' + commune));
+    const f = j.features && j.features[0];
+    if (f) return [ +f.geometry.coordinates[1].toFixed(5), +f.geometry.coordinates[0].toFixed(5) ];
+  } catch(e) {}
+  return null;
+}
+async function pnCarte(top){
+  const etat = document.getElementById('pnCarteEtat'), box = document.getElementById('pnCarte');
+  if (!box) return;
+  if (typeof L === 'undefined') { box.innerHTML = '<div class="empty-state">Carte indisponible (pas de connexion)</div>'; return; }
+  if (!_pnMap) {
+    _pnMap = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: true }).setView([50.6066, 3.3889], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(_pnMap);
+    _pnCouche = L.layerGroup().addTo(_pnMap);
+  }
+  setTimeout(() => _pnMap.invalidateSize(), 50);
+  _pnCouche.clearLayers();
+  if (!top.length) { etat.textContent = ''; return; }
+  const geo = await pnGeoCache();
+  let nouveaux = 0;
+  const manquants = top.filter(g => !Array.isArray(geo[g.geoCle]));   // rue pas encore placée (ou introuvable la dernière fois : on réessaie)
+  if (manquants.length) etat.textContent = '⏳ placement des rues…';
+  for (const g of manquants) {
+    const pos = await pnLocaliser(g.addr.replace(/^(\d+\s*)/,''), g.commune);
+    if (pos) { geo[g.geoCle] = pos; nouveaux++; }
+    await new Promise(r => setTimeout(r, 1100));   // règle d'OpenStreetMap : 1 recherche par seconde
+  }
+  if (nouveaux) {
+    try { localStorage.setItem('appsac_geo_rues', JSON.stringify(geo)); } catch(e) {}
+    try { await DB.cfg.set('geo_rues', geo); } catch(e) {}
+  }
+  const pts = [], absents = [];
+  top.forEach((g, i) => {
+    const p = geo[g.geoCle];
+    if (!p) { absents.push(g.addr); return; }
+    pts.push(p);
+    L.marker(p, { icon: L.divIcon({ className: '', html: '<div class="pn-mk">' + (i + 1) + '</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) })
+      .bindTooltip((i + 1) + '. ' + djEsc(g.addr) + ' — ' + g.count + '×', { direction: 'top', offset: [0, -8] })
+      .addTo(_pnCouche);
+  });
+  if (pts.length) _pnMap.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
+  etat.textContent = absents.length ? ('⚠️ non placée' + (absents.length > 1 ? 's' : '') + ' : ' + absents.join(', ')) : 'Mis à jour le ' + new Date().toLocaleDateString('fr-FR');
+}
 async function loadPointsNoirs() {
   const el = document.getElementById('pointsNoirsList');
   el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
   try {
-    const { data, error } = await sb.from('depots').select('adresse, created_at, agent_nom');
+    // Archive des dépôts (SQL-41) : conservée même quand les agents vident leur liste du jour
+    let { data, error } = await sb.from('depots_archive').select('adresse, created_at, agent_nom');
+    if (error) ({ data, error } = await sb.from('depots').select('adresse, created_at, agent_nom'));
     if (error) throw error;
     if (!data || !data.length) {
       el.innerHTML = '<div class="empty-state">👍 Aucun dépôt enregistré</div>';
       return;
     }
-    // Agréger par adresse
-    const map = {};
-    data.forEach(d => {
-      const key = (d.adresse || '').trim().toLowerCase();
-      if (!map[key]) map[key] = { addr: d.adresse, count: 0, dates: [] };
-      map[key].count++;
-      if (d.created_at) map[key].dates.push(d.created_at.split('T')[0]);
+    // Regrouper par rue : sans numéro ni description, petites fautes d'orthographe tolérées
+    const sorted = pnRegrouper(data);
+    // commune la plus citée de chaque rue (Kain, Templeuve…) pour la placer correctement sur la carte
+    const brut = {}; data.forEach(d => { const r = pnAnalyse(d.adresse); (brut[r.cle] = brut[r.cle] || []).push(pnCommune(d.adresse)); });
+    sorted.forEach(g => {
+      const n = {}; g.rues.forEach(r => (brut[r.cle] || []).forEach(c => n[c] = (n[c] || 0) + 1));
+      const tri = Object.entries(n).filter(([c]) => c !== 'Tournai').sort((a,b) => b[1]-a[1]);
+      g.commune = tri.length && tri[0][1] >= (n['Tournai'] || 0) ? tri[0][0] : 'Tournai';
+      g.geoCle = pnSansAccent(g.addr).toLowerCase().replace(/\s+/g,' ').trim() + '|' + g.commune.toLowerCase();
     });
-    const sorted = Object.values(map).sort((a,b) => b.count - a.count);
     const max = sorted[0].count;
 
-    el.innerHTML = sorted.map(item => {
+    pnCarte(sorted.slice(0, 10)).catch(e => console.warn('carte', e));
+    el.innerHTML = sorted.map((item, rang) => {
       const pct = Math.round((item.count / max) * 100);
       const lastDates = [...new Set(item.dates)].sort().reverse().slice(0,3)
         .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
       return `<div class="pn-item">
-        <div class="pn-addr">📍 ${item.addr}</div>
+        <div class="pn-addr">${rang < 10 ? '<span class="pn-rang">' + (rang + 1) + '</span>' : '📍 '}${djEsc(item.addr)}${item.commune && item.commune !== 'Tournai' ? ' <span style="font-weight:500;color:var(--muted)">(' + djEsc(item.commune) + ')</span>' : ''}</div>
         <div class="pn-row">
           <div class="pn-count">${item.count}×</div>
           <div style="flex:1;">
@@ -598,16 +792,107 @@ async function loadPointsNoirs() {
   }
 }
 
-async function reinitDepots() {
-  if (!confirm('Supprimer TOUS les dépôts ? Cette action est irréversible.')) return;
+// ══ DÉPÔTS DU JOUR : listes en cours de chaque équipe (pas encore vidées), pour les envoyer / vider à leur place ══
+let _djGroupes = [];
+const djEsc = t => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function djDayKey() { const d=new Date(); return `${d.getFullYear()}_${String(d.getMonth()+1).padStart(2,'0')}_${String(d.getDate()).padStart(2,'0')}`; }
+async function loadDepotsJour() {
+  const el = document.getElementById('djListe');
   try {
-    const { error } = await sb.from('depots').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    const { data, error } = await sb.from('depots').select('*').eq('day_key', djDayKey()).order('created_at', { ascending: true });
     if (error) throw error;
-    showToast('🗑 Tous les dépôts supprimés');
+    const rows = data || [];
+    document.getElementById('djTotal').textContent = rows.length ? '(' + rows.length + ')' : '';
+    document.getElementById('djMaj').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+    // une liste par équipe : « Toufik + Xavier » et « Xavier + Toufik » sont la même équipe
+    const groupes = {};
+    rows.forEach(r => {
+      const noms = String(r.binome_key || r.agent_nom || '—').split(' + ').map(x => x.trim()).filter(Boolean).sort();
+      const k = noms.join(' + ');
+      (groupes[k] = groupes[k] || { nom: k, depots: [] }).depots.push(r);
+    });
+    _djGroupes = Object.values(groupes).sort((a,b) => a.nom.localeCompare(b.nom));
+    // l'équipe a déjà envoyé une liste aujourd'hui → « la suite de notre liste du jour »
+    await Promise.all(_djGroupes.map(async g => { g.suite = await AppSuite(sb, g.nom.split(' + '), g.depots.map(x => x.id)); }));
+    if (!_djGroupes.length) { el.innerHTML = '<div class="card"><div class="empty-state">Aucune liste en cours : tout a été envoyé et vidé</div></div>'; return; }
+    el.innerHTML = _djGroupes.map((g, i) => `<div class="card" style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+          <div style="font-weight:700;font-size:14px;">👥 ${djEsc(g.nom)}${g.suite ? ' <span style="font-size:11px;font-weight:600;color:#9B8E7A">· 2e envoi du jour</span>' : ''}</div>
+          <div style="font-size:12px;color:#9B8E7A;">${g.depots.length} dépôt${g.depots.length>1?'s':''}</div>
+        </div>` + g.depots.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEE9E1;font-size:13px;">
+          <span style="color:#9B8E7A;font-variant-numeric:tabular-nums;min-width:42px;">${djEsc(r.heure || '')}</span>
+          <span>📍 ${djEsc(r.adresse)}${r.deja_signale ? ' <span style="color:#9B8E7A">(déjà signalé)</span>' : ''}</span>
+          <span style="margin-left:auto;color:#9B8E7A;font-size:11px;">${djEsc(r.agent_nom || '')}</span></div>`).join('') + `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djCopier(${i})">📋 Copier</button>
+          <button class="btn-reset" style="color:#192438;border-color:#192438;" onclick="djMail(${i})">✉️ Ouvrir dans ma messagerie</button>
+          <button class="btn-reset" onclick="djVider(${i})">🗑 Vider la liste</button>
+        </div></div>`).join('');
+  } catch(e) {
+    el.innerHTML = '<div class="card"><div class="empty-state">⚠️ Chargement impossible : ' + djEsc(e.message || 'erreur') + '</div></div>';
+  }
+}
+// même texte que celui envoyé par les agents
+function djTexte(g) {
+  const jour = new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  const lignes = g.depots.map(x => '- ' + x.adresse + (x.deja_signale ? ' (déjà signalé)' : '')).join('\n');
+  return 'Bonjour Olivier et Bruno,\n\nVoici ' + (g.suite ? 'la suite de notre liste du jour' : 'notre liste du jour') + ' : ' + jour + '\n\n' + lignes + '\n\nBonne journée';
+}
+async function djCopier(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  try { await navigator.clipboard.writeText(djTexte(g)); showToast('📋 Liste de ' + g.nom + ' copiée'); }
+  catch(e) { showToast('⚠️ Copie impossible'); }
+}
+async function djMail(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  let v = null; try { v = await DB.cfg.get('mail_depots'); } catch(e) {}
+  const ok = t => String(t||'').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).join(',');
+  const to = ok(v && v.to), cc = ok(v && v.cc);
+  // Outlook installé sur PC (Windows) exige des points-virgules entre les adresses ; les téléphones, des virgules
+  const sep = /Windows/i.test(navigator.userAgent) ? ';' : ',';
+  location.href = 'mailto:' + to.split(',').join(sep) + '?' + (cc ? 'cc=' + cc.split(',').join(sep) + '&' : '') + 'subject=' + encodeURIComponent('Liste des dépôts du ' + new Date().toLocaleDateString('fr-FR') + (g.suite ? ' (suite)' : '')) + '&body=' + encodeURIComponent(djTexte(g));
+}
+async function djVider(i) {
+  const g = _djGroupes[i]; if (!g) return;
+  if (!confirm('Vider la liste de ' + g.nom + ' (' + g.depots.length + ' dépôt' + (g.depots.length>1?'s':'') + ') ?\nPense à l\'envoyer avant. Les points noirs sont conservés.')) return;
+  try {
+    const { error } = await sb.from('depots').delete().in('id', g.depots.map(x => x.id));
+    if (error) throw error;
+    showToast('🗑 Liste de ' + g.nom + ' vidée');
+    loadDepotsJour();
+  } catch(e) { console.error(e); showToast('⚠️ Impossible de vider : ' + (e.message || 'erreur')); }
+}
+
+async function chargerDestinatairesDepots() {
+  try {
+    const v = await DB.cfg.get('mail_depots');
+    document.getElementById('mailDepotsInput').value = (v && v.to) || '';
+    document.getElementById('mailDepotsCcInput').value = (v && v.cc) || '';
+  } catch(e) { console.warn('destinataires', e); }
+}
+async function enregistrerDestinatairesDepots() {
+  const lire = id => document.getElementById(id).value.split(/[,;\s]+/).filter(Boolean);
+  const to = lire('mailDepotsInput'), cc = lire('mailDepotsCcInput');
+  const invalides = to.concat(cc).filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (invalides.length) { showToast('⚠️ Adresse invalide : ' + invalides.join(', ')); return; }
+  try {
+    await DB.cfg.set('mail_depots', { to: to.join(', '), cc: cc.join(', ') });
+    document.getElementById('mailDepotsInput').value = to.join(', ');
+    document.getElementById('mailDepotsCcInput').value = cc.join(', ');
+    showToast('✅ Destinataires enregistrés');
+  } catch(e) { console.error(e); showToast('⚠️ Enregistrement impossible : ' + (e.message || 'erreur')); }
+}
+
+async function reinitDepots() {
+  if (!confirm('Remettre les points noirs à zéro ?\nL\'historique des dépôts sera effacé. Les listes du jour des agents ne sont pas touchées.')) return;
+  try {
+    const { error } = await sb.from('depots_archive').delete().not('id', 'is', null);
+    if (error) throw error;
+    showToast('🗑 Points noirs remis à zéro');
     loadPointsNoirs();
   } catch(e) {
     console.error(e);
-    showToast('⚠️ Erreur lors de la suppression');
+    showToast('⚠️ Erreur lors de la réinitialisation');
   }
 }
 
@@ -714,9 +999,12 @@ function setRecapMode(mode) {
 // ══════════════════════════════════════════
 async function loadSignaux() {
   try {
-    allSignaux = (await DB.sig.load(todayKey())).map(x => ({
+    const inp = document.getElementById('sigDate');
+    if (inp && !inp.value) { const d = new Date(); inp.value = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+    const cle = inp && inp.value ? 'signalements_' + inp.value.replace(/-/g,'_') : todayKey();
+    allSignaux = (await DB.sig.load(cle)).map(x => ({
       id: x.id, agent_nom: x.agentNom, heure: x.heure, adresse: x.addr,
-      description: x.desc, photo_url: x.photo, statut: x.statut, source: x.source,
+      description: x.desc, photo_url: x.photo, photos: x.photos, lat: x.lat, lng: x.lng, statut: x.statut, source: x.source,
       fouille_par: x.fouillePar, fouille_heure: x.fouilleHeure, fouille_commentaire: x.fouilleCommentaire
     })).sort((p, q) => (p.heure || '').localeCompare(q.heure || ''));
     renderSignaux();
@@ -729,7 +1017,7 @@ function renderSignaux() {
   const el = document.getElementById('signauxList');
   const cnt = document.getElementById('signalCount');
   if (cnt) cnt.textContent = allSignaux.length;
-  if (!allSignaux.length) { el.innerHTML = '<div class="empty-state">Aucun signalement pour aujourd\'hui</div>'; return; }
+  if (!allSignaux.length) { el.innerHTML = '<div class="empty-state">Aucun signalement ce jour-là</div>'; return; }
   el.innerHTML = allSignaux.map(s => {
     const st = s.statut === 'fouille' ? '<span style="color:#27AE60;font-weight:700">✅ Fouillé par ' + escS(s.fouille_par||'') + (s.fouille_heure ? ' · ' + escS(s.fouille_heure) : '') + '</span>'
              : s.statut === 'absent' ? '<span style="color:#E67E22;font-weight:700">🚫 Absent — ' + escS(s.fouille_par||'') + (s.fouille_heure ? ' · ' + escS(s.fouille_heure) : '') + '</span>'
@@ -740,9 +1028,33 @@ function renderSignaux() {
       '<div style="font-size:11px;color:var(--muted);margin-top:4px">' + (s.source==='chef' ? '⚡ Chef' : '👤 ' + escS(s.agent_nom||'')) + ' · ' + escS(s.heure||'') + '</div>' +
       '<div style="font-size:12px;margin-top:4px">' + st + '</div>' +
       (s.fouille_commentaire ? '<div style="font-size:12px;color:var(--navy);margin-top:2px">📝 ' + escS(s.fouille_commentaire) + '</div>' : '') +
-      (s.photo_url ? '<img src="' + s.photo_url + '" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:6px">' : '') +
+      (s.lat != null ? '<div style="font-size:11px;margin-top:4px"><a href="https://www.google.com/maps?q=' + s.lat + ',' + s.lng + '" target="_blank" style="color:#192438">🛰️ Point GPS exact</a></div>' : '') +
+      AppPhotos.html(s.photos && s.photos.length ? s.photos : [s.photo_url], 120) +
       '</div>';
   }).join('');
+}
+// Photo du signalement urgent (réduite à 600 px, JPEG)
+function previewSignalPhoto(input){
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas'), s=Math.min(1,600/Math.max(img.width,img.height));
+      c.width=img.width*s; c.height=img.height*s;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      _signalPhotoB64=c.toDataURL('image/jpeg',0.6);
+      document.getElementById('signalPhotoImg').src=_signalPhotoB64;
+      document.getElementById('signalPhotoPreview').style.display='block';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearSignalPhoto(){
+  _signalPhotoB64=null;
+  const i=document.getElementById('signalPhoto'); if(i) i.value='';
+  const p=document.getElementById('signalPhotoPreview'); if(p) p.style.display='none';
 }
 async function envoyerSignalUrgent() {
   const addr = document.getElementById('signalAddr').value.trim();
@@ -876,7 +1188,8 @@ async function loadAgents() {
     const { data, error } = await sb.rpc('appsac_partenaires');
     if (error) throw error;
     const all = data || [];
-    let sel = all.filter(p => p.role === 'agent');
+    // agents + chef et admin (ils vont aussi sur le terrain et peuvent recevoir une mission)
+    let sel = all.filter(p => ['agent','chef','admin'].includes(p.role));
     if (!sel.length) sel = all;   // aucun profil « agent » : on propose tous les comptes actifs
     agentsList = sel.map(p => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean);
     if (!agentsList.length) showToast('⚠️ Aucun agent trouvé (SQL-26 lancé ? comptes validés ?)');
@@ -1068,6 +1381,24 @@ async function uploadPDF(type, input) {
   input.value = '';
 }
 
+// Horaires publiés (grille du mois, écran natif)
+async function loadHorairesNatif(){
+  const el=document.getElementById('horairesNatif'); if(!el) return;
+  try{
+    const docs=await HorairesView.load(sb);
+    if(!HorairesView.render(el, docs, {})) el.innerHTML='';
+  }catch(e){ el.innerHTML='<div class="pdf-empty">⚠️ Horaires : '+(e.message||'erreur')+'</div>'; }
+}
+
+// Planning publié (écran natif, vue de toute l'équipe)
+async function loadPlanningNatif(){
+  const el=document.getElementById('planningNatif'); if(!el) return;
+  try{
+    const weeks=await PlanningView.load(sb);
+    if(!PlanningView.render(el, weeks, {})) el.innerHTML='';
+  }catch(e){ el.innerHTML='<div class="pdf-empty">⚠️ Planning : '+(e.message||'erreur')+'</div>'; }
+}
+
 async function loadPDF(type) {
   const contentEl = document.getElementById(type+'Content');
   try {
@@ -1099,15 +1430,24 @@ async function loadPDF(type) {
     .eq('id', currentUser.id)
     .maybeSingle();
 
-  if (!profile || !profile.actif || !['admin','chef'].includes(profile.role)) {
+  if (!profile || !profile.actif || !['admin','chef','responsable'].includes(profile.role)) {
     window.location.href = 'auth.html'; return;
+  }
+  currentRole = profile.role;
+  // Responsable de service : pas d'accès au Planning ni aux Horaires
+  if (currentRole === 'responsable') {
+    ['navDocs'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
+    document.querySelectorAll('.chef-tab[data-tab="planning"],.chef-tab[data-tab="horaires"],.chef-tab[data-tab="depotsjour"]').forEach(e=>e.remove());
+    ['pane-planning','pane-horaires','pane-depotsjour'].forEach(id => { const e=document.getElementById(id); if(e) e.remove(); });
+    const bn=document.querySelector('.chef-brand-name'); if(bn) bn.textContent='Tableau de bord';
+    document.title='AppSac · Tableau de bord';
   }
 
   currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];
   currentOrgId = profile.org_id || null;
 
   // Charger l'onglet initial
-  loadPointsNoirs();
+  loadPointsNoirs(); chargerDestinatairesDepots();
   loadKpis();
 })();
 </script>

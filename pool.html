@@ -17,6 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
 <script src="ipalle-data.js"></script>
+<script src="planning-view.js"></script>
 <style>
 :root {
   --cream: #F7F6F3;
@@ -319,6 +320,21 @@ body{background:var(--cream);}
   <button class="tab-btn active" id="tab-btn-signal" onclick="switchTab('signal')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10H4z"/><path d="M17.5 9a4 4 0 010 6"/></svg><span>Signalement</span></button>
   <button class="tab-btn" id="tab-btn-mission" onclick="switchTab('mission')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Missions</span></button>
   <button class="tab-btn" id="tab-btn-ipalle" onclick="switchTab('ipalle')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h9l-2-2 M16 7l-2 2 M17 17H8l2 2 M8 17l2-2 M5 12a7 7 0 013-5.7 M19 12a7 7 0 01-3 5.7"/></svg><span>Ipalle</span></button>
+  <button class="tab-btn" id="tab-btn-horaires" onclick="switchTab('horaires')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Horaires</span></button>
+</div>
+
+<!-- PANE HORAIRES DES AGENTS -->
+<div class="pane" id="pane-horaires">
+  <div class="hero-card">
+    <div class="hero-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+    <div class="hero-title">Horaires des agents</div>
+    <div class="hero-sub">Qui travaille aujourd'hui, et à quelle heure.</div>
+  </div>
+  <div style="display:flex;gap:6px;margin:0 0 12px;">
+    <button id="horModeJour" onclick="setHorMode('jour')" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid #192438;background:#192438;color:#fff;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">Aujourd'hui</button>
+    <button id="horModeSem" onclick="setHorMode('semaine')" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid #E0D9CE;background:#fff;color:#192438;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;">Semaine</button>
+  </div>
+  <div id="horairesJour"><div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">⏳ Chargement…</div></div>
 </div>
 
 <!-- PANE IPALLE -->
@@ -363,19 +379,23 @@ body{background:var(--cream);}
 
   <div class="form-card">
     <label class="form-label">Adresse du dépôt</label>
-    <input class="form-input" type="text" id="signalAddr" placeholder="Rue, numéro, commune…" autocomplete="street-address">
+    <div style="display:flex;gap:8px;align-items:stretch;">
+      <input class="form-input" type="text" id="signalAddr" placeholder="Rue, numéro, commune…" autocomplete="street-address" style="flex:1;margin-bottom:0;" oninput="_gpsAuto=false">
+      <button type="button" id="btnLocaliser" onclick="meLocaliser()" style="flex:0 0 auto;padding:0 14px;border-radius:12px;border:1.5px solid var(--purple);background:#fff;color:var(--purple);font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;">📍 Me localiser</button>
+    </div>
+    <div id="gpsInfo" style="font-size:11px;color:var(--muted);margin:6px 0 12px;min-height:14px;"></div>
 
     <label class="form-label">Description (optionnel)</label>
     <textarea class="form-textarea" id="signalDesc" placeholder="Type de déchets, quantité…"></textarea>
 
-    <label class="photo-label" for="signalPhoto" id="photoLabel">
-      📷 Ajouter une photo
-    </label>
-    <input type="file" id="signalPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto(this)">
-    <div class="photo-preview" id="photoPreview">
-      <img id="photoImg" src="" alt="Photo">
-      <span class="photo-remove" onclick="clearPhoto()">✕ Supprimer la photo</span>
+    <label class="form-label">Photos (jusqu'à 5, optionnel)</label>
+    <div id="photoGrille" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"></div>
+    <div id="photoLabel" style="display:flex;gap:8px;">
+      <label class="photo-label" for="signalPhoto" style="flex:1;">📷 Prendre une photo</label>
+      <label class="photo-label" for="signalPhotoGalerie" style="flex:1;">🖼️ Galerie</label>
     </div>
+    <input type="file" id="signalPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto(this)">
+    <input type="file" id="signalPhotoGalerie" accept="image/*" multiple style="display:none" onchange="previewPhoto(this)">
 
     <button class="btn-purple" onclick="envoyerSignalement()">📣 Envoyer le signalement</button>
   </div>
@@ -435,7 +455,6 @@ const DB = AppDB(sb);
 let currentUser = null;
 let currentUserName = '';
 let mySignalements = [];
-let _photoB64 = null;
 let _unsubSignal = null;
 
 // ── HELPERS ──
@@ -468,6 +487,25 @@ function switchTab(tab) {
   document.getElementById('tab-btn-' + tab).classList.add('active');
   if (tab === 'mission') loadMissionHisto();
   if (tab === 'ipalle') ipInit();
+  if (tab === 'horaires') loadHorairesJour();
+}
+// Horaires des agents : le jour où on consulte (grille publiée par le chef)
+let horMode='jour';
+function setHorMode(m){
+  horMode=m;
+  const on='#192438', off='#fff';
+  const bj=document.getElementById('horModeJour'), bs=document.getElementById('horModeSem');
+  bj.style.background=m==='jour'?on:off; bj.style.color=m==='jour'?'#fff':on; bj.style.borderColor=m==='jour'?on:'#E0D9CE';
+  bs.style.background=m==='semaine'?on:off; bs.style.color=m==='semaine'?'#fff':on; bs.style.borderColor=m==='semaine'?on:'#E0D9CE';
+  loadHorairesJour();
+}
+async function loadHorairesJour(){
+  const el=document.getElementById('horairesJour');
+  try{
+    const docs=await HorairesView.load(sb);
+    const ok = horMode==='semaine' ? HorairesView.renderSemaine(el, docs) : HorairesView.renderJour(el, docs);
+    if(!ok) el.innerHTML='<div style="text-align:center;padding:24px;color:#9B8E7A;font-size:13px">'+(horMode==='semaine'?'Aucune grille horaire publiée.':'Aucune grille horaire publiée pour aujourd\'hui.')+'</div>';
+  }catch(e){ el.innerHTML='<div style="text-align:center;padding:24px;color:#DC2626;font-size:13px">⚠️ Chargement impossible : '+(e.message||'erreur')+'</div>'; }
 }
 
 // ── IPALLE ──
@@ -508,32 +546,99 @@ function ipZone(id,an){
   document.getElementById('ipZoneDetail').innerHTML='<div style="border-left:6px solid '+z.c+';padding-left:10px"><div style="font-weight:800;font-size:15px">'+z.nom+'</div><div style="margin:6px 0">'+IPALLE_ANNEES.map(y=>'<button onclick="ipZone(\''+id+'\','+y+')" style="padding:5px 12px;margin-right:6px;border-radius:8px;border:1.5px solid '+(y===an?'#1A2332':'#ccc')+';background:'+(y===an?'#1A2332':'#fff')+';color:'+(y===an?'#fff':'#1A2332')+';font-weight:700;font-size:12px;cursor:pointer">'+y+'</button>').join('')+'</div><div style="font-size:11px;color:#9B8E7A">'+z.communes.join(', ')+'</div>'+lines.join('')+'</div>';
 }
 
-// ── PHOTO ──
-function previewPhoto(input) {
-  const file = input.files[0]; if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const MAX = 600, w = img.width, h = img.height;
-      const scale = Math.min(1, MAX / Math.max(w, h));
-      canvas.width = w * scale; canvas.height = h * scale;
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      _photoB64 = canvas.toDataURL('image/jpeg', 0.6);
-      document.getElementById('photoImg').src = _photoB64;
-      document.getElementById('photoPreview').style.display = 'block';
-      document.getElementById('photoLabel').innerHTML = '📷 Photo ajoutée ✓';
+// ── PHOTOS (jusqu'à 5) ──
+const MAX_PHOTOS = 5;
+let _photos = [];
+function reduirePhoto(file){
+  return new Promise((ok, ko) => {
+    const reader = new FileReader();
+    reader.onerror = ko;
+    reader.onload = e => {
+      const img = new Image();
+      img.onerror = ko;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 800, w = img.width, h = img.height;
+        const scale = Math.min(1, MAX / Math.max(w, h));
+        canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        ok(canvas.toDataURL('image/jpeg', 0.6));
+      };
+      img.src = e.target.result;
     };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
+    reader.readAsDataURL(file);
+  });
+}
+async function previewPhoto(input) {
+  const files = [...(input.files || [])];
+  input.value = '';
+  for (const f of files) {
+    if (_photos.length >= MAX_PHOTOS) { showToast('Maximum ' + MAX_PHOTOS + ' photos'); break; }
+    try { _photos.push(await reduirePhoto(f)); } catch(e) { showToast('⚠️ Photo illisible'); }
+  }
+  afficherPhotos();
+}
+function retirerPhoto(i){ _photos.splice(i, 1); afficherPhotos(); }
+function afficherPhotos(){
+  document.getElementById('photoGrille').innerHTML = _photos.map((src, i) =>
+    `<div style="position:relative;width:86px;height:86px;"><img src="${src}" style="width:86px;height:86px;object-fit:cover;border-radius:10px;">
+      <button type="button" onclick="retirerPhoto(${i})" aria-label="Retirer" style="position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:none;background:#E74C3C;color:#fff;font-size:14px;line-height:24px;cursor:pointer;">×</button></div>`).join('');
+  document.getElementById('photoLabel').style.display = _photos.length >= MAX_PHOTOS ? 'none' : 'flex';
+  document.querySelectorAll('#photoLabel .photo-label')[0].textContent = _photos.length ? '📷 Ajouter une photo' : '📷 Prendre une photo';
+}
+
+// ── ME LOCALISER : remplit l'adresse et garde le point GPS exact ──
+let _gps = null, _gpsAuto = false;
+function fetchJSONp(url, ms){
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  return fetch(url, { signal: c.signal }).then(r => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+async function adresseDepuisGPS(lat, lon){
+  const photon = fetchJSONp(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=fr&limit=1`, 6000).then(j => {
+    const p = j.features && j.features[0] && j.features[0].properties;
+    const rue = p && (p.street || (p.type === 'street' ? p.name : ''));
+    if (!rue) throw new Error('rue');
+    const ville = p.city || p.locality || p.district || '';
+    return ((p.housenumber ? p.housenumber + ' ' : '') + rue + (ville ? ', ' + ville : '')).trim();
+  });
+  const nomi = fetchJSONp(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr&zoom=18`, 6000).then(d => {
+    const a = d.address || {};
+    const rue = a.road || a.pedestrian || a.path || a.footway || a.cycleway || a.track || '';
+    if (!rue) throw new Error('rue');
+    const ville = a.city || a.town || a.village || a.municipality || '';
+    return ((a.house_number ? a.house_number + ' ' : '') + rue + (ville ? ', ' + ville : '')).trim();
+  });
+  try { return await Promise.any([photon, nomi]); } catch(e) { return null; }
+}
+async function meLocaliser(){
+  const btn = document.getElementById('btnLocaliser'), info = document.getElementById('gpsInfo');
+  if (!navigator.geolocation) { info.textContent = '⚠️ La localisation n\'est pas disponible sur cet appareil.'; return; }
+  btn.disabled = true; btn.textContent = '⏳'; info.style.color = ''; info.textContent = 'Recherche de ta position…';
+  try {
+    const pos = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
+    const lat = +pos.coords.latitude.toFixed(6), lng = +pos.coords.longitude.toFixed(6), prec = Math.round(pos.coords.accuracy || 0);
+    _gps = { lat, lng };
+    info.textContent = 'Position trouvée, recherche de l\'adresse…';
+    const adr = await adresseDepuisGPS(lat, lng);
+    const inp = document.getElementById('signalAddr');
+    if (adr) { inp.value = adr; _gpsAuto = true; }
+    else if (!inp.value.trim()) { inp.value = 'Position GPS ' + lat + ', ' + lng; _gpsAuto = true; }
+    info.style.color = '#27AE60';
+    info.innerHTML = '✅ Position enregistrée' + (prec ? ' (précision ± ' + prec + ' m)' : '') + ' — les agents iront au point exact. '
+      + `<a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" style="color:var(--purple)">Voir sur la carte</a>`
+      + (adr ? '' : '<br>Adresse non trouvée : complète-la si tu peux (ex. « chemin derrière l\'école »).');
+  } catch (e) {
+    _gps = null;
+    info.style.color = '#E74C3C';
+    info.textContent = e && e.code === 1
+      ? '⚠️ Localisation refusée : autorise la position pour ce site dans les réglages du navigateur.'
+      : '⚠️ Position introuvable. Active la localisation du téléphone et réessaie, ou tape l\'adresse.';
+  } finally { btn.disabled = false; btn.textContent = '📍 Me localiser'; }
 }
 function clearPhoto() {
-  _photoB64 = null;
-  const inp = document.getElementById('signalPhoto'); if (inp) inp.value = '';
-  document.getElementById('photoPreview').style.display = 'none';
-  document.getElementById('photoLabel').innerHTML = '📷 Ajouter une photo';
+  _photos = []; afficherPhotos();
+  _gps = null; _gpsAuto = false;
+  const info = document.getElementById('gpsInfo'); if (info) info.textContent = '';
 }
 
 // ── SIGNALEMENTS ──
@@ -597,7 +702,7 @@ function renderSignalHistory() {
                   : '⏳ En attente';
     const descHtml = s.desc ? `<div style="font-size:11px;color:var(--muted);margin:3px 0">💬 ${s.desc}</div>` : '';
     const comHtml = s.fouilleCommentaire ? `<div style="font-size:11px;color:#192438;margin:3px 0">📝 ${String(s.fouilleCommentaire).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</div>` : '';
-    const photoHtml = (s.photo ? `<img src="${s.photo}" style="width:100%;border-radius:8px;margin-top:6px;max-height:120px;object-fit:cover">` : '') + comHtml;
+    const photoHtml = AppPhotos.html(s.photos && s.photos.length ? s.photos : [s.photo], 110) + comHtml;
     const isOwn = s.agentNom === currentUserName;
     const actHtml = (s.statut === 'en_attente' && isOwn)
       ? `<div class="hist-actions">
@@ -633,7 +738,9 @@ async function envoyerSignalement() {
     const newItem = {
       id: Date.now(),
       addr, desc,
-      photo: _photoB64 || null,
+      photo: _photos[0] || null,
+      photos: _photos.slice(),
+      lat: _gps ? _gps.lat : null, lng: _gps ? _gps.lng : null,
       agentNom: currentUserName,
       heure: nowHM(),
       dateLabel,
@@ -703,7 +810,8 @@ async function loadAgentsList() {
   const { data: profiles, error: pErr } = await sb.rpc('appsac_partenaires');
   if (pErr) showToast('⚠️ Liste des agents : ' + pErr.message);
   const all = profiles || [];
-  let sel = all.filter(p => p.role === 'agent');
+  // agents + chef et admin (ils vont aussi sur le terrain et peuvent recevoir une mission)
+  let sel = all.filter(p => ['agent','chef','admin'].includes(p.role));
   if (!sel.length) sel = all;
   poolAgents = sel.map(p => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean);
   renderPoolAgents();
@@ -810,8 +918,14 @@ async function deconnexion() {
     .eq('id', currentUser.id)
     .maybeSingle();
 
-  if (!profile || !profile.actif || !['pool','admin','chef'].includes(profile.role)) {
+  if (!profile || !profile.actif || !['pool','admin','chef','responsable'].includes(profile.role)) {
     window.location.href = 'auth.html'; return;
+  }
+  // chef, admin et responsable arrivent depuis le menu : bouton de retour
+  if (['admin','chef','responsable'].includes(profile.role)) {
+    const b=document.createElement('button'); b.className='btn-logout'; b.textContent='← Menu';
+    b.onclick=()=>{ window.location.href='auth.html'; };
+    const hr=document.querySelector('.header-right'); if(hr) hr.insertBefore(b, hr.firstChild);
   }
 
   currentUserName = [profile.prenom, profile.nom].filter(Boolean).join(' ') || currentUser.email.split('@')[0];

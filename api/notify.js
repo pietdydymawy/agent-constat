@@ -12,8 +12,13 @@ module.exports = async (req, res) => {
     if(!token) return res.status(401).json({ erreur:'Connexion requise' });
     const { data: u, error: eu } = await sb.auth.getUser(token);
     if(eu || !u || !u.user) return res.status(401).json({ erreur:'Connexion invalide' });
-    const { data: moi } = await sb.from('profiles').select('id,actif,role,prenom,nom').eq('id', u.user.id).maybeSingle();
-    if(!moi || !moi.actif || !['agent','chef','admin','pool'].includes(moi.role)) return res.status(403).json({ erreur:'Accès refusé' });
+    const { data: moi, error: ep } = await sb.from('profiles').select('id,actif,role,prenom,nom').eq('id', u.user.id).maybeSingle();
+    if(!moi || !moi.actif || !['agent','chef','admin','pool','responsable'].includes(moi.role)){
+      const raison = ep ? 'lecture du profil impossible : ' + (ep.message || ep.code)
+        : !moi ? 'profil introuvable (la clé ne permet pas de lire la table profiles)'
+        : !moi.actif ? 'compte inactif' : 'rôle non autorisé : ' + moi.role;
+      return res.status(403).json({ erreur:'Accès refusé', raison });
+    }
 
     let body = req.body;
     if(typeof body === 'string'){ try{ body = JSON.parse(body); }catch(e){ body = {}; } }
