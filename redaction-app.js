@@ -438,8 +438,9 @@ function ouvrirImport(){
  if(!window.AppSacImport){toast('Module d\'import non chargé');return}
  const d=S.d;const ov=document.createElement('div');ov.id='impbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9998;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
  ov.innerHTML=`<div class="card" style="max-width:520px;width:100%"><div style="font-weight:800;font-size:15px">Importer depuis une capture d'écran</div>
-  <p class="lead" style="margin-top:4px">Registre national, DIV ou BCE. Sur PC : faites la capture (Windows + Maj + S) puis <b>collez-la ici (Ctrl + V)</b>, ou choisissez le fichier. La lecture se fait sur cet appareil ; la capture n'est ni envoyée ni gardée.</p>
+  <p class="lead" style="margin-top:4px">Registre national, DIV, BCE, carte d'identité, titre de séjour ou permis de conduire. Pour une carte, prenez le <b>recto et le verso</b> (la bande de caractères du verso est contrôlée par ses chiffres de contrôle) et choisissez les deux photos ensemble. Sur PC : faites la capture (Windows + Maj + S) puis <b>collez-la ici (Ctrl + V)</b>, ou choisissez le fichier. La lecture se fait sur cet appareil ; la capture n'est ni envoyée ni gardée.</p>
   <label class="fill" for="impf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Choisir une ou plusieurs captures</label><input type="file" id="impf" accept="image/*" multiple style="display:none">
+  ${(d.photos||[]).some(p=>p.hash)?`<div class="lbl" style="margin-top:8px">Ou une photo déjà prise pour ce constat (ex. carte d'identité)</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map((p,k)=>p.hash?`<label style="display:flex;flex-direction:column;align-items:center;font-size:11px"><img src="${esc(thumbOk(p.thumb)?p.thumb:'')}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"><input type="checkbox" data-impph="${k}"></label>`:'').join('')}</div><button class="hbtn" id="impphotos" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px">Lire les photos cochées</button>`:''}
   <div id="impres"></div><button class="btn bs2" id="impclose" style="width:100%;margin-top:10px">Fermer</button></div>`;
  document.body.appendChild(ov);
  const res=ov.querySelector('#impres');let champs={};
@@ -451,7 +452,7 @@ function ouvrirImport(){
  }
  function afficher(a,t){
   const ks=LIB_IMP.filter(([k])=>champs[k]);
-  res.innerHTML=(ks.length?`<div class="lbl" style="margin-top:6px">Champs lus${a.type?' ('+({rn:'registre national',div:'DIV',bce:'BCE'})[a.type]+')':''} : relisez, corrigez, cochez</div>
+  res.innerHTML=(ks.length?`<div class="lbl" style="margin-top:6px">Champs lus${a.type?' ('+({rn:'registre national',div:'DIV',bce:'BCE',carte:'carte ou permis'})[a.type]+')':''} : relisez, corrigez, cochez</div>
    ${ks.map(([k,l])=>{const cur=d[k]||'';const ok=!cur||cur===champs[k];return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" data-impk="${k}" ${ok?'checked':''} style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)" aria-label="Utiliser ${esc(l)}"><div style="flex:1"><label style="font-size:11.5px;font-weight:700" for="imp_${k}">${esc(l)}</label><input type="${k==='pNaiss'?'date':'text'}" id="imp_${k}" data-impv="${k}" value="${esc(champs[k])}" style="min-height:38px;padding:6px 10px;font-size:15px">${cur&&cur!==champs[k]?`<div style="font-size:11px;color:var(--orange)">Actuel : ${esc(cur)}</div>`:''}</div></div>`}).join('')}
    ${a.notes.map(n=>`<div class="note n-warn">${esc(n)}</div>`).join('')}
    <button class="btn bp" id="impok" style="width:100%;margin-top:6px">Utiliser les champs cochés</button>`
@@ -464,6 +465,7 @@ function ouvrirImport(){
  ov.addEventListener('input',e=>{const k=e.target.dataset.impv;if(k){champs[k]=e.target.value;const c=ov.querySelector(`[data-impk="${k}"]`);if(c)c.checked=true}});
  ov.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
   if(b.id==='impclose')return fermer();
+  if(b.id==='impphotos'){(async()=>{const ks=[...ov.querySelectorAll('[data-impph]:checked')].map(x=>+x.dataset.impph);const bl=[];for(const k of ks){const p=d.photos[k];const x=p&&p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(x)bl.push(x)}if(!bl.length)return toast('Cochez une ou plusieurs photos');lire(bl)})();return}
   if(b.id==='impok'){const pris=[...ov.querySelectorAll('[data-impk]:checked')].map(x=>x.dataset.impk);appliquerImport(d,champs,pris);fermer();render();memoEnCours();toast(`${pris.length} champ(s) repris de la capture : vérifiez`)}
  });
 }
@@ -802,7 +804,7 @@ function wizard(){
   <div class="scr">${['Faits','Lieu','Dépôt','Mégot','Personne'].includes(nom)?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
   <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
 }
-const boutonImport=()=>`<button class="fill" id="import" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture d'écran (RN, DIV, BCE)</button>`;
+const boutonImport=()=>`<button class="fill" id="import" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture ou une photo (RN, DIV, BCE, carte d'identité, permis)</button>`;
 const champsBce=(d,toujours)=>toujours||d.bceNum||d.bceNom?`<div class="lbl" style="margin-top:6px">Entreprise (BCE)</div><div class="row"><div class="f"><label for="bceNum">N° d'entreprise</label><input type="text" id="bceNum" data-k="bceNum" value="${esc(d.bceNum||'')}"></div><div class="f"><label for="bceForme">Forme légale</label><input type="text" id="bceForme" data-k="bceForme" value="${esc(d.bceForme||'')}"></div></div><div class="f"><label for="bceNom">Dénomination</label><input type="text" id="bceNom" data-k="bceNom" value="${esc(d.bceNom||'')}"></div>`:'';
 function blocP2(d){const r=rappelDe(d.id);
  return `<div class="lbl" style="margin-top:10px">Second passage (doute chargement / déchargement)</div>
