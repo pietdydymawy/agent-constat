@@ -363,6 +363,55 @@ async function analyser(buf){
 
 /* Remplit le modèle. val = {Champ: valeur, __dateCloture}, constatation = texte complet,
  * photos = [{data, w, h, type}] (la première = plaque arrière), signature = {data, w, h, type} ou null (choix explicite de l'agent). */
+
+/* Second agent (Martin, 18/12) dans les modèles RGP / Env. qui n'ont pas les champs «Nom_2e_constatateur» / «Abs» :
+ * « Nous, X et Y, Agents Constatateurs désignés … » et, à la clôture, « X, Agent Constatateur et Y absent à la clôture »
+ * (règle du service : le second agent ne signe jamais). Seuls les mots d'accord changent ; le reste du modèle est intact. */
+const RE_WT=/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g;
+function majTextes(p,fn){return p.replace(RE_WT,(m,a,t,b)=>a+xmlEsc(fn(decode(t)))+b)}
+/* Applique des modifications [position, longueur supprimée, texte inséré] calculées sur le texte d'un paragraphe
+ * en les reportant dans ses <w:t> (la mise en forme de chaque morceau est gardée). */
+function editerTexte(p,calc){
+ const ts=[...p.matchAll(RE_WT)];const morceaux=ts.map(m=>decode(m[2]));const t=morceaux.join('');
+ const ed=calc(t).sort((a,b)=>b[0]-a[0]);if(!ed.length)return p;
+ const deb=[];let o=0;for(const x of morceaux){deb.push(o);o+=x.length}
+ for(const [pos,del,ins] of ed){
+  let n=morceaux.length-1;while(n>0&&(deb[n]>pos||(deb[n]===pos&&del===0)))n--; // insertion en fin du morceau précédent
+  const r=pos-deb[n];morceaux[n]=morceaux[n].slice(0,r)+ins+morceaux[n].slice(r+del);
+  for(let q=n+1;q<deb.length;q++)deb[q]+=ins.length-del;
+ }
+ let q=0;return p.replace(RE_WT,(m,a,x,b)=>a+xmlEsc(morceaux[q++])+b);
+}
+function deuxAgents(xml,nom,nom2){
+ if(!nom2)return xml;
+ const ps=paragraphes(xml);
+ const nous=ps.find(p=>/^Nous,/.test(p.t));
+ if(nous)xml=xml.slice(0,nous.i)+editerTexte(nous.s,t=>{
+  // modifications repérées sur le texte entier du paragraphe (les mots peuvent être coupés entre plusieurs « runs »)
+  const ed=[];const L='A-Za-zÀ-ÿ';
+  let k=nom?t.indexOf(nom):-1;if(k>=0)ed.push([k+nom.length,0,' et '+nom2]);
+  const m=new RegExp('(^|[^'+L+'])([Aa]gent)(\\s+)([Cc]onstatateur)(?![s'+L+'])(\\s+communal(?![a-z]))?').exec(t);
+  if(m){const a=m.index+m[1].length;ed.push([a+m[2].length,0,'s']);const c=a+m[2].length+m[3].length+m[4].length;ed.push([c,0,'s']);
+   if(m[5])ed.push([c+m[5].length-1,1,'ux']);
+   const dm=new RegExp('(^|[^'+L+'])désigné(?![s'+L+'])').exec(t.slice(c));if(dm)ed.push([c+dm.index+dm[1].length+'désigné'.length,0,'s']);}
+  return ed;
+ })+xml.slice(nous.i+nous.s.length);
+ const z=zoneSignature(xml);
+ if(z){
+  const lp=paragraphes(xml).find(p=>p.i>=z.debut&&p.i<z.fin&&/Agent\s+constatateur/i.test(p.t)&&!/^Dont acte/.test(p.t));
+  if(lp&&!lp.t.includes(nom2)){
+   const runs=lp.s.match(/<w:r\b[^>]*>(?:(?!<\/w:r>)[\s\S])*?<w:t[\s>](?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g)||[];
+   const der=runs[runs.length-1]||'';const rPr=((der.match(/^<w:r\b[^>]*>(<w:rPr>[\s\S]*?<\/w:rPr>)/)||[])[1]||'');
+   const point=/\.\s*$/.test(lp.t);
+   let q=lp.s;
+   if(point){let vu=false;const ts=[...q.matchAll(RE_WT)];const last=ts.reverse().find(m=>/\.\s*$/.test(decode(m[2])));if(last){q=q.slice(0,last.index)+last[1]+xmlEsc(decode(last[2]).replace(/\.\s*$/,''))+last[3]+q.slice(last.index+last[0].length)}}
+   const ajout=`<w:r>${rPr}<w:t xml:space="preserve"> et ${xmlEsc(nom2)} absent à la clôture${point?'.':''}</w:t></w:r>`;
+   q=q.replace(/<\/w:p>$/,ajout+'</w:p>');
+   xml=xml.slice(0,lp.i)+q+xml.slice(lp.i+lp.s.length);
+  }
+ }
+ return xml;
+}
 async function remplir(buf,val,constatation,photos,signature,opts){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);const manquants=new Set();
  let xml=await zip.file('word/document.xml').async('string');
@@ -381,7 +430,9 @@ async function remplir(buf,val,constatation,photos,signature,opts){
   if(/<Relationship\b/.test(s))zip.file('word/_rels/settings.xml.rels',s,{createFolders:false});else zip.remove('word/_rels/settings.xml.rels');}
  zip.remove('word/recipientData.xml');ct=ct.replace(/<Override\b[^>]*PartName="\/word\/recipientData.xml"[^>]*\/>/,'');
  // contenu
+ const champs2=/MERGEFIELD\s+"?Nom_2e_constatateur/.test(xml.replace(/<[^>]+>/g,''));
  xml=remplacerChamps(xml,val,manquants);
+ if(val.__agent2&&!champs2)xml=deuxAgents(xml,val.Nom,val.__agent2);
  xml=remplirLibellePlaque(xml,val.Plaque_DIV);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
  xml=remplacerConstatation(xml,constatation,val);
@@ -415,6 +466,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
+const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);
