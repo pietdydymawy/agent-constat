@@ -35,7 +35,8 @@ const INTRO_SA='Règlement Général de Police de Tournai Art.250<br>Arrêté-Ro
 const CH='Aucun chargement ou déchargement n’a été constaté.';
 const SIG='Signalisation conforme en lieux et forme.';
 const C_CH={k:'cCharg',label:'Aucun chargement ni déchargement constaté',txt:CH};
-const C_SIG={k:'cSignal',label:'Signalisation conforme en lieux et forme',txt:SIG};
+// Martin, 21/12 : phrase reprise d'office quand le modèle la contient (pas de constat sans signalisation) ; aucune case
+const C_SIG={k:'cSignal',label:'Signalisation conforme en lieux et forme',txt:SIG,auto:true};
 const C_RISQ={k:'cRisque',label:'Risque pour les piétons (manque de visibilité)',txt:'De ce fait, les piétons encourent un risque à cause du manque de visibilité.'};
 const CIT241='« Art. 24, al. 1er, 1°: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les trottoirs et, dans les agglomérations, sur les accotements en saillie, sauf réglementation locale. »';
 const CITBANDES='« Art. 25, 1, 9° : « Il est interdit de mettre un véhicule en stationnement sur la chaussée lorsque celle-ci est divisée en bandes de circulation, sauf aux endroits pourvus du signal E9a ou E9b. »';
@@ -791,7 +792,8 @@ function wizard(){
    if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
   if(d.mat==='statio'&&d.heure2) body+=chkHtml('p2Phrase',!!d.p2Phrase,`Second passage à ${esc(heureTxt(d.heure2))} : véhicule toujours au même endroit`,'« Lors d’un second passage à '+esc(heureTxt(d.heure2))+', le véhicule se trouvait toujours au même endroit. » <span style="color:var(--orange)">(phrase proposée par l\'appli, à valider par la hiérarchie)</span>');
-  if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
+  const aCocher=(i.conf||[]).filter(c=>!c.auto);
+  if(aCocher.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+aCocher.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
   if(texteReleves(d))body+=`<div class="card" style="margin:8px 0;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter ${i.statut==='a_integrer'?'à la constatation':'au complément'}</button></div>`;
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
  }else{
@@ -896,7 +898,7 @@ function completude(d){
  const libre=i.statut==='a_integrer';
  if(libre) it.push([!!d.constatLibre,'Constatation rédigée','',at('Constatations')]);
  if(i.choix) it.push([!!(d.choix||{})[i.choix.k],i.choix.label,'',at('Constatations')]);
- (i.conf||[]).forEach(c=>it.push([!!d.conf[c.k],'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
+ (i.conf||[]).filter(c=>!c.auto).forEach(c=>it.push([!!d.conf[c.k],'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
  it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
  if(i.modele)it.push([true,'Article et textes repris de votre modèle','',null,true]);else it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
  return {items:it,manque:it.filter(x=>!x[4]&&!x[0]).length};
@@ -909,7 +911,7 @@ function constatTexte(d){
  const c=libre?(d.constatLibre||''):(i.choix?String(i.constat).replace('{choix}',(d.choix||{})[i.choix.k]||'…'):(i.constat||''));
  return [i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,',i.verbe||'avons constaté',c,phraseP2(d),confTxt(d),d.complement||''].filter(Boolean).join(' ');
 }
-function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>d.conf[c.k]).map(c=>c.txt).join(' ')}
+function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>c.auto||d.conf[c.k]).map(c=>c.txt).join(' ')}
 function paper(d,brut){
  const i=infD(d)||{titre:'',conf:[]},two=!!d.agent2;
  const Vv=brut?((v,m)=>v?esc(v):'['+m+']'):V;

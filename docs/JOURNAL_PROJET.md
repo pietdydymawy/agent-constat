@@ -155,3 +155,7 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 - Permis de conduire européen : rubriques 1 (nom), 2 (prénoms), 3 (naissance), 4d (n° national belge). Pas encore essayé sur un vrai permis.
 - Fenêtre d'import : on peut cocher une photo déjà prise pour le constat (ex. la carte d'identité) au lieu d'en choisir une nouvelle.
 - Essais sur les photos envoyées par Martin (sur le poste de test uniquement, fichiers dérivés effacés, rien versionné) : carte belge recto + verso → nom, prénoms, RN, naissance, civilité exacts ; titre de séjour photographié de travers recto + verso → idem. Un recto seul ou un verso seul donne une partie des champs. Tests automatiques sur données inventées.
+
+## 21/12/2026 — « Signalisation conforme en lieux et forme » d'office (Martin)
+- Martin : pas de constat sans signalisation. La phrase est donc ajoutée d'office quand le modèle de l'infraction la contient, et absente sinon. La case à cocher et la phrase ne s'affichent plus à l'étape Constatations ni au récapitulatif.
+- Vérifié : la présence de la phrase dans les modèles de stationnement correspond à la liste des infractions (Saillie, E1, E3, Lignes jaunes, PMR… oui ; Trottoir, Carrefour, Chaussée, Contresens, E9f… non). Test Playwright : Saillie → phrase dans l'aperçu sans case ; Trottoir → pas de phrase.
