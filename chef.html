@@ -305,7 +305,7 @@ body{max-width:none;margin:0;display:grid;min-height:100vh;
   </div>
   <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
     <div style="padding:10px 14px;font-size:12px;font-weight:700;color:var(--navy);display:flex;justify-content:space-between;align-items:center;">
-      <span>🗺️ Les 10 principaux points noirs</span><span id="pnCarteEtat" style="font-weight:500;color:var(--muted);font-size:11px;"></span>
+      <span id="pnCarteTitre">🗺️ Les 20 principaux points noirs</span><span id="pnCarteEtat" style="font-weight:500;color:var(--muted);font-size:11px;"></span>
     </div>
     <div id="pnCarte" style="height:340px;background:#EEE9E1;"></div>
   </div>
@@ -746,6 +746,7 @@ async function pnCarte(top){
   if (pts.length) _pnMap.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
   etat.textContent = absents.length ? ('⚠️ non placée' + (absents.length > 1 ? 's' : '') + ' : ' + absents.join(', ')) : 'Mis à jour le ' + new Date().toLocaleDateString('fr-FR');
 }
+const PN_TOP = 20;   // nombre de points noirs numérotés et placés sur la carte
 async function loadPointsNoirs() {
   const el = document.getElementById('pointsNoirsList');
   el.innerHTML = '<div class="empty-state">⏳ Chargement…</div>';
@@ -770,13 +771,13 @@ async function loadPointsNoirs() {
     });
     const max = sorted[0].count;
 
-    pnCarte(sorted.slice(0, 10)).catch(e => console.warn('carte', e));
+    pnCarte(sorted.slice(0, PN_TOP)).catch(e => console.warn('carte', e));
     el.innerHTML = sorted.map((item, rang) => {
       const pct = Math.round((item.count / max) * 100);
       const lastDates = [...new Set(item.dates)].sort().reverse().slice(0,3)
         .map(d => { const [y,m,j]=d.split('-'); return `${j}/${m}/${y}`; }).join(' · ');
       return `<div class="pn-item">
-        <div class="pn-addr">${rang < 10 ? '<span class="pn-rang">' + (rang + 1) + '</span>' : '📍 '}${djEsc(item.addr)}${item.commune && item.commune !== 'Tournai' ? ' <span style="font-weight:500;color:var(--muted)">(' + djEsc(item.commune) + ')</span>' : ''}</div>
+        <div class="pn-addr">${rang < PN_TOP ? '<span class="pn-rang">' + (rang + 1) + '</span>' : '📍 '}${djEsc(item.addr)}${item.commune && item.commune !== 'Tournai' ? ' <span style="font-weight:500;color:var(--muted)">(' + djEsc(item.commune) + ')</span>' : ''}</div>
         <div class="pn-row">
           <div class="pn-count">${item.count}×</div>
           <div style="flex:1;">
