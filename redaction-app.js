@@ -547,7 +547,7 @@ function confirmeHtml(t,s,oui,non){return `<div class="card" style="border-color
 function redac(){
  const list=drafts.length?drafts.map(d=>{const c=completude(d);const m=MAT[d.mat]||MAT.statio;
   if(S.confirmDel===String(d.id))return confirmeHtml(`Supprimer « ${esc(titreD(d))}${d.numero?' '+esc(d.numero):''} » ?`,'Le brouillon et ses photos sont effacés de cet appareil. Cette action est définitive.',`data-delok="${esc(d.id)}"`,'data-delno="1"');
-  return `<div class="drow"><button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(titreD(d))}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button><button class="xdel" data-deldraft="${esc(d.id)}" aria-label="Supprimer ce brouillon" title="Supprimer ce brouillon">✕</button></div>`}).join('')
+  return `<div class="drow"><label class="selb" title="Sélectionner pour le téléchargement groupé"><input type="checkbox" data-sel="${esc(d.id)}" ${selOn(d.id)?'checked':''} aria-label="Sélectionner ce constat"></label><button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(titreD(d))}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button><button class="xdel" data-deldraft="${esc(d.id)}" aria-label="Supprimer ce brouillon" title="Supprimer ce brouillon">✕</button></div>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  const ec=enCoursAReprendre()?ENCOURS:null;
  const bandeau=!ec?'':S.confirmDel==='encours'?confirmeHtml('Abandonner le constat en cours ?','Les saisies non enregistrées sont perdues.','data-delok="encours"','data-delno="1"')
@@ -572,8 +572,63 @@ function redac(){
    </details>
    ${drafts.length?'<button class="btn bs2" id="purge" style="width:100%;margin-top:8px;color:var(--red)">Effacer tous mes brouillons de test</button>':''}
   </details>
-  <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${list}
+  <h2>Mes constats (test)</h2><p class="lead">Brouillons conservés sur cet appareil uniquement, pour ce compte.</p>${barreSel()}${list}
  </div><div class="bar"><button class="btn bg" data-go="matiere">+ Nouveau constat</button></div>`}
+
+/* ── Téléchargement groupé (Piet, 23/12) : plusieurs constats cochés → UN seul Word (un fichier par matière), une seule impression. ── */
+S.sel=S.sel||[];
+const selOn=id=>S.sel.includes(String(id));
+const selValides=()=>drafts.filter(d=>selOn(d.id));
+function barreSel(){
+ if(!drafts.length)return '';
+ const n=selValides().length,tout=n===drafts.length;
+ return `<div class="card selbar"><label class="selall"><input type="checkbox" id="selall" ${tout?'checked':''}> <span>Tout sélectionner</span></label>
+  <div class="selinfo">${n?`<b>${n}</b> constat${n>1?'s':''} sélectionné${n>1?'s':''}`:'Cochez les constats de la journée à regrouper'}</div>
+  <button class="btn bg" id="dlsel" ${n?'':'disabled'} style="flex:none;min-height:42px">Télécharger la sélection (1 seul Word)</button>
+  <p class="lead" style="margin:0;width:100%">Un seul fichier Word, un constat par page (photos et signature comprises) : une seule ouverture et une seule impression depuis Word. Le bouton « Word » de chaque constat reste disponible pour le télécharger seul.</p></div>`;
+}
+const slug=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let GROUPE_EN_COURS=false;
+async function exportGroupe(){
+ if(GROUPE_EN_COURS)return;
+ const lot=selValides();
+ if(!lot.length)return toast('Cochez d\'abord au moins un constat');
+ if(!window.AppSacWord||!window.JSZip)return toast('Module Word non chargé');
+ // une seule série de questions pour tout le lot
+ const manques=lot.map(d=>[d,completude(d).manque]).filter(x=>x[1]>0);
+ if(manques.length&&!confirm(`${manques.length} constat(s) sur ${lot.length} ont des points obligatoires manquants :\n`+manques.map(([d,n])=>`• ${d.numero||titreD(d)} : ${n} point(s)`).join('\n')+'\n\nProduire quand même le Word groupé ?'))return;
+ const grp={signer:false,basses:[]};
+ const nonSignes=lot.filter(d=>!d.signer);
+ if(MA_SIG&&nonSignes.length)grp.signer=confirm(`Apposer votre signature sur ${nonSignes.length===lot.length?'ces '+lot.length+' constats':nonSignes.length+' constat(s) non encore signé(s)'} ?`);
+ else if(!MA_SIG&&nonSignes.length&&!CFG.sigInfo){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
+ GROUPE_EN_COURS=true;const bouton=$('#dlsel');if(bouton)bouton.disabled=true;
+ try{
+  const parMat={};for(const d of lot)(parMat[d.mat||'statio']=parMat[d.mat||'statio']||[]).push(d);
+  const fichiers=[],ecartes=[];let i=0;
+  const jour=new Date().toLocaleDateString('sv-SE');
+  for(const [mt,ds] of Object.entries(parMat)){
+   const ok=[];
+   for(const d of ds){i++;toast(`Préparation du Word ${i}/${lot.length}…`);
+    const res=await exportWord(d,grp);
+    if(!res||res.err)ecartes.push(`${d.numero||titreD(d)} : ${res&&res.err||'non produit'}`);else ok.push(res)}
+   if(!ok.length)continue;
+   const nom=`constats-${slug((MAT[mt]||MAT.statio).nom)}-${jour}-${ok.length}`;
+   const un=ok.length===1;
+   const pv=un?ok[0].r.fichier:await AppSacWord.fusionner(ok.map(x=>x.r.fichier));
+   fichiers.push({blob:pv,nom:(un?ok[0].nomW:nom)+'.docx',dossier:'appsac-word'});
+   const cour=ok.filter(x=>x.r.courrier).map(x=>x.r.courrier);
+   if(cour.length)fichiers.push({blob:cour.length===1?cour[0]:await AppSacWord.fusionner(cour),nom:(un?ok[0].nomW:nom)+'-courriers.docx',dossier:'appsac-word'});
+  }
+  if(fichiers.length)await sauver(fichiers);
+  const nb=lot.length-ecartes.length;
+  toast(fichiers.length?`Word groupé prêt : ${nb} constat(s)`:'Aucun Word produit');
+  const notes=[];
+  if(ecartes.length)notes.push('Non inclus :\n'+ecartes.map(x=>'• '+x).join('\n'));
+  if(grp.basses.length)notes.push('À vérifier :\n'+grp.basses.map(x=>'• '+x).join('\n'));
+  if(notes.length)alert(notes.join('\n\n'));
+ }catch(e){toast('Word groupé impossible : '+(e&&e.message||e))}
+ finally{GROUPE_EN_COURS=false;render()}
+}
 
 const parInf=mt=>Object.entries(INF).filter(([,i])=>i.mat===mt).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
 function modeles(){
@@ -1167,16 +1222,20 @@ async function copierTexte(t){
   let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();toast(ok?'Fiche copiée':'Copie impossible sur cet appareil')}
 }
 function telecharger(blob,nom){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
-async function exportWord(d){
+/* grp absent : un constat, avec ses questions et son enregistrement.
+ * grp présent (téléchargement groupé) : aucune question posée ici (le lot les a posées une fois), le fichier est renvoyé
+ * dans { r, nomW, num } au lieu d'être enregistré ; en cas d'impossibilité : { err }. */
+async function exportWord(d,grp){
+ const stop=m=>{if(grp)return {err:m};toast(m)};
  const im=infD(d)||{};
- if(d.mat!=='statio'&&!im.modele)return exportWordProvisoire(d);
+ if(d.mat!=='statio'&&!im.modele)return grp?stop('pas de modèle Word chargé pour ce constat'):exportWordProvisoire(d);
  const m=modeleDu(d);
- if(im.modele&&!d.texteRelu){toast('Cochez d\'abord « J\'ai relu et adapté ces textes » (étape Constatations)');return}
- if(!m){toast('Chargez d\'abord le modèle Word de cette infraction (Mes modèles Word)');return}
- const c=completude(d);if(c.manque>0&&!confirm(`${c.manque} point(s) obligatoire(s) manquant(s). Produire quand même le Word ?`))return;
- if(!window.AppSacWord||!window.JSZip){toast('Module Word non chargé');return}
+ if(im.modele&&!d.texteRelu)return stop('Cochez d\'abord « J\'ai relu et adapté ces textes » (étape Constatations)');
+ if(!m)return stop('modèle Word de cette infraction non chargé (Mes modèles Word)');
+ const c=completude(d);if(c.manque>0&&!grp&&!confirm(`${c.manque} point(s) obligatoire(s) manquant(s). Produire quand même le Word ?`))return;
+ if(!window.AppSacWord||!window.JSZip)return stop('Module Word non chargé');
  try{
-  toast('Préparation du Word…');
+  if(!grp)toast('Préparation du Word…');
   const rec=await AppSacWord.Stock.lire('modeles',m.cle);
   const two=!!d.agent2,[y,mo,j]=(d.date||'').split('-'),[hh,mm]=(d.heure||'').split(':');
   const num=String(d.numero||''),code=CFG.codeStatio||'';
@@ -1197,19 +1256,20 @@ async function exportWord(d){
   // photos d'origine entières ; le zoom de plaque (facultatif, Martin 12/12) s'ajoute à côté de la photo principale
   const zoom=await zoomPourWord(d);
   // signature : toujours un choix explicite pour CE constat (case à l'aperçu, ou question ici)
-  if(!d.signer&&MA_SIG&&confirm('Apposer votre signature sur ce constat ?')){d.signer=true;const k=drafts.findIndex(x=>x.id===d.id);if(k>=0){drafts[k].signer=true;saveDrafts()}}
-  if(!d.signer&&!MA_SIG&&!CFG.sigInfo){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
-  let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else{toast('Signature non enregistrée sur cet appareil');return}}
+  if(!d.signer&&MA_SIG&&(grp?grp.signer:confirm('Apposer votre signature sur ce constat ?'))){d.signer=true;const k=drafts.findIndex(x=>x.id===d.id);if(k>=0){drafts[k].signer=true;saveDrafts()}}
+  if(!d.signer&&!MA_SIG&&!CFG.sigInfo&&!grp){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
+  let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else return stop('Signature non enregistrée sur cet appareil')}
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig,{photos:im.modele?{aLaSuite:true,hauteur:d.photosCompactes?2520000:3960000,zoom}:{zoom}}); // RGP / Env. : photos sous la signature (2 pages si possible)
-  if(basses.length)alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`);
+  if(basses.length){if(grp)grp.basses.push(`${num||'constat '+d.id} : photo(s) ${basses.join(', ')}`);else alert(`Photo(s) ${basses.join(', ')} en basse qualité (introuvable(s) en qualité d'origine sur cet appareil). Retirez-les et ajoutez-les à nouveau, puis refaites le Word.`)}
   // courrier joint au modèle (ex. PMR invalide) : fichier séparé, pour que le PV tienne sur une feuille (Martin, 12/12)
   // « Enregistrer sous » dans le dernier dossier utilisé pour les Word (Martin, 18/12)
   const nomW=`${num||'constat-'+d.id}`.replace(/[^\w.-]+/g,'-');
-  sauver([{blob:r.fichier,nom:nomW+'.docx',dossier:'appsac-word'}].concat(r.courrier?[{blob:r.courrier,nom:nomW+'-courrier.docx',dossier:'appsac-word'}]:[]));
-  journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!zoom,points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):''});
+  if(!grp)sauver([{blob:r.fichier,nom:nomW+'.docx',dossier:'appsac-word'}].concat(r.courrier?[{blob:r.courrier,nom:nomW+'-courrier.docx',dossier:'appsac-word'}]:[]));
+  journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!zoom,points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):'',groupe:!!grp});
+  if(grp){if(sig&&!r.signee)grp.basses.push(`${num||'constat '+d.id} : signature non placée (ligne de signature introuvable dans le modèle)`);return {r,nomW,num}}
   if(sig&&!r.signee)alert('La signature n\'a pas pu être placée dans ce modèle (ligne de signature introuvable). Signalez-le avec le nom du modèle.');
   toast((r.courrier?'PV + courrier séparé. ':'')+(r.manquants.length?`Word créé. Champs du modèle non gérés : ${r.manquants.join(', ')}`:'Word créé sur l\'appareil')+(r.signee?' · signé':' · sans signature'));
- }catch(e){toast('Word impossible : '+(e&&e.message||e))}
+ }catch(e){return stop('Word impossible : '+(e&&e.message||e))}
 }
 function dataUrlEnBlob(u){const [h,b]=u.split(',');const bin=atob(b);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]})}
 function dimensions(blob){return new Promise(res=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res({w:im.naturalWidth||4,h:im.naturalHeight||3})};im.onerror=()=>{URL.revokeObjectURL(u);res({w:4,h:3})};im.src=u})}
@@ -1339,6 +1399,7 @@ document.addEventListener('click',e=>{
   if(id==='encours'){const d=ENCOURS&&ENCOURS.d;oublierEnCours();if(d&&!drafts.some(x=>x.id===d.id)){annulerRappel(d.id);oterPhotosOrphelines(d)}render();return toast('Constat en cours abandonné')}
   const d=drafts.find(x=>String(x.id)===id);if(!d)return render();
   drafts=drafts.filter(x=>x!==d);saveDrafts();if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===d.id)oublierEnCours();annulerRappel(d.id);oterPhotosOrphelines(d);render();return toast('Brouillon supprimé')}
+ if(t.id==='dlsel')return exportGroupe();
  if(t.id==='ecgo')return reprendreEnCours();
  if(t.id==='ecdel'){S.confirmDel='encours';return render()}
  if(t.dataset.rappelopen)return ouvrirConstat(t.dataset.rappelopen,'Faits');
@@ -1415,6 +1476,8 @@ document.addEventListener('input',e=>{
  if((k==='numero'||k==='cloture')&&$('.paper'))$('.paper').innerHTML=paper(S.d,false);
 });
 document.addEventListener('change',async e=>{
+ if(e.target.dataset&&e.target.dataset.sel!==undefined){const id=String(e.target.dataset.sel);S.sel=S.sel.filter(x=>x!==id);if(e.target.checked)S.sel.push(id);return render()}
+ if(e.target.id==='selall'){S.sel=e.target.checked?drafts.map(d=>String(d.id)):[];return render()}
  if(e.target.id==='ipzone'){S.d.ipZone=e.target.value;render();return}
  if(e.target.id==='iptype'){S.d.ipType=e.target.value;render();return}
  if(e.target.id==='metaident'){CFG.metaIdentite=e.target.checked;saveCfg();return toast(e.target.checked?'Identité incluse dans la fiche et les photos':'Identité retirée de la fiche et des photos')}

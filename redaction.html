@@ -93,6 +93,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .draft{display:flex;gap:10px;align-items:center}.draft .t{font-weight:700;font-size:14px}.draft .s{font-size:12px;color:var(--muted)}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:22px}
 .drow{position:relative}.drow .pick{padding-right:58px}
+.drow .pick{padding-left:50px}
+.selb{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:flex;align-items:center;justify-content:center;z-index:2;cursor:pointer}
+.selb input{width:22px;height:22px;accent-color:var(--green);cursor:pointer}
+.selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+.selall{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;cursor:pointer}.selall input{width:20px;height:20px;accent-color:var(--green)}
+.selinfo{font-size:13px;color:var(--muted);flex:1;min-width:120px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
 .xdel{position:absolute;right:34px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:1.5px solid #F5C2C2;background:#fff;color:var(--red);font:800 14px 'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .xdel:active{background:var(--red-light)}
 .drow .chev{margin-right:-4px}
