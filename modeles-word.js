@@ -492,6 +492,101 @@ async function remplir(buf,val,constatation,photos,signature,opts){
  return {fichier:out,courrier,anciennesPhotosRetirees:anc.n,manquants:[...manquants],signaturesRetirees:sig.retirees,signee:sg.ok};
 }
 
+/* ── Fusion de plusieurs Word déjà remplis en UN seul fichier (Piet, 23/12 : constats de la journée, une seule impression).
+ * Chaque constat commence sur une nouvelle page (saut de section, pages / marges / en-têtes de son modèle conservés).
+ * Images, en-têtes, pieds de page et liens du constat n°2, 3… sont recopiés sous des noms uniques. Styles et numérotation :
+ * ceux du premier fichier (même auteur / même charte pour tous les modèles du service). ── */
+const NS_RE=/\sxmlns:([A-Za-z0-9]+)="([^"]*)"/g;
+const RELREF_RE=/\br:(id|embed|link|pict)="([^"]+)"/g;
+const cheminRel=(base,cible)=>{const parts=(base?base.split('/'):[]);for(const x of cible.split('/')){if(x==='..')parts.pop();else if(x&&x!=='.')parts.push(x)}return parts.join('/')};
+const dirDe=c=>c.includes('/')?c.slice(0,c.lastIndexOf('/')):'';
+const nomDe=c=>c.slice(c.lastIndexOf('/')+1);
+const relatif=(depuisDir,vers)=>{const a=depuisDir?depuisDir.split('/'):[],b=vers.split('/');let i=0;while(i<a.length&&i<b.length-1&&a[i]===b[i])i++;return '../'.repeat(a.length-i)+b.slice(i).join('/')};
+const attr=(tag,n)=>{const m=tag.match(new RegExp('\\b'+n+'="([^"]*)"'));return m?m[1]:null};
+const tinyPara=sect=>`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>${sect}</w:pPr></w:p>`;
+function decouper(xml){
+ const b0=xml.indexOf('<w:body>');const b1=xml.lastIndexOf('</w:body>');
+ if(b0<0||b1<0)throw new Error('Word illisible (corps du document introuvable)');
+ const racine=xml.slice(0,b0);const corps=xml.slice(b0+8,b1);
+ const i=corps.lastIndexOf('<w:sectPr');
+ return {racine,contenu:i<0?corps:corps.slice(0,i),sect:i<0?'':corps.slice(i)};
+}
+async function fusionner(fichiers){
+ const JSZip=JSZipRef();
+ if(!fichiers||!fichiers.length)throw new Error('Aucun fichier à fusionner');
+ const octets=async f=>f&&typeof f.arrayBuffer==='function'?new Uint8Array(await f.arrayBuffer()):f;
+ const base=await JSZip.loadAsync(await octets(fichiers[0]));
+ let docB=await base.file('word/document.xml').async('string');
+ let ctB=await base.file('[Content_Types].xml').async('string');
+ let relsB=await base.file('word/_rels/document.xml.rels').async('string');
+ const d1=decouper(docB);
+ let racine=d1.racine;
+ const nsConnus=new Set([...racine.matchAll(NS_RE)].map(m=>m[1]));
+ let ignorables=((racine.match(/mc:Ignorable="([^"]*)"/)||[])[1]||'').split(/\s+/).filter(Boolean);
+ const morceaux=[d1.contenu];let derniereSect=d1.sect;
+ let compteurRel=0;const nouvellesRels=[];
+ for(let k=1;k<fichiers.length;k++){
+  const z=await JSZip.loadAsync(await octets(fichiers[k]));
+  const docK=await z.file('word/document.xml').async('string');
+  const relsK=await z.file('word/_rels/document.xml.rels').async('string');
+  const ctK=await z.file('[Content_Types].xml').async('string');
+  const dk=decouper(docK);
+  // espaces de noms (w14, wp14…) utilisés par ce fichier et absents du premier
+  for(const m of dk.racine.matchAll(NS_RE))if(!nsConnus.has(m[1])){nsConnus.add(m[1]);racine=racine.replace(/<w:document\b/,`<w:document xmlns:${m[1]}="${m[2]}"`)}
+  for(const i of ((dk.racine.match(/mc:Ignorable="([^"]*)"/)||[])[1]||'').split(/\s+/).filter(Boolean))if(!ignorables.includes(i))ignorables.push(i);
+  const relMap={};for(const m of relsK.matchAll(/<Relationship\b[^>]*\/>/g)){const id=attr(m[0],'Id');if(id)relMap[id]={type:attr(m[0],'Type'),cible:attr(m[0],'Target'),ext:/TargetMode="External"/.test(m[0])}}
+  const copies=new Map(); // chemin source → chemin dans le fichier final
+  const tag='m'+(k+1)+'_';
+  const copierPartie=async(chemin)=>{
+   if(copies.has(chemin))return copies.get(chemin);
+   const src=z.file(chemin);if(!src)return null;
+   const dir=dirDe(chemin);const nouveau=(dir?dir+'/':'')+tag+nomDe(chemin);copies.set(chemin,nouveau);
+   base.file(nouveau,await src.async('uint8array'),{createFolders:false});
+   // type de contenu : Default (extension) ou Override (partie XML)
+   const ext=(nomDe(chemin).match(/\.([A-Za-z0-9]+)$/)||[])[1]||'';
+   const ov=ctK.match(new RegExp('<Override\\b[^>]*PartName="/'+chemin.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"[^>]*/>'));
+   if(ov){const t=attr(ov[0],'ContentType');ctB=ctB.replace('</Types>',`<Override PartName="/${nouveau}" ContentType="${t}"/></Types>`)}
+   else if(ext&&!new RegExp('<Default\\b[^>]*Extension="'+ext+'"','i').test(ctB)){const df=ctK.match(new RegExp('<Default\\b[^>]*Extension="'+ext+'"[^>]*/>','i'));if(df)ctB=ctB.replace('</Types>',df[0]+'</Types>')}
+   // relations propres à la partie (en-tête avec logo…)
+   const rp=(dir?dir+'/':'')+'_rels/'+nomDe(chemin)+'.rels';const rf=z.file(rp);
+   if(rf){let r=await rf.async('string');const sous=[...r.matchAll(/<Relationship\b[^>]*\/>/g)].map(m=>m[0]);
+    for(const t of sous){if(/TargetMode="External"/.test(t))continue;const cible=attr(t,'Target');const abs=cible.startsWith('/')?cible.slice(1):cheminRel(dir,cible);const n=await copierPartie(abs);
+     if(n)r=r.replace(t,t.replace(/Target="[^"]*"/,'Target="'+relatif(dir,n)+'"'))}
+    base.file((dir?dir+'/':'')+'_rels/'+tag+nomDe(chemin)+'.rels',r,{createFolders:false});}
+   return nouveau;
+  };
+  const idNouv={};
+  const remapper=async texte=>{
+   const ids=new Set([...texte.matchAll(RELREF_RE)].map(m=>m[2]));
+   for(const id of ids){if(idNouv[id]||!relMap[id])continue;const r=relMap[id];const nid='rIdM'+(k+1)+'x'+(++compteurRel);
+    if(r.ext){nouvellesRels.push(`<Relationship Id="${nid}" Type="${r.type}" Target="${r.cible}" TargetMode="External"/>`);idNouv[id]=nid;continue}
+    const abs=r.cible.startsWith('/')?r.cible.slice(1):cheminRel('word',r.cible);const n=await copierPartie(abs);
+    if(!n)continue;nouvellesRels.push(`<Relationship Id="${nid}" Type="${r.type}" Target="${relatif('word',n)}"/>`);idNouv[id]=nid}
+   return texte.replace(RELREF_RE,(m0,t,id)=>idNouv[id]?`r:${t}="${idNouv[id]}"`:m0);
+  };
+  // signets : identifiants et noms uniques (sinon doublons entre constats)
+  const signets=t=>t.replace(/<w:bookmark(Start|End)\b[^>]*\/?>/g,m0=>m0.replace(/w:id="(\d+)"/,(a,n)=>`w:id="${+n+(k+1)*100000}"`).replace(/w:name="([^"]*)"/,(a,n)=>`w:name="${n}_${k+1}"`));
+  let contenu=signets(await remapper(dk.contenu));
+  let sect=await remapper(dk.sect);
+  // le constat commence sur une nouvelle page
+  if(/<w:type\b/.test(sect))sect=sect.replace(/<w:type\b[^>]*\/>/,'<w:type w:val="nextPage"/>');
+  else if(/<w:pgSz\b/.test(sect))sect=sect.replace(/<w:pgSz\b/,'<w:type w:val="nextPage"/><w:pgSz');
+  // la section du constat précédent est refermée dans un paragraphe minuscule (aucune page vide ajoutée)
+  morceaux.push(tinyPara(derniereSect));derniereSect=sect;morceaux.push(contenu);
+ }
+ // en-tête / pied de page propres au premier fichier : conservés tels quels dans sa section
+ let corps=morceaux.join('');
+ // identifiants de dessins uniques
+ let n=0;corps=corps.replace(/(<wp:docPr\b[^>]*?\bid=")\d+(")/g,(m0,a,b)=>a+(++n)+b);
+ if(ignorables.length)racine=/mc:Ignorable="/.test(racine)?racine.replace(/mc:Ignorable="[^"]*"/,'mc:Ignorable="'+ignorables.join(' ')+'"'):racine;
+ base.file('word/document.xml',racine+'<w:body>'+corps+derniereSect+'</w:body></w:document>',{createFolders:false});
+ if(nouvellesRels.length)relsB=relsB.replace('</Relationships>',nouvellesRels.join('')+'</Relationships>');
+ base.file('word/_rels/document.xml.rels',relsB,{createFolders:false});
+ base.file('[Content_Types].xml',ctB,{createFolders:false});
+ return base.generateAsync({type:(typeof document!=='undefined')?'blob':'nodebuffer',mimeType:MAIN_DOCX_FILE,compression:'DEFLATE'});
+}
+const MAIN_DOCX_FILE='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 /* Stockage des modèles et des photos sur l'appareil (IndexedDB), par compte. */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('appsac-redaction-test',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('modeles'))db.createObjectStore('modeles');if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function op(store,mode,fn){return idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(store,mode);const req=fn(t.objectStore(store));t.oncomplete=()=>res(req&&'result' in req?req.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}))}
@@ -502,6 +597,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,Stock,_test:{deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
+const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);
