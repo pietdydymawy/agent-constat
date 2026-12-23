@@ -437,7 +437,7 @@ async function sauver(fichiers){
 /* ── Import RN / DIV / BCE depuis une capture d'écran (Martin, 18/12) : lecture sur l'appareil (import-capture.js),
  * proposition champ par champ, rien n'est appliqué sans clic. La capture n'est pas gardée. ── */
 const URL_BCE='https://economie.fgov.be/fr/themes/entreprises/banque-carrefour-des/services-pour-tous/consultation-et-recherche-de/banque-carrefour-des';
-const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNaiss','Date de naissance'],['pRN','N° de registre national'],['pRue','Rue'],['pNumA','N°'],['pVille','Code postal et localité'],['plaque','Immatriculation'],['marque','Marque'],['bceNum','N° d\'entreprise'],['bceNom','Dénomination'],['bceForme','Forme légale']];
+const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNaiss','Date de naissance'],['pRN','N° de registre national'],['pRue','Rue'],['pNumA','N°'],['pVille','Code postal et localité'],['plaque','Immatriculation'],['marque','Marque'],['bceNum','N° d\'entreprise'],['bceNom','Dénomination']];
 function ouvrirImport(){
  if(!window.AppSacImport){toast('Module d\'import non chargé');return}
  const d=S.d;const ov=document.createElement('div');ov.id='impbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9998;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
@@ -480,6 +480,8 @@ function appliquerImport(d,c,ks){
  }
  // champs « entreprise » propres au modèle (Martin, 18/12) : remplis d'après l'import, sans écraser une saisie
  const ex=Object.assign({},d.extra);for(const c of extras){const g=devinerExtra(c,d);if(g&&!String(ex[c]||'').trim())ex[c]=g}d.extra=ex;
+ // société : le même nom dans « Dénomination » et « Nom » (champs vides seulement ; Piet, 23/12)
+ if(d.bceNum||estEntreprise(d)){const nm=String(d.bceNom||d.pNom||'').trim();if(nm){if(!String(d.bceNom||'').trim())d.bceNom=nm;if(!String(d.pNom||'').trim())d.pNom=nm}}
  if(!im.modele&&(ks.includes('pRue')||ks.includes('pVille')))d.pAdresse=[[d.pRue,d.pNumA].filter(Boolean).join(' '),d.pVille].filter(Boolean).join(', ');
 }
 
@@ -821,10 +823,10 @@ function wizard(){
   ${(i.champs||[]).includes('Plaque_DIV')?`<div class="lbl">Véhicule</div>${champPlaque(d)}`:''}
   ${estEntreprise(d)?`<div class="lbl">${esc(i.personne)}</div>${champsBce(d,true)}<div class="note n-info" style="margin-top:6px">Le nom de la personne est facultatif pour une entreprise. L'adresse ci-dessous est celle reprise dans le Word (siège, lu sur la capture BCE).</div><div class="lbl" style="margin-top:6px">Personne (facultatif) et adresse</div>`:`<div class="lbl">${esc(i.personne)}</div>`}
   <div class="row"><div class="f" style="flex:0 0 34%"><label for="pCiv">Civilité</label><select id="pCiv" data-k="pCiv"><option value=""></option>${['Madame','Monsieur'].map(c=>`<option ${d.pCiv===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="f"><label for="pNaiss">Date de naissance</label><input type="date" id="pNaiss" data-k="pNaiss" value="${esc(d.pNaiss)}"></div></div>
-  <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div><div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div></div>
+  <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div>${estEntreprise(d)?'':`<div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div>`}</div>
   <div class="row"><div class="f"><label for="pRue">Rue</label><input type="text" id="pRue" data-k="pRue" value="${esc(d.pRue!=null?d.pRue:d.pAdresse)}"></div><div class="f" style="flex:0 0 28%"><label for="pNumA">N°</label><input type="text" id="pNumA" data-k="pNumA" value="${esc(d.pNumA||'')}" placeholder="ex. 12/3"></div></div>
   <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
-  <div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>
+  ${estEntreprise(d)?'':`<div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>`}
   ${estEntreprise(d)?'':champsBce(d)}
   ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${extras.map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'';return `<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
  }else if(nom==='Personne'){
@@ -864,7 +866,7 @@ function wizard(){
   <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
 }
 const boutonImport=()=>`<button class="fill" id="import" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture ou une photo (RN, DIV, BCE, carte d'identité, permis)</button>`;
-const champsBce=(d,toujours)=>toujours||d.bceNum||d.bceNom?`<div class="lbl" style="margin-top:6px">Entreprise (BCE)</div><div class="row"><div class="f"><label for="bceNum">N° d'entreprise</label><input type="text" id="bceNum" data-k="bceNum" value="${esc(d.bceNum||'')}"></div><div class="f"><label for="bceForme">Forme légale</label><input type="text" id="bceForme" data-k="bceForme" value="${esc(d.bceForme||'')}"></div></div><div class="f"><label for="bceNom">Dénomination</label><input type="text" id="bceNom" data-k="bceNom" value="${esc(d.bceNom||'')}"></div>`:'';
+const champsBce=(d,toujours)=>toujours||d.bceNum||d.bceNom?`<div class="lbl" style="margin-top:6px">Entreprise (BCE)</div><div class="row"><div class="f"><label for="bceNum">N° d'entreprise</label><input type="text" id="bceNum" data-k="bceNum" value="${esc(d.bceNum||'')}"></div></div><div class="f"><label for="bceNom">Dénomination</label><input type="text" id="bceNom" data-k="bceNom" value="${esc(d.bceNom||'')}"></div>`:'';
 function blocP2(d){const r=rappelDe(d.id);
  return `<div class="lbl" style="margin-top:10px">Second passage (doute chargement / déchargement)</div>
  <div class="row"><div class="f"><label for="heure2">Heure du second passage</label><input type="time" id="heure2" data-k="heure2" value="${esc(d.heure2||'')}"></div><div class="f"><label>&nbsp;</label><button type="button" class="btn bs2" id="p2now">Maintenant</button></div></div>
@@ -1318,7 +1320,7 @@ function valModele(d){
 }
 /* Modèle « entreprise » : la personne visée est une société (titre du cadre ENTREPRISE / SOCIÉTÉ, ou nom du modèle). */
 const estEntreprise=d=>{const i=infD(d)||{};return /entreprise|soci[ée]t[ée]|firme/i.test([i.personne,i.sous,i.titre].join(' '))};
-const nomEntreprise=d=>{const n=String(d.bceNom||'').trim(),f=String(d.bceForme||'').trim();if(!n)return'';const ab=(f.match(/\(([A-Z]{2,6})\)/)||[])[1]||(/^[A-Z]{2,6}$/.test(f)?f:'');return ab&&!new RegExp('\\b'+ab+'\\b').test(n)?n+' '+ab:n};
+const nomEntreprise=d=>String(d.bceNom||'').trim(); // la forme légale n'est plus demandée (Piet, 23/12)
 const normC=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/_+/g,' ');
 /* Champs propres à un modèle entreprise (noms libres) : rôle deviné d'après le nom du champ. */
 function roleExtra(c){const n=normC(c);
