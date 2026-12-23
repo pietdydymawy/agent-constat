@@ -794,7 +794,7 @@ function wizard(){
    if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
   if(d.mat==='statio'&&d.heure2) body+=chkHtml('p2Phrase',p2Actif(d),`Second passage à ${esc(heureTxt(d.heure2))} : véhicule toujours au même endroit`,'« Lors d’un second passage à '+esc(heureTxt(d.heure2))+', le véhicule se trouvait toujours au même endroit. » <span style="color:var(--orange)">(phrase proposée par l\'appli, à valider par la hiérarchie)</span>');
-  if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
+  if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (cochées d'office : décochez ce qui n'est pas exact, une phrase décochée n'apparaît pas dans le constat)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,confOn(d,c.k),esc(c.label),'« '+esc(c.txt)+' »')).join('');
   if(texteReleves(d))body+=`<div class="card" style="margin:8px 0;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter ${i.statut==='a_integrer'?'à la constatation':'au complément'}</button></div>`;
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
  }else{
@@ -899,7 +899,7 @@ function completude(d){
  const libre=i.statut==='a_integrer';
  if(libre) it.push([!!d.constatLibre,'Constatation rédigée','',at('Constatations')]);
  if(i.choix) it.push([!!(d.choix||{})[i.choix.k],i.choix.label,'',at('Constatations')]);
- (i.conf||[]).forEach(c=>it.push([!!d.conf[c.k],'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
+ (i.conf||[]).forEach(c=>it.push([confOn(d,c.k),'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
  it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
  if(i.modele)it.push([true,'Article et textes repris de votre modèle','',null,true]);else it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
  return {items:it,manque:it.filter(x=>!x[4]&&!x[0]).length};
@@ -912,7 +912,9 @@ function constatTexte(d){
  const c=libre?(d.constatLibre||''):(i.choix?String(i.constat).replace('{choix}',(d.choix||{})[i.choix.k]||'…'):(i.constat||''));
  return [i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,',i.verbe||'avons constaté',c,phraseP2(d),confTxt(d),d.complement||''].filter(Boolean).join(' ');
 }
-function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>d.conf[c.k]).map(c=>c.txt).join(' ')}
+/* Phrases « à confirmer » (Piet, 23/12) : cochées d'office ; l'agent décoche ce qui n'est pas exact (décision enregistrée = false, respectée). */
+const confOn=(d,k)=>(d.conf||{})[k]!==false;
+function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>confOn(d,c.k)).map(c=>c.txt).join(' ')}
 function paper(d,brut){
  const i=infD(d)||{titre:'',conf:[]},two=!!d.agent2;
  const Vv=brut?((v,m)=>v?esc(v):'['+m+']'):V;
