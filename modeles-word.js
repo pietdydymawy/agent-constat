@@ -239,6 +239,8 @@ function ajouterSignature(xml,rels,ct,zip,sig){
  *  4 photos : en haut, la principale sur les 3/4 de la largeur et une petite à côté ; dessous, deux photos (1/4 chacune) ;
  *  5 photos : comme 4, mais trois photos dessous (1/3 de la largeur chacune).
  * Le zoom de plaque (facultatif) reste à droite de la photo principale ; avec 4 ou 5 photos, sous la petite photo.
+ * [23/12, Piet] NOUVELLE RÈGLE : 2 photos au plus par page, jusqu'à 10 photos ; les anciennes dispositions à 3, 4 et 5 photos sur
+ * une même page ne sont plus utilisées (les photos 3 et suivantes vont sur des pages suivantes, voir pagesPhotos).
  * Chaque photo garde ses proportions : elle remplit sa case en largeur ou en hauteur. */
 const TW=635; // EMU par twip
 function tableauHaut(r,zip,LARG,H,ECART,p0,p2,zoom){
@@ -257,11 +259,28 @@ function tableauHaut(r,zip,LARG,H,ECART,p0,p2,zoom){
   +`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(g0,par(imageInline('rIdAppsacPhoto1',c0x,c0y,1,'Photo')))}${cell(ECART,par(''))}${cell(g1,(p2?par(imageInline('rIdAppsacPhoto2',c2x,c2y,2,'Photo'),zr?Math.floor(ECART/TW):0):'')+(zr?par(zr):'')+(!p2&&!zr?par(''):''))}</w:tr></w:tbl>`;
  return {r,xml:tbl};
 }
+/* Photos supplémentaires (Piet, 23/12 : « 2 photos maximum par page, ajustées pour remplir la page à deux ; 10 photos au constat ») :
+ * à partir de la 3e photo, chaque page reçoit 2 photos (une demi-page chacune, proportions gardées, en largeur ou en hauteur).
+ * Une dernière photo seule remplit toute la page. photos = celles à placer ; k0 = rang (0 = première) de la première d'entre elles. */
+const MAX_PHOTOS_WORD=10;
+function pagesPhotos(r,zip,photos,k0){
+ const LARG=5753735,ECART=150000,HAUT=8892540-200000;
+ const debut='<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+ const par=(runs,apres)=>`<w:p><w:pPr><w:spacing w:before="0" w:after="${apres}"/><w:jc w:val="center"/></w:pPr>${runs}</w:p>`;
+ const img=(ph,k,h)=>{const id=`rIdAppsacPhoto${k}`;r=poserImage(zip,r.rels,r.ct,id,`appsac-photo${k}`,ph);
+  const [bw,bh]=borne(ph,LARG,h);const [cx,cy]=ajuste(ph.w,ph.h,bw,bh);return imageInline(id,cx,cy,k,'Photo')};
+ let xml='';
+ for(let i=0;i<photos.length;i+=2){
+  const deux=i+1<photos.length,H=HAUT-(deux?2:1)*130000-(deux?ECART:0),demi=Math.floor(H/2),k=k0+i+1;
+  xml+=debut+(deux?par(img(photos[i],k,demi),Math.floor(ECART/TW))+par(img(photos[i+1],k+1,demi),0):par(img(photos[i],k,H),0));
+ }
+ return {r,xml};
+}
 function ajouterPhotos(xml,relsXml,ctXml,zip,photos,opts){
  if(!photos||!photos.length)return {xml,relsXml,ctXml};
  if(opts&&opts.aLaSuite)return photosALaSuite(xml,relsXml,ctXml,zip,photos,opts.hauteur||3960000,opts.zoom);
- photos=photos.slice(0,5);
- const LARG=5753735,ECART=150000,n=photos.length,zoom=opts&&opts.zoom;
+ photos=photos.slice(0,MAX_PHOTOS_WORD);
+ const LARG=5753735,ECART=150000,nTot=photos.length,n=Math.min(nTot,2),zoom=opts&&opts.zoom; // 1re page : 2 photos au plus
  // hauteur utile de la page moins une marge par ligne (interligne sous les images)
  const HAUT=8892540-200000,lignes=n===1?1:2,H=HAUT-lignes*130000-(lignes-1)*ECART,demi=Math.floor(H/2);
  const p0=photos[0];let r={rels:relsXml,ct:ctXml},corps='';
@@ -273,15 +292,12 @@ function ajouterPhotos(xml,relsXml,ctXml,zip,photos,opts){
  if(n===1&&zoom){ // photo seule + zoom : le zoom dessous, en grand
   r=poserImage(zip,r.rels,r.ct,'rIdAppsacZoom','appsac-zoom-plaque',zoom);const [bw,bh]=borne(zoom,LARG,Math.floor(H*0.2));const [zx,zy]=ajuste(zoom.w,zoom.h,bw,bh);
   corps=par(ligne([p0],1,H-zy-ECART-130000))+par(imageInline('rIdAppsacZoom',zx,zy,90,'Zoom plaque'),0);
- }else if(n<=3){
+ }else{
   if(zoom){const t=tableauHaut(r,zip,LARG,demi,ECART,p0,null,zoom);r=t.r;corps=t.xml+espaceur}
   else{const pp=principaleEtZoom(zip,r,p0,null,LARG,n===1?H:demi,ECART);r=pp.r;corps=par(pp.runs,n===1?0:null)}
   if(n===2)corps+=par(ligne([photos[1]],2,demi),0);
-  if(n===3)corps+=par(ligne(photos.slice(1,3),2,demi),0);
- }else{
-  const t=tableauHaut(r,zip,LARG,demi,ECART,p0,photos[1],zoom);r=t.r;
-  corps=t.xml+espaceur+par(ligne(photos.slice(2,5),3,demi),0);
  }
+ if(nTot>2){const sp=pagesPhotos(r,zip,photos.slice(2),2);r=sp.r;corps+=sp.xml}
  // les photos suivent la signature, comme dans les PV validés (avant un éventuel courrier joint au modèle)
  const z=zoneSignature(xml);let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
  return {xml:xml.slice(0,at)+debut+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
@@ -321,7 +337,7 @@ async function nettoyerImages(zip,xml,rels){
  * Mesuré sur les modèles RGP : la signature finit vers le premier tiers de la page 2, il reste ~17 cm. Si un long
  * texte ne laisse pas la place, Word passe le bloc à la page suivante (limite de 4 pages fixée par Martin). */
 function photosALaSuite(xml,relsXml,ctXml,zip,photos,HAUT,zoom){
- const LARG=5753735,ECART=120000,p0=photos[0],autres=photos.slice(1,5);
+ const LARG=5753735,ECART=120000,p0=photos[0],autres=photos.slice(1,2); // bloc sous la signature : 2 photos au plus ; les suivantes, 2 par page à la fin
  // Martin, 15/12 : photo principale seule sur sa ligne, les autres et le zoom de plaque sur la ligne suivante.
  // Photo seule : le zoom reste à côté d'elle.
  const hLigne=autres.length?Math.floor((HAUT-ECART)*0.45):0;
@@ -345,10 +361,17 @@ function photosALaSuite(xml,relsXml,ctXml,zip,photos,HAUT,zoom){
  if(a>=0){
   const deb=ps[a].i+ps[a].s.length;let entre=xml.slice(deb,z.debut);
   if(paragraphes(entre).every(p=>!p.t&&!/<w:drawing|<w:pict|<w:sectPr|<w:br\b[^>]*type="page"/.test(p.s))&&!/<w:tbl\b/.test(entre))entre='';
-  return {xml:xml.slice(0,deb)+corps+entre+xml.slice(z.debut),relsXml:r.rels,ctXml:r.ct};
+  return suite({xml:xml.slice(0,deb)+corps+entre+xml.slice(z.debut),relsXml:r.rels,ctXml:r.ct});
  }
  let at=z?z.fin:xml.lastIndexOf('<w:sectPr');if(at<0)at=xml.lastIndexOf('</w:body>');
- return {xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct};
+ return suite({xml:xml.slice(0,at)+corps+xml.slice(at),relsXml:r.rels,ctXml:r.ct});
+ // 3e photo et suivantes : pages de 2 photos à la fin du PV (après la signature), jusqu'à 10 photos en tout
+ function suite(res){
+  const reste=photos.slice(2,MAX_PHOTOS_WORD);if(!reste.length)return res;
+  const sp=pagesPhotos({rels:res.relsXml,ct:res.ctXml},zip,reste,2);
+  const z2=zoneSignature(res.xml);let a2=z2?z2.fin:res.xml.lastIndexOf('<w:sectPr');if(a2<0)a2=res.xml.lastIndexOf('</w:body>');
+  return {xml:res.xml.slice(0,a2)+sp.xml+res.xml.slice(a2),relsXml:sp.r.rels,ctXml:sp.r.ct};
+ }
 }
 
 /* Lecture et contrôle d'un modèle chargé par l'agent. */
