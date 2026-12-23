@@ -1000,7 +1000,7 @@ function paper(d,brut){
   <h4>MOMENT DE LA CONSTATATION</h4><p>${Vv(fr(d.date),'date')} à ${Vv(d.heure,'heure')}</p>
   <h4>LIEU DE LA CONSTATATION</h4><p>${Vv(villePV(d.ville))}, ${Vv(d.rue,'rue')}${d.num?', '+esc(d.num):''}</p>
   <p>Nous, ${agents}, …</p><p><b>${i.art?esc(i.art):Vv('','ligne d\'infraction du modèle')}</b></p>
-  <h4>${esc(i.personne)} :</h4><p>${Vv(d.pCiv,'civilité')} : ${Vv([d.pNom,d.pPrenom].filter(Boolean).join(' '),'identité')}, né(e) le ${Vv(nj?`${nj}/${nm}/${ny}`:'','date')} et domicilié(e) à ${Vv(adresseP(d),'adresse')} à ${Vv(d.pVille,'localité')}<br>RN n° : ${Vv(d.pRN,'RN')}</p>
+  <h4>${esc(i.personne)} :</h4>${estEntreprise(d)?`<p>Dénomination : ${Vv(nomEntreprise(d)||d.pNom,'dénomination')}<br>N° d'entreprise : ${Vv(d.bceNum,'n°')}<br>Adresse : ${Vv(adresseP(d),'adresse')}, ${Vv(d.pVille,'localité')}</p>`:`<p>${Vv(d.pCiv,'civilité')} : ${Vv([d.pNom,d.pPrenom].filter(Boolean).join(' '),'identité')}, né(e) le ${Vv(nj?`${nj}/${nm}/${ny}`:'','date')} et domicilié(e) à ${Vv(adresseP(d),'adresse')} à ${Vv(d.pVille,'localité')}<br>RN n° : ${Vv(d.pRN,'RN')}</p>`}
   <h4>CONSTATATIONS/INFORMATIONS</h4><p style="white-space:pre-wrap">${Vv(jetons(d.constatModele,d),'texte à relire')}</p>
   ${d.rensModele?`<h4>RENSEIGNEMENTS</h4><p style="white-space:pre-wrap">${esc(jetons(d.rensModele,d))}</p>`:''}
   <p style="margin-top:12px">Dont acte clos le ${Vv(fr(d.cloture),'date')} et transmis au Fonctionnaire Sanctionnateur de Tournai (original).</p><p>${Vv(nomPV())}, Agent Constatateur${d.agent2?' et '+Vv(agent2PV(d))+' absent à la clôture':''}</p>
