@@ -113,7 +113,11 @@ function analyserRN(ls){
   if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim().replace(/^[lI]/,'1');
    // localité : la commune (ligne 001) qui porte le même code postal, sinon la plus récente
    const coms=[];for(let i=0;i<ls.length;i++){const x=ligneCode(ls.slice(i),'COM');if(!x)break;coms.push(ls[i+x.i].replace(/^[0-9OoIl]{2,3}\s*\(\s*COM\s*\)\s*/i,'').replace(RE_DATE_RN,'').trim());let k=i+x.i+1;while(k<ls.length&&RE_DATE_RN.test(ls[k])){coms.push(ls[k].replace(RE_DATE_RN,'').trim());k++}break}
-   const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);const bon=cm.find(x=>x[2]===m[1])||null;
+   const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);let bon=cm.find(x=>x[2]===m[1])||null;
+   // lecture approximative de la ligne 001 (code illisible, chiffre lu comme une lettre) : toute ligne « date Commune (CP) » au même code postal
+   if(!bon)for(const l of ls){const x=l.match(/(?:^|\s)\d{2}[.,]\d{2}[.,]\d{4}\s+([A-Za-zÀ-ÿ'’\-][A-Za-zÀ-ÿ'’\- ]*?)\s*\(\s*([\dOo]{4})\s*\)/);if(x&&x[2].replace(/[Oo]/g,'0')===m[1]){bon=[x[0],x[1],m[1]];break}}
+   // aucune commune au même code postal : celle de la ligne 001 (la plus récente seulement, jamais une plus ancienne ; Piet, 23/12)
+   if(!bon&&coms[0]){const t=coms[0].match(/^([A-Za-zÀ-ÿ'’\-][A-Za-zÀ-ÿ'’\- ]*?)\s*(?:\(\s*[\dOo]{4}\s*\))?$/);if(t)bon=[coms[0],t[1]]}
    c.pVille=bon?`${m[1]} ${bon[1].trim()}`:m[1];}}
  return c;
 }
