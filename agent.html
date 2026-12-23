@@ -866,6 +866,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <div class="depots-count" id="depotsCount">0</div>
       </div>
       <button class="btn-add-depot" onclick="openDepotModal()">＋ Ajouter un dépôt fouillé</button>
+      <button onclick="openDepotModal(true)" style="width:100%;padding:10px;border-radius:12px;border:1.5px dashed var(--border);background:#fff;color:var(--navy);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">＋ Sacs / documents seuls (sans adresse)</button>
+      <div id="sacsSeulsList"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button onclick="copierDepots()" style="padding:12px;border-radius:12px;border:none;background:var(--navy);color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">📋 Copier la liste</button>
         <button onclick="viderDepots()" style="padding:12px;border-radius:12px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">🗑 Vider la liste</button>
@@ -1015,9 +1017,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
 <div id="depotModal" class="depot-modal-overlay" onclick="if(event.target===this)closeDepotModal()">
   <div style="background:#fff;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:520px;box-shadow:0 -8px 40px rgba(25,36,56,0.2);">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-      <div style="font-size:17px;font-weight:800;color:var(--navy);">📍 Ajouter un dépôt fouillé</div>
+      <div id="depotModalTitre" style="font-size:17px;font-weight:800;color:var(--navy);">📍 Ajouter un dépôt fouillé</div>
       <button onclick="closeDepotModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:0 4px;">✕</button>
     </div>
+    <div id="depotPartieAdresse">
     <button onclick="geolocDepot()" id="btnGeoDepot"
       style="width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--border);background:var(--cream);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:var(--navy);cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
       📡 Utiliser ma position GPS
@@ -1033,6 +1036,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text);
         <button type="button" id="dejaOui" onclick="setDejaSig(true)" style="padding:8px 22px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Oui</button>
       </div>
     </div>
+    </div>
+    <div id="depotInfoSeuls" style="display:none;font-size:12.5px;color:var(--muted);background:var(--cream);border-radius:10px;padding:10px 12px;margin-bottom:14px;line-height:1.4;">Pour des sacs ou documents trouvés après coup : ils s'ajoutent à tes compteurs du jour, <b>sans</b> apparaître dans la liste des dépôts ni dans le mail.</div>
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Ce que tu as trouvé</div>
     <div id="depotSacs" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;"></div>
     <div style="display:flex;gap:10px;">
@@ -2082,13 +2087,18 @@ function setDejaSig(v){
   document.getElementById('dejaNon').style.cssText+=';'+(_dejaSig?off:on);
   document.getElementById('dejaOui').style.cssText+=';'+(_dejaSig?on:off);
 }
-function openDepotModal(){
+let _depSansAdr=false;
+function openDepotModal(sansAdresse){
+  _depSansAdr=!!sansAdresse;
+  document.getElementById('depotModalTitre').textContent=_depSansAdr?'🛍️ Sacs / documents seuls':'📍 Ajouter un dépôt fouillé';
+  document.getElementById('depotPartieAdresse').style.display=_depSansAdr?'none':'';
+  document.getElementById('depotInfoSeuls').style.display=_depSansAdr?'':'none';
   _depSacs={sacsC:0,docsC:0,sacsNC:0,docsNC:0}; renderDepotSacs();
   setDejaSig(false);
   document.getElementById('depotModal').classList.add('open');
   document.getElementById('depotAddrInput').value='';
   document.getElementById('geoDepotStatus').textContent='';
-  setTimeout(()=>document.getElementById('depotAddrInput').focus(),100);
+  if(!_depSansAdr) setTimeout(()=>document.getElementById('depotAddrInput').focus(),100);
 }
 function closeDepotModal(){
   document.getElementById('depotModal').classList.remove('open');
@@ -2170,9 +2180,34 @@ function appliquerSacs(x,sens){
   if(ch){ updateDisplay(); saveLocal(); syncToSupabase(); }
 }
 
+// ── Sacs / documents ajoutés sans adresse (compteurs du jour uniquement, annulables) ──
+function cleSacsSeuls(){ const d=new Date(); return 'appsac_sacs_seuls_'+d.getFullYear()+'_'+(d.getMonth()+1)+'_'+d.getDate(); }
+function lireSacsSeuls(){ try{ return JSON.parse(localStorage.getItem(cleSacsSeuls())||'[]'); }catch(e){ return []; } }
+function ecrireSacsSeuls(l){ try{ localStorage.setItem(cleSacsSeuls(),JSON.stringify(l)); }catch(e){} }
+function renderSacsSeuls(){
+  const el=document.getElementById('sacsSeulsList'); if(!el) return;
+  const l=lireSacsSeuls();
+  el.innerHTML=l.length?'<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:4px 0 6px;">Ajoutés sans adresse aujourd\'hui</div>'
+    +l.map(x=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:#fff;font-size:13px;color:var(--navy);">
+      <span>⏱ ${escH(x.time)} · ${escH(resumeSacs(x))}</span>
+      <button onclick="annulerSacsSeuls(${x.id})" style="border:none;background:none;color:var(--red);font-size:16px;cursor:pointer;" aria-label="Annuler">✕</button></div>`).join(''):'';
+}
+function annulerSacsSeuls(id){
+  const l=lireSacsSeuls(), x=l.find(y=>y.id===id); if(!x) return;
+  if(!confirm('Retirer '+resumeSacs(x)+' de tes compteurs du jour ?')) return;
+  appliquerSacs(x,-1); ecrireSacsSeuls(l.filter(y=>y.id!==id)); renderSacsSeuls(); showToast('↩️ Retiré de tes compteurs');
+}
 function saveDepot(){
+  if(_depSansAdr){
+    const sacs={..._depSacs};
+    if(!(sacs.sacsC||sacs.docsC||sacs.sacsNC||sacs.docsNC)){ showToast('⚠️ Ajoute au moins un sac ou un document'); return; }
+    appliquerSacs(sacs,1);
+    const l=lireSacsSeuls(); l.push({id:Date.now(),time:new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),...sacs}); ecrireSacsSeuls(l);
+    renderSacsSeuls(); closeDepotModal(); showToast('✅ '+resumeSacs(sacs)+' ajouté(s) à tes compteurs');
+    return;
+  }
   const addr=document.getElementById('depotAddrInput').value.trim();
-  if(!addr){showToast('⚠️ Veuillez indiquer une adresse');return;}
+  if(!addr){showToast('⚠️ Indique une adresse (ou utilise « Sacs / documents seuls »)');return;}
   const now=new Date();
   const hm=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
   const sacs={..._depSacs};
@@ -2293,6 +2328,7 @@ async function viderDepots(){
 }
 
 function renderDepots(){
+  try{ renderSacsSeuls(); }catch(e){}
   const list=document.getElementById('depotsList');
   const count=document.getElementById('depotsCount');
   if(!list)return;
