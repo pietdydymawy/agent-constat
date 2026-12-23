@@ -55,9 +55,17 @@ const MARQUES=['Alfa Romeo','Audi','BMW','Citroën','Citroen','Cupra','Dacia','D
 
 /* Découpe « libellé : valeur » ; un libellé seul sur sa ligne prend la ligne suivante. */
 function lignes(texte){return String(texte||'').replace(/\r/g,'').split('\n').map(l=>l.replace(/[|¦]+/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean)}
+/* Ligne qui n'est qu'une rangée de libellés d'un formulaire en colonnes (« Prénom Adresse Code postal ») : ce n'est pas une valeur.
+ * Piet, 23/12 : DIV d'une société (prénom vide) → « Adresse Code postal » était lu comme prénom. */
+function rangeeDeLibelles(v){
+ const mots=String(v||'').split(/\s+/).filter(Boolean).map(t=>({t,x0:0}));if(!mots.length)return false;
+ const l=libellesDe(mots);return l.length>0&&l.reduce((n,x)=>n+x.n,0)===mots.length;
+}
 function valeurApres(ls,re){
  for(let i=0;i<ls.length;i++){const m=ls[i].match(re);if(!m)continue;
   const v=ls[i].slice(m.index+m[0].length).replace(/^[\s:.\-–]+/,'').trim();
+  // rangée de libellés : la case en dessous peut être vide ; les valeurs lues par colonne sont déjà au format « Libellé : valeur »
+  if(v&&rangeeDeLibelles(v))return '';
   if(v)return v;if(ls[i+1])return ls[i+1];}
  return '';
 }
