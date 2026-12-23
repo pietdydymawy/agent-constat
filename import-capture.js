@@ -92,9 +92,6 @@ const titre=v=>/[a-zà-ÿ]/.test(v)?v:v.toLowerCase().replace(/(^|[\s\-'’(])([
  * état civil, ménage, cartes d'identité) contiennent les numéros d'autres personnes : elles sont ignorées. */
 const RE_DATE_RN=/^\d{2}[.,]\d{2}[.,]\d{4}\s+/;
 const ligneCode=(ls,c)=>{const re=new RegExp('^[0-9OoIl]{2,3}\\s*\\(\\s*'+c+'\\s*\\)\\s*','i');const i=ls.findIndex(l=>re.test(l));return i<0?null:{i,v:ls[i].replace(re,'').replace(RE_DATE_RN,'').trim()}};
-/* Localité d'après le code postal, pour les communes de l'ancienne ville de Tournai : le Registre national ne donne que
- * « Tournai (7540) » (Piet, 23/12 : 7540 = Kain). Codes ayant une localité principale ; listes de l'UVCW et de bpost. */
-const LOCALITE_CP={'7500':'Tournai','7501':'Orcq','7502':'Esplechin','7503':'Froyennes','7504':'Froidmont','7506':'Willemeau','7521':'Chercq','7530':'Gaurain-Ramecroix','7531':'Havinnes','7532':'Beclers','7533':'Thimougies','7536':'Vaulx','7538':'Vezon','7540':'Kain','7542':'Mont-Saint-Aubert'};
 const RE_ADR_RN=/(?<!\d)(\d{4})\s*\/\s*\d*\s*\/\s*[^,\/]+,\s*\d/;
 function analyserRN(ls){
  const c={},tete=ls.map(l=>l.match(/N\s*\.?\s*N\s*\.?\s*\/\s*([\d.\s-]{13,20})/i)).find(Boolean);
@@ -115,7 +112,7 @@ function analyserRN(ls){
    // localité : la commune (ligne 001) qui porte le même code postal, sinon la plus récente
    const coms=[];for(let i=0;i<ls.length;i++){const x=ligneCode(ls.slice(i),'COM');if(!x)break;coms.push(ls[i+x.i].replace(/^[0-9OoIl]{2,3}\s*\(\s*COM\s*\)\s*/i,'').replace(RE_DATE_RN,'').trim());let k=i+x.i+1;while(k<ls.length&&RE_DATE_RN.test(ls[k])){coms.push(ls[k].replace(RE_DATE_RN,'').trim());k++}break}
    const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);const bon=cm.find(x=>x[2]===m[1])||null;
-   c.pVille=LOCALITE_CP[m[1]]?`${m[1]} ${LOCALITE_CP[m[1]]}`:bon?`${m[1]} ${bon[1].trim()}`:m[1];}}
+   c.pVille=bon?`${m[1]} ${bon[1].trim()}`:m[1];}}
  return c;
 }
 
