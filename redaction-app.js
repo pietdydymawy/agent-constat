@@ -545,14 +545,29 @@ const thumbOk=u=>/^data:image\/jpeg;base64,/.test(u||'');
  * de suppression, confirmée dans la liste ; un constat en cours non enregistré est proposé à la reprise. */
 const titreD=d=>(infD(d)||{titre:'Infraction à choisir'}).titre;
 const enCoursAReprendre=()=>{if(!ENCOURS||!ENCOURS.d)return false;const x=drafts.find(y=>y.id===ENCOURS.d.id);return !x||JSON.stringify(x)!==JSON.stringify(ENCOURS.d)};
-function confirmeHtml(t,s,oui,non){return `<div class="card" style="border-color:#F5C2C2;background:var(--red-light)"><div style="font-weight:700;font-size:14px">${t}</div><div style="font-size:12.5px;color:var(--muted);margin:2px 0 10px">${s}</div><div style="display:flex;gap:8px"><button class="btn bs2" ${non}>Annuler</button><button class="btn" style="background:var(--red);color:#fff" ${oui}>Supprimer</button></div></div>`}
+function confirmeHtml(t,s,oui,non,extra){return `<div class="card" style="border-color:#F5C2C2;background:var(--red-light)"><div style="font-weight:700;font-size:14px">${t}</div><div style="font-size:12.5px;color:var(--muted);margin:2px 0 10px">${s}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bs2" ${non}>Annuler</button><button class="btn" style="background:var(--red);color:#fff" ${oui}>Supprimer</button>${extra||''}</div></div>`}
+/* Numéro attribué par l'appli (Piet, 23/12) : si le constat est supprimé « par erreur » (essai, doublon), son numéro est
+ * libéré pour ne pas laisser de trou. Possible tant que le numéro n'a pas été modifié à la main et qu'aucun Word n'a été produit. */
+const numLibre=d=>!!(d&&d.numAuto&&d.numero&&d.numero===d.numAutoStr&&!d.wordProduit);
+const numDejaSauve=d=>{const x=drafts.find(y=>y.id===d.id);return !!(x&&x.numAuto===d.numAuto&&x.numero===d.numero)}; // le brouillon enregistré porte déjà ce numéro
+const boutonErreur=(d,att)=>numLibre(d)?`<button class="btn" style="flex:1 1 100%;background:var(--navy);color:#fff" ${att}>Erreur / test : supprimer et libérer le n° ${esc(d.numero)}</button>`:'';
+const prochainNum=m=>(((CFG.libres||{})[m]||[])[0])||parseInt(CFG.next[m],10)||1;
+function libererNumero(d){
+ if(!numLibre(d))return '';
+ const m=d.mat,n=+d.numAuto;CFG.libres=CFG.libres||{};
+ const l=new Set(CFG.libres[m]||[]);l.add(n);
+ let nx=parseInt(CFG.next[m],10)||1;
+ while(l.has(nx-1)){l.delete(nx-1);nx--} // dernier numéro attribué : le compteur recule simplement
+ CFG.next[m]=nx;CFG.libres[m]=[...l].sort((a,b)=>a-b);saveCfg();
+ return d.numero;
+}
 function redac(){
  const list=drafts.length?drafts.map(d=>{const c=completude(d);const m=MAT[d.mat]||MAT.statio;
-  if(S.confirmDel===String(d.id))return confirmeHtml(`Supprimer « ${esc(titreD(d))}${d.numero?' '+esc(d.numero):''} » ?`,'Le brouillon et ses photos sont effacés de cet appareil. Cette action est définitive.',`data-delok="${esc(d.id)}"`,'data-delno="1"');
+  if(S.confirmDel===String(d.id))return confirmeHtml(`Supprimer « ${esc(titreD(d))}${d.numero?' '+esc(d.numero):''} » ?`,'Le brouillon et ses photos sont effacés de cet appareil. Cette action est définitive.'+(numLibre(d)?' Son numéro reste utilisé (trou dans la numérotation), sauf avec « Erreur / test ».':''),`data-delok="${esc(d.id)}"`,'data-delno="1"',boutonErreur(d,`data-delerr="${esc(d.id)}"`));
   return `<div class="drow"><label class="selb" title="Sélectionner pour le téléchargement groupé"><input type="checkbox" data-sel="${esc(d.id)}" ${selOn(d.id)?'checked':''} aria-label="Sélectionner ce constat"></label><button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(titreD(d))}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button><button class="xdel" data-deldraft="${esc(d.id)}" aria-label="Supprimer ce brouillon" title="Supprimer ce brouillon">✕</button></div>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  const ec=enCoursAReprendre()?ENCOURS:null;
- const bandeau=!ec?'':S.confirmDel==='encours'?confirmeHtml('Abandonner le constat en cours ?','Les saisies non enregistrées sont perdues.','data-delok="encours"','data-delno="1"')
+ const bandeau=!ec?'':S.confirmDel==='encours'?confirmeHtml('Abandonner le constat en cours ?','Les saisies non enregistrées sont perdues.'+(numLibre(ec.d)&&!numDejaSauve(ec.d)?' Son numéro reste utilisé (trou dans la numérotation), sauf avec « Erreur / test ».':''),'data-delok="encours"','data-delno="1"',numDejaSauve(ec.d)?'':boutonErreur(ec.d,'data-delerr="encours"'))
   :`<div class="card" style="border:2px solid var(--gold-dark);background:var(--orange-light)"><div class="lbl" style="color:#7A4B00">Constat en cours non enregistré</div><div style="font-weight:700">${esc(titreD(ec.d))}${ec.d.numero?' <span class="tag t-mut">'+esc(ec.d.numero)+'</span>':''}</div><div style="font-size:12px;color:var(--muted)">${esc(MAT[ec.d.mat]?MAT[ec.d.mat].nom:'')} · ${esc((ec.d.plaque&&plaqueD(ec.d))||ec.d.pNom||ec.d.rue||'—')} · ${(ec.d.photos||[]).length} photo(s) · dernière saisie à ${esc(hm(ec.quand))}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn bs2" id="ecdel" style="flex:0 0 auto">Abandonner</button><button class="btn bg" id="ecgo">Reprendre</button></div></div>`;
  return `<div class="scr">${bandeau}
   <div class="g3">
@@ -1027,7 +1042,7 @@ function apercu(){
  ${d.mat==='statio'||(infD(d)||{}).modele?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
   <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
- ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,CFG.next[d.mat],d.date))}</button>`}
+ ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,prochainNum(d.mat),d.date))}</button>`}
  ${d.mat==='statio'&&!CFG.codeStatio?'<div class="note n-warn">Code agent stationnement non réglé : voir « Mes numéros de constat » sur l\'écran d\'accueil.</div>':''}
  ${d.mat==='statio'||(infD(d)||{}).modele?(modeleDu(d)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDu(d).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature présente dans le modèle est retirée ; la vôtre n'est ajoutée que si vous cochez « Apposer ma signature ».</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
  <div class="card"><div class="lbl">${c.manque===0?'Tous les points obligatoires sont remplis':c.manque+' point(s) obligatoire(s) à compléter'}</div><ul class="chkl">${c.items.map(([ok,t,s,etape,info])=>`<li><span class="dot" style="color:${ok?'var(--green)':info?'var(--orange)':'var(--red)'}">${ok?'✓':info?'!':'✕'}</span><div style="flex:1">${esc(t)}${s?`<div style="font-size:11.5px;color:var(--muted)">${esc(s)}</div>`:''}</div>${etape!==null&&etape!==undefined?`<button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;align-self:center" ${etape==='infraction'?'data-goinf="1"':`data-step="${etape}"`}>${ok?'Modifier':info?'Compléter':'Corriger'}</button>`:''}</li>`).join('')}</ul>
@@ -1266,6 +1281,7 @@ async function exportWord(d,grp){
   // courrier joint au modèle (ex. PMR invalide) : fichier séparé, pour que le PV tienne sur une feuille (Martin, 12/12)
   // « Enregistrer sous » dans le dernier dossier utilisé pour les Word (Martin, 18/12)
   const nomW=`${num||'constat-'+d.id}`.replace(/[^\w.-]+/g,'-');
+  d.wordProduit=true;{const kd=drafts.findIndex(x=>x.id===d.id);if(kd>=0&&drafts[kd]!==d){drafts[kd].wordProduit=true;saveDrafts()}if(S.d===d)memoEnCours()} // un Word existe : son numéro n'est plus libérable
   if(!grp)sauver([{blob:r.fichier,nom:nomW+'.docx',dossier:'appsac-word'}].concat(r.courrier?[{blob:r.courrier,nom:nomW+'-courrier.docx',dossier:'appsac-word'}]:[]));
   journal('word_produit',d,{signe:!!(sig),zoom_plaque:!!zoom,points_manquants:c.manque,plaque_lue_conservee:d.plaqueLue?(plaqueD(d)===d.plaqueLue):'',groupe:!!grp});
   if(grp){if(sig&&!r.signee)grp.basses.push(`${num||'constat '+d.id} : signature non placée (ligne de signature introuvable dans le modèle)`);return {r,nomW,num}}
@@ -1397,10 +1413,11 @@ document.addEventListener('click',e=>{
  if(t.dataset.go)return go(t.dataset.go);
  if(t.dataset.deldraft){S.confirmDel=t.dataset.deldraft;return render()}
  if(t.dataset.delno){S.confirmDel='';return render()}
- if(t.dataset.delok){const id=t.dataset.delok;S.confirmDel='';
-  if(id==='encours'){const d=ENCOURS&&ENCOURS.d;oublierEnCours();if(d&&!drafts.some(x=>x.id===d.id)){annulerRappel(d.id);oterPhotosOrphelines(d)}render();return toast('Constat en cours abandonné')}
+ if(t.dataset.delok||t.dataset.delerr){const id=t.dataset.delok||t.dataset.delerr,err=!!t.dataset.delerr;S.confirmDel='';
+  if(id==='encours'){const d=ENCOURS&&ENCOURS.d;let lib='';if(err&&d&&!numDejaSauve(d))lib=libererNumero(d);oublierEnCours();if(d&&!drafts.some(x=>x.id===d.id)){annulerRappel(d.id);oterPhotosOrphelines(d)}render();return toast('Constat en cours abandonné'+(lib?` · n° ${lib} libéré`:''))}
   const d=drafts.find(x=>String(x.id)===id);if(!d)return render();
-  drafts=drafts.filter(x=>x!==d);saveDrafts();if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===d.id)oublierEnCours();annulerRappel(d.id);oterPhotosOrphelines(d);render();return toast('Brouillon supprimé')}
+  const lib=err?libererNumero(d):'';
+  drafts=drafts.filter(x=>x!==d);saveDrafts();if(ENCOURS&&ENCOURS.d&&ENCOURS.d.id===d.id)oublierEnCours();annulerRappel(d.id);oterPhotosOrphelines(d);render();return toast('Brouillon supprimé'+(lib?` · n° ${lib} libéré`:''))}
  if(t.id==='dlsel')return exportGroupe();
  if(t.id==='ecgo')return reprendreEnCours();
  if(t.id==='ecdel'){S.confirmDel='encours';return render()}
@@ -1436,7 +1453,8 @@ document.addEventListener('click',e=>{
  if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num,lieuSource:''});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Dépôt'?['depNature','docType','docSac','docPosSac','docEndroit']:nom==='Mégot'?['megAttitude','megDiscussion']:nom==='Lieu'?['ville','rue','qual','num']:(infD(d)||{}).modele?['pNom','pPrenom','pRue','pNumA','pCiv','pNaiss','pVille','pRN']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
- if(t.id==='donnenum'){const m=S.d.mat,n=parseInt(CFG.next[m],10)||1;S.d.numero=formatNumero(m,n,S.d.date);journal('numero_attribue',S.d);CFG.next[m]=n+1;saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
+ if(t.id==='donnenum'){const m=S.d.mat;const lib=((CFG.libres||{})[m]||[]).slice().sort((a,b)=>a-b);let n;if(lib.length){n=lib.shift();CFG.libres[m]=lib}else{n=parseInt(CFG.next[m],10)||1;CFG.next[m]=n+1}
+  S.d.numero=formatNumero(m,n,S.d.date);S.d.numAuto=n;S.d.numAutoStr=S.d.numero;journal('numero_attribue',S.d);saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
  if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){oublierEnCours();toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='photosnum')return exportPhotos(S.d);
@@ -1448,7 +1466,7 @@ document.addEventListener('click',e=>{
  if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
  if(t.id==='delsig'){if(confirm('Retirer votre signature de cet appareil ?')){AppSacWord.Stock.oter('photos',uid+'|signature').then(()=>{MA_SIG='';render()})}return}
  if(t.dataset.delmod){if(confirm('Retirer ce modèle de cet appareil ?')){AppSacWord.Stock.oter('modeles',t.dataset.delmod).then(chargerModeles).then(render)}return}
- if(t.id==='purge'){if(confirm('Effacer tous vos brouillons de test sur cet appareil ?')){drafts=[];saveDrafts();render()}return}
+ if(t.id==='purge'){if(confirm('Effacer tous vos brouillons de test sur cet appareil ? Les numéros attribués par l\'appli (sans Word produit) sont libérés.')){[...drafts].sort((a,b)=>(+b.numAuto||0)-(+a.numAuto||0)).forEach(libererNumero);drafts=[];saveDrafts();render()}return}
 });
 document.addEventListener('input',e=>{
  if(e.target.id==='cherche')return filtrerInfractions();
