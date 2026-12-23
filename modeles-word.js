@@ -405,6 +405,18 @@ function editerTexte(p,calc){
  }
  let q=0;return p.replace(RE_WT,(m,a,x,b)=>a+xmlEsc(morceaux[q++])+b);
 }
+/* Phrase « agent constatateur communal légalement désigné » (Piet, 23/12) : certains modèles de l'agent n'ont pas le champ
+ * «Pluriel_phrase_1» et le paragraphe « Nous, X, par la Ville de Tournai… » sort sans cette qualité. On la rétablit (au singulier,
+ * deuxAgents la met ensuite au pluriel s'il y a un second agent), juste avant « par la Ville ». Sans effet si le modèle la contient déjà. */
+function phraseAgents(xml,phrase){
+ if(!phrase)return xml;
+ const nous=paragraphes(xml).find(p=>/^Nous,/.test(p.t));
+ if(!nous||/constatateur/i.test(nous.t))return xml;
+ return xml.slice(0,nous.i)+editerTexte(nous.s,t=>{
+  const m=/,(\s+)(par\s+la\s+Ville)/.exec(t);
+  return m?[[m.index+1+m[1].length,0,phrase+' ']]:[];
+ })+xml.slice(nous.i+nous.s.length);
+}
 function deuxAgents(xml,nom,nom2){
  if(!nom2)return xml;
  const ps=paragraphes(xml);
@@ -455,6 +467,7 @@ async function remplir(buf,val,constatation,photos,signature,opts){
  // contenu
  const champs2=/MERGEFIELD\s+"?Nom_2e_constatateur/.test(xml.replace(/<[^>]+>/g,''));
  xml=remplacerChamps(xml,val,manquants);
+ if(val.__phraseAgents)xml=phraseAgents(xml,val.__phraseAgents);
  if(val.__agent2&&!champs2)xml=deuxAgents(xml,val.Nom,val.__agent2);
  xml=remplirLibellePlaque(xml,val.Plaque_DIV);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');

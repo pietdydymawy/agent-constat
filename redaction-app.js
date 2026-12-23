@@ -1186,6 +1186,8 @@ async function exportWord(d){
    // anciens modèles (ex. « -3m de passage ») : phrase complète dans un seul champ
    Paragraphe_1_:two?`${nom} et ${a2}, ${pl}`:`${nom}, ${pl}`,
    Cloture_PV:`${nom}, Agent constatateur communal${two?' et '+a2+(abs?' '+abs:''):''}.`,
+   // modèles de l'agent sans les champs du second constatateur / de la phrase « agent constatateur… » : rétablis par le moteur Word (Piet, 23/12)
+   __agent2:two?a2:'',__phraseAgents:'agent constatateur communal légalement désigné',
    __dateCloture:fr(d.cloture)};
   const ordre=(d.photos||[]).map((p,k)=>[p,k]);if(d.mat!=='statio'){const rg={generale:0,document:1};ordre.sort((a,b)=>((rg[rolePh(d,a[0],a[1])]??2)-(rg[rolePh(d,b[0],b[1])]??2))||a[1]-b[1])} // vue générale en grand, puis le document
   const photos=[],basses=[];for(const [p,k] of ordre){const b=p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(!b)basses.push(k+1);const src=b||(thumbOk(p.thumb)?dataUrlEnBlob(p.thumb):null);if(src){const dim=await dimensions(src);photos.push({data:new Uint8Array(await src.arrayBuffer()),w:dim.w,h:dim.h,type:src.type||'image/jpeg'});}}
