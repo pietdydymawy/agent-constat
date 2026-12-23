@@ -92,18 +92,30 @@ const titre=v=>/[a-zà-ÿ]/.test(v)?v:v.toLowerCase().replace(/(^|[\s\-'’(])([
  * état civil, ménage, cartes d'identité) contiennent les numéros d'autres personnes : elles sont ignorées. */
 const RE_DATE_RN=/^\d{2}[.,]\d{2}[.,]\d{4}\s+/;
 const ligneCode=(ls,c)=>{const re=new RegExp('^[0-9OoIl]{2,3}\\s*\\(\\s*'+c+'\\s*\\)\\s*','i');const i=ls.findIndex(l=>re.test(l));return i<0?null:{i,v:ls[i].replace(re,'').replace(RE_DATE_RN,'').trim()}};
+/* Localité d'après le code postal, pour les communes de l'ancienne ville de Tournai : le Registre national ne donne que
+ * « Tournai (7540) » (Piet, 23/12 : 7540 = Kain). Codes ayant une localité principale ; listes de l'UVCW et de bpost. */
+const LOCALITE_CP={'7500':'Tournai','7501':'Orcq','7502':'Esplechin','7503':'Froyennes','7504':'Froidmont','7506':'Willemeau','7521':'Chercq','7530':'Gaurain-Ramecroix','7531':'Havinnes','7532':'Beclers','7533':'Thimougies','7536':'Vaulx','7538':'Vezon','7540':'Kain','7542':'Mont-Saint-Aubert'};
+const RE_ADR_RN=/(?<!\d)(\d{4})\s*\/\s*\d*\s*\/\s*[^,\/]+,\s*\d/;
 function analyserRN(ls){
  const c={},tete=ls.map(l=>l.match(/N\s*\.?\s*N\s*\.?\s*\/\s*([\d.\s-]{13,20})/i)).find(Boolean);
- const nm=ligneCode(ls,'NM'),adr=ligneCode(ls,'ADR');
+ let nm=ligneCode(ls,'NM'),adr=ligneCode(ls,'ADR');
+ // lecture approximative du code de la ligne (« J20(ADR) » pour « 020(ADR) ») : l'adresse se reconnaît à sa forme « date CP/code rue/Rue,n° »
+ if(!adr){const i=ls.findIndex(l=>/^.{0,12}?\d{2}[.,]\d{2}[.,]\d{4}\s+\d{4}\s*\//.test(l)&&RE_ADR_RN.test(l));if(i>=0)adr={i,v:ls[i].slice(ls[i].search(RE_ADR_RN)).trim()}}
+ // nom et prénoms : sur l'écran du Registre national, la ligne « Nom,Prénoms » n'a pas de code
+ if(!nm){const i=ls.slice(0,10).findIndex(l=>/^[A-Za-zÀ-ÿ'’\- ]{2,40},\s*[A-Za-zÀ-ÿ'’\- ]{2,60}$/.test(l));if(i>=0)nm={i,v:ls[i].replace(/\s*,\s*/,',')}}
  if(!tete&&!nm&&!adr)return null;
- if(tete){let x=rnInfos(tete[1]);if(!x&&(x=rnRepare(tete[1])))c.__repare=true;if(x){c.pRN=x.rn;if(x.naiss)c.pNaiss=x.naiss;c.pCiv=x.civ}}
+ if(tete){let x=rnInfos(tete[1]);if(!x&&(x=rnRepare(tete[1])))c.__repare=true;
+  if(!x){const dg=tete[1].replace(/\D/g,'');if(dg.length>11){x=rnInfos(dg.slice(0,11));if(x)c.__repare=true}}
+  if(x){c.pRN=x.rn;if(x.naiss)c.pNaiss=x.naiss;c.pCiv=x.civ}}
+ // date de naissance écrite sous le nom (« 19.02.1992 Lieu Acte no … ») si le numéro n'a pas pu la donner
+ if(!c.pNaiss){const l=ls.slice(0,12).map(x=>x.match(/^(\d{2})[.,](\d{2})[.,](\d{4})\s+\S.*\bActe\b/i)).find(Boolean);if(l)c.pNaiss=`${l[3]}-${l[2]}-${l[1]}`}
  if(nm){const m=nm.v.match(/^([^,]+?)\s*,\s*(.+)$/);if(m){c.pNom=m[1].trim();c.pPrenom=m[2].trim()}else c.pNom=nm.v}
  if(adr){const m=adr.v.match(/^(\d{4})\s*\/\s*\d*\s*\/?\s*(.+?)\s*,\s*([0-9][\w\/ .-]*)$/);
   if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim();
    // localité : la commune (ligne 001) qui porte le même code postal, sinon la plus récente
    const coms=[];for(let i=0;i<ls.length;i++){const x=ligneCode(ls.slice(i),'COM');if(!x)break;coms.push(ls[i+x.i].replace(/^[0-9OoIl]{2,3}\s*\(\s*COM\s*\)\s*/i,'').replace(RE_DATE_RN,'').trim());let k=i+x.i+1;while(k<ls.length&&RE_DATE_RN.test(ls[k])){coms.push(ls[k].replace(RE_DATE_RN,'').trim());k++}break}
    const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);const bon=cm.find(x=>x[2]===m[1])||null;
-   c.pVille=bon?`${m[1]} ${bon[1].trim()}`:m[1];}}
+   c.pVille=LOCALITE_CP[m[1]]?`${m[1]} ${LOCALITE_CP[m[1]]}`:bon?`${m[1]} ${bon[1].trim()}`:m[1];}}
  return c;
 }
 
