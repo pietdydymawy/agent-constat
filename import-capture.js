@@ -55,9 +55,17 @@ const MARQUES=['Alfa Romeo','Audi','BMW','Citroën','Citroen','Cupra','Dacia','D
 
 /* Découpe « libellé : valeur » ; un libellé seul sur sa ligne prend la ligne suivante. */
 function lignes(texte){return String(texte||'').replace(/\r/g,'').split('\n').map(l=>l.replace(/[|¦]+/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean)}
+/* Ligne qui n'est qu'une rangée de libellés d'un formulaire en colonnes (« Prénom Adresse Code postal ») : ce n'est pas une valeur.
+ * Piet, 23/12 : DIV d'une société (prénom vide) → « Adresse Code postal » était lu comme prénom. */
+function rangeeDeLibelles(v){
+ const mots=String(v||'').split(/\s+/).filter(Boolean).map(t=>({t,x0:0}));if(!mots.length)return false;
+ const l=libellesDe(mots);return l.length>0&&l.reduce((n,x)=>n+x.n,0)===mots.length;
+}
 function valeurApres(ls,re){
  for(let i=0;i<ls.length;i++){const m=ls[i].match(re);if(!m)continue;
   const v=ls[i].slice(m.index+m[0].length).replace(/^[\s:.\-–]+/,'').trim();
+  // rangée de libellés : la case en dessous peut être vide ; les valeurs lues par colonne sont déjà au format « Libellé : valeur »
+  if(v&&rangeeDeLibelles(v))return '';
   if(v)return v;if(ls[i+1])return ls[i+1];}
  return '';
 }
@@ -84,17 +92,32 @@ const titre=v=>/[a-zà-ÿ]/.test(v)?v:v.toLowerCase().replace(/(^|[\s\-'’(])([
  * état civil, ménage, cartes d'identité) contiennent les numéros d'autres personnes : elles sont ignorées. */
 const RE_DATE_RN=/^\d{2}[.,]\d{2}[.,]\d{4}\s+/;
 const ligneCode=(ls,c)=>{const re=new RegExp('^[0-9OoIl]{2,3}\\s*\\(\\s*'+c+'\\s*\\)\\s*','i');const i=ls.findIndex(l=>re.test(l));return i<0?null:{i,v:ls[i].replace(re,'').replace(RE_DATE_RN,'').trim()}};
+const RE_ADR_RN=/(?<!\d)(\d{4})\s*\/\s*[\dOoIlDQ]*\s*\/\s*[^,;\/]+(?:\s*[,.;]\s*|(?<=\))\s+)[0-9lIO]/;
+/* « CP/code rue/Rue(K),n° » → [tout, CP, rue, n°] ; tolère un chiffre lu comme une lettre dans le code de rue et une virgule lue comme un point. */
+const lireAdrRN=v=>String(v||'').match(/^(\d{4})\s*\/\s*[\dOoIlDQ]*\s*\/?\s*(.+?)(?:\s*[,.;]\s*|(?<=\))\s+)([0-9lIO][\w\/ .-]*)$/);
 function analyserRN(ls){
  const c={},tete=ls.map(l=>l.match(/N\s*\.?\s*N\s*\.?\s*\/\s*([\d.\s-]{13,20})/i)).find(Boolean);
- const nm=ligneCode(ls,'NM'),adr=ligneCode(ls,'ADR');
+ let nm=ligneCode(ls,'NM'),adr=ligneCode(ls,'ADR');
+ // lecture approximative du code de la ligne (« J20(ADR) » pour « 020(ADR) ») : l'adresse se reconnaît à sa forme « date CP/code rue/Rue,n° »
+ if(!adr){const i=ls.findIndex(l=>/^.{0,12}?\d{2}[.,]\d{2}[.,]\d{4}\s+\d{4}\s*\//.test(l)&&RE_ADR_RN.test(l));if(i>=0)adr={i,v:ls[i].slice(ls[i].search(RE_ADR_RN)).trim()}}
+ // nom et prénoms : sur l'écran du Registre national, la ligne « Nom,Prénoms » n'a pas de code
+ if(!nm){const i=ls.slice(0,10).findIndex(l=>/^[A-Za-zÀ-ÿ'’\- ]{2,40},\s*[A-Za-zÀ-ÿ'’\- ]{2,60}$/.test(l));if(i>=0)nm={i,v:ls[i].replace(/\s*,\s*/,',')}}
  if(!tete&&!nm&&!adr)return null;
- if(tete){let x=rnInfos(tete[1]);if(!x&&(x=rnRepare(tete[1])))c.__repare=true;if(x){c.pRN=x.rn;if(x.naiss)c.pNaiss=x.naiss;c.pCiv=x.civ}}
- if(nm){const m=nm.v.match(/^([^,]+?)\s*,\s*(.+)$/);if(m){c.pNom=m[1].trim();c.pPrenom=m[2].trim()}else c.pNom=nm.v}
- if(adr){const m=adr.v.match(/^(\d{4})\s*\/\s*\d*\s*\/?\s*(.+?)\s*,\s*([0-9][\w\/ .-]*)$/);
-  if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim();
+ if(tete){let x=rnInfos(tete[1]);if(!x&&(x=rnRepare(tete[1])))c.__repare=true;
+  if(!x){const dg=tete[1].replace(/\D/g,'');if(dg.length>11){x=rnInfos(dg.slice(0,11));if(x)c.__repare=true}}
+  if(x){c.pRN=x.rn;if(x.naiss)c.pNaiss=x.naiss;c.pCiv=x.civ}}
+ // date de naissance écrite sous le nom (« 19.02.1992 Lieu Acte no … ») si le numéro n'a pas pu la donner
+ if(!c.pNaiss){const l=ls.slice(0,12).map(x=>x.match(/^(\d{2})[.,](\d{2})[.,](\d{4})\s+\S.*\bActe\b/i)).find(Boolean);if(l)c.pNaiss=`${l[3]}-${l[2]}-${l[1]}`}
+ if(nm){const m=nm.v.match(/^([^,]+?)\s*,\s*(.+)$/);if(m){c.pNom=m[1].trim();c.pPrenom=m[2].trim().split(/\s+/)[0]}else c.pNom=nm.v} // le RN liste tous les prénoms : seul le premier est repris (Piet, 23/12)
+ if(adr){let m=lireAdrRN(adr.v);
+  if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim().replace(/^[lI]/,'1');
    // localité : la commune (ligne 001) qui porte le même code postal, sinon la plus récente
    const coms=[];for(let i=0;i<ls.length;i++){const x=ligneCode(ls.slice(i),'COM');if(!x)break;coms.push(ls[i+x.i].replace(/^[0-9OoIl]{2,3}\s*\(\s*COM\s*\)\s*/i,'').replace(RE_DATE_RN,'').trim());let k=i+x.i+1;while(k<ls.length&&RE_DATE_RN.test(ls[k])){coms.push(ls[k].replace(RE_DATE_RN,'').trim());k++}break}
-   const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);const bon=cm.find(x=>x[2]===m[1])||null;
+   const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);let bon=cm.find(x=>x[2]===m[1])||null;
+   // lecture approximative de la ligne 001 (code illisible, chiffre lu comme une lettre) : toute ligne « date Commune (CP) » au même code postal
+   if(!bon)for(const l of ls){const x=l.match(/(?:^|\s)\d{2}[.,]\d{2}[.,]\d{4}\s+([A-Za-zÀ-ÿ'’\-][A-Za-zÀ-ÿ'’\- ]*?)\s*\(\s*([\dOo]{4})\s*\)/);if(x&&x[2].replace(/[Oo]/g,'0')===m[1]){bon=[x[0],x[1],m[1]];break}}
+   // aucune commune au même code postal : celle de la ligne 001 (la plus récente seulement, jamais une plus ancienne ; Piet, 23/12)
+   if(!bon&&coms[0]){const t=coms[0].match(/^([A-Za-zÀ-ÿ'’\-][A-Za-zÀ-ÿ'’\- ]*?)\s*(?:\(\s*[\dOo]{4}\s*\))?$/);if(t)bon=[coms[0],t[1]]}
    c.pVille=bon?`${m[1]} ${bon[1].trim()}`:m[1];}}
  return c;
 }
