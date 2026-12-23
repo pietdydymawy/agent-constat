@@ -220,7 +220,10 @@ const estP2=d=>!!d&&d.mat==='statio'&&listeP2().includes(d.type);
 const RAPPEL_MIN=10;
 const heureTxt=h=>String(h||'').replace(':','h');
 // Phrase PROPOSÉE (pas dans les modèles : à valider par la hiérarchie, D-23) ; ajoutée seulement si l'agent coche.
-const phraseP2=d=>d&&d.heure2&&d.p2Phrase?`Lors d’un second passage à ${heureTxt(d.heure2)}, le véhicule se trouvait toujours au même endroit.`:'';
+/* Dès que l'agent saisit l'heure du second passage, la phrase est cochée d'office (il l'a demandée en saisissant l'heure) ;
+ * il peut la décocher à l'étape Constatations (p2Phrase=false). Avant : décochée par défaut, l'heure saisie n'apparaissait jamais dans le constat. */
+const p2Actif=d=>!!(d&&d.heure2&&d.p2Phrase!==false);
+const phraseP2=d=>p2Actif(d)?`Lors d’un second passage à ${heureTxt(d.heure2)}, le véhicule se trouvait toujours au même endroit.`:'';
 const K_RAPPELS='appsac-redac-test-rappels-'+uid;
 let RAPPELS=[];try{RAPPELS=JSON.parse(localStorage.getItem(K_RAPPELS)||'[]')}catch(e){}
 const saveRappels=()=>{try{localStorage.setItem(K_RAPPELS,JSON.stringify(RAPPELS))}catch(e){}};
@@ -790,7 +793,7 @@ function wizard(){
    body=`<div class="card" style="margin-bottom:12px"><div class="lbl">Phrase du modèle</div>${esc(i.verbe||'avons constaté')} ${esc(i.constat).replace('{choix}','<b>'+esc((d.choix||{})[i.choix&&i.choix.k]||'…')+'</b>')}</div>`;
    if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
-  if(d.mat==='statio'&&d.heure2) body+=chkHtml('p2Phrase',!!d.p2Phrase,`Second passage à ${esc(heureTxt(d.heure2))} : véhicule toujours au même endroit`,'« Lors d’un second passage à '+esc(heureTxt(d.heure2))+', le véhicule se trouvait toujours au même endroit. » <span style="color:var(--orange)">(phrase proposée par l\'appli, à valider par la hiérarchie)</span>');
+  if(d.mat==='statio'&&d.heure2) body+=chkHtml('p2Phrase',p2Actif(d),`Second passage à ${esc(heureTxt(d.heure2))} : véhicule toujours au même endroit`,'« Lors d’un second passage à '+esc(heureTxt(d.heure2))+', le véhicule se trouvait toujours au même endroit. » <span style="color:var(--orange)">(phrase proposée par l\'appli, à valider par la hiérarchie)</span>');
   if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (rien n'est ajouté sans votre coche)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,!!d.conf[c.k],esc(c.label),'« '+esc(c.txt)+' »')).join('');
   if(texteReleves(d))body+=`<div class="card" style="margin:8px 0;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter ${i.statut==='a_integrer'?'à la constatation':'au complément'}</button></div>`;
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
@@ -809,7 +812,7 @@ const champsBce=(d,toujours)=>toujours||d.bceNum||d.bceNom?`<div class="lbl" sty
 function blocP2(d){const r=rappelDe(d.id);
  return `<div class="lbl" style="margin-top:10px">Second passage (doute chargement / déchargement)</div>
  <div class="row"><div class="f"><label for="heure2">Heure du second passage</label><input type="time" id="heure2" data-k="heure2" value="${esc(d.heure2||'')}"></div><div class="f"><label>&nbsp;</label><button type="button" class="btn bs2" id="p2now">Maintenant</button></div></div>
- ${d.heure2?'<p class="lead">La phrase du second passage se coche à l\'étape Constatations.</p>':r&&!r.fait?`<div class="note n-info" style="display:flex;gap:8px;align-items:center"><span style="flex:1">Rappel prévu à <b>${esc(hm(r.due))}</b> (${RAPPEL_MIN} min après la photo principale). Gardez l'appli ouverte : un téléphone verrouillé peut retarder le rappel.</span><button type="button" class="btn bs2" id="rapoff" style="flex:0 0 auto;min-height:36px">Annuler</button></div>`:`<button type="button" class="fill" id="rapon">Me rappeler le second passage dans ${RAPPEL_MIN} min</button>`}`}
+ ${d.heure2?'<p class="lead">La phrase du second passage est ajoutée d\'office aux constatations (vous pouvez la décocher à l\'étape Constatations).</p>':r&&!r.fait?`<div class="note n-info" style="display:flex;gap:8px;align-items:center"><span style="flex:1">Rappel prévu à <b>${esc(hm(r.due))}</b> (${RAPPEL_MIN} min après la photo principale). Gardez l'appli ouverte : un téléphone verrouillé peut retarder le rappel.</span><button type="button" class="btn bs2" id="rapoff" style="flex:0 0 auto;min-height:36px">Annuler</button></div>`:`<button type="button" class="fill" id="rapon">Me rappeler le second passage dans ${RAPPEL_MIN} min</button>`}`}
 // --- Renseignements : calendrier Ipalle (zone de la rue de l'infraction, collectes avant / après la date des faits) ---
 const IP=()=>window.AppSacIpalle;
 const ipType=d=>d.ipType||(/carton|papier/i.test([(infD(d)||{}).titre,(infD(d)||{}).sous,d.modele].join(' '))?'cart':'pmc');
@@ -860,7 +863,7 @@ function completude(d){
  if(d.mat==='statio'){
   it.push([!!d.plaque,'Immatriculation',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Faits')]);
   it.push([!!d.marque,'Marque du véhicule','',at('Faits')]);
-  if(estP2(d))it.push([!!d.heure2,'Heure du second passage',d.heure2?(d.p2Phrase?'Phrase ajoutée aux constatations':'Phrase non cochée : absente du PV'):'Pour lever le doute chargement / déchargement',at('Faits'),!d.heure2||!d.p2Phrase]);
+  if(estP2(d))it.push([!!d.heure2,'Heure du second passage',d.heure2?(p2Actif(d)?'Phrase ajoutée aux constatations':'Phrase non cochée : absente du PV'):'Pour lever le doute chargement / déchargement',at('Faits'),!d.heure2||!p2Actif(d)]);
  }
  it.push([!!d.rue&&!!d.num,'Lieu complet (rue et n°)',(l=>l.length?'Manque : '+l.join(', '):'')([!d.rue&&'rue',!d.num&&'n°'].filter(Boolean)),at('Lieu')]);
  if(d.mat!=='statio'){

@@ -155,3 +155,9 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 - Permis de conduire européen : rubriques 1 (nom), 2 (prénoms), 3 (naissance), 4d (n° national belge). Pas encore essayé sur un vrai permis.
 - Fenêtre d'import : on peut cocher une photo déjà prise pour le constat (ex. la carte d'identité) au lieu d'en choisir une nouvelle.
 - Essais sur les photos envoyées par Martin (sur le poste de test uniquement, fichiers dérivés effacés, rien versionné) : carte belge recto + verso → nom, prénoms, RN, naissance, civilité exacts ; titre de séjour photographié de travers recto + verso → idem. Un recto seul ou un verso seul donne une partie des champs. Tests automatiques sur données inventées.
+
+## 23/12/2026 — Second passage : l'heure saisie apparaît dans le constat (retour de Piet)
+- **Problème** : l'agent saisissait l'heure du second passage (ex. 09:41 après 09:26) mais elle n'apparaissait pas dans le constat : la phrase n'était ajoutée que si la case « Second passage à … » était cochée à l'étape Constatations, et elle était décochée par défaut (sans signal, l'heure saisie restait absente du PV).
+- **Correction** (`redaction-app.js`, `p2Actif`) : la phrase est maintenant **cochée d'office dès qu'une heure de second passage est saisie** ; l'agent peut la décocher à l'étape Constatations (la décision de décocher est respectée). Texte de la phrase inchangé (D-23 : formulation toujours à valider par la hiérarchie).
+- **Point à valider** : ce défaut « coché d'office » s'écarte du principe « rien n'est ajouté sans coche » de D-23 ; il se justifie parce que l'agent a saisi lui-même l'heure du second passage. Retour au défaut décoché : remplacer `d.p2Phrase!==false` par `d.p2Phrase===true` dans `p2Actif`.
+- Test local (logique seule, node) : heure saisie sans toucher la case → phrase présente ; case décochée → absente ; case recochée → présente ; sans second passage → absente. Pas encore essayé sur téléphone avec un vrai constat.
