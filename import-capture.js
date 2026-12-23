@@ -92,7 +92,9 @@ const titre=v=>/[a-zà-ÿ]/.test(v)?v:v.toLowerCase().replace(/(^|[\s\-'’(])([
  * état civil, ménage, cartes d'identité) contiennent les numéros d'autres personnes : elles sont ignorées. */
 const RE_DATE_RN=/^\d{2}[.,]\d{2}[.,]\d{4}\s+/;
 const ligneCode=(ls,c)=>{const re=new RegExp('^[0-9OoIl]{2,3}\\s*\\(\\s*'+c+'\\s*\\)\\s*','i');const i=ls.findIndex(l=>re.test(l));return i<0?null:{i,v:ls[i].replace(re,'').replace(RE_DATE_RN,'').trim()}};
-const RE_ADR_RN=/(?<!\d)(\d{4})\s*\/\s*\d*\s*\/\s*[^,\/]+,\s*\d/;
+const RE_ADR_RN=/(?<!\d)(\d{4})\s*\/\s*[\dOoIlDQ]*\s*\/\s*[^,;\/]+(?:\s*[,.;]\s*|(?<=\))\s+)[0-9lIO]/;
+/* « CP/code rue/Rue(K),n° » → [tout, CP, rue, n°] ; tolère un chiffre lu comme une lettre dans le code de rue et une virgule lue comme un point. */
+const lireAdrRN=v=>String(v||'').match(/^(\d{4})\s*\/\s*[\dOoIlDQ]*\s*\/?\s*(.+?)(?:\s*[,.;]\s*|(?<=\))\s+)([0-9lIO][\w\/ .-]*)$/);
 function analyserRN(ls){
  const c={},tete=ls.map(l=>l.match(/N\s*\.?\s*N\s*\.?\s*\/\s*([\d.\s-]{13,20})/i)).find(Boolean);
  let nm=ligneCode(ls,'NM'),adr=ligneCode(ls,'ADR');
@@ -107,8 +109,8 @@ function analyserRN(ls){
  // date de naissance écrite sous le nom (« 19.02.1992 Lieu Acte no … ») si le numéro n'a pas pu la donner
  if(!c.pNaiss){const l=ls.slice(0,12).map(x=>x.match(/^(\d{2})[.,](\d{2})[.,](\d{4})\s+\S.*\bActe\b/i)).find(Boolean);if(l)c.pNaiss=`${l[3]}-${l[2]}-${l[1]}`}
  if(nm){const m=nm.v.match(/^([^,]+?)\s*,\s*(.+)$/);if(m){c.pNom=m[1].trim();c.pPrenom=m[2].trim().split(/\s+/)[0]}else c.pNom=nm.v} // le RN liste tous les prénoms : seul le premier est repris (Piet, 23/12)
- if(adr){const m=adr.v.match(/^(\d{4})\s*\/\s*\d*\s*\/?\s*(.+?)\s*,\s*([0-9][\w\/ .-]*)$/);
-  if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim();
+ if(adr){let m=lireAdrRN(adr.v);
+  if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim().replace(/^[lI]/,'1');
    // localité : la commune (ligne 001) qui porte le même code postal, sinon la plus récente
    const coms=[];for(let i=0;i<ls.length;i++){const x=ligneCode(ls.slice(i),'COM');if(!x)break;coms.push(ls[i+x.i].replace(/^[0-9OoIl]{2,3}\s*\(\s*COM\s*\)\s*/i,'').replace(RE_DATE_RN,'').trim());let k=i+x.i+1;while(k<ls.length&&RE_DATE_RN.test(ls[k])){coms.push(ls[k].replace(RE_DATE_RN,'').trim());k++}break}
    const cm=coms.map(x=>x.match(/^(.+?)\s*\((\d{4})\)/)).filter(Boolean);const bon=cm.find(x=>x[2]===m[1])||null;
