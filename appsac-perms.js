@@ -15,9 +15,17 @@ window.AppSacPerms = (function(){
   async function a(sb, code, forcer){ return (await mes(sb, forcer)).includes(code); }
   // Accès au module Rédaction : développeurs (et plus tard testeurs).
   const CODES_REDACTION = ['constatateur_developpeur'];
+  // Téléphone ou tablette ? (Android, iPhone, iPad, iPadOS déguisé en Mac). Confort d'interface, pas une sécurité.
+  function telephone(){
+    const ua = navigator.userAgent || '';
+    return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+  // Rédaction réservée à l'ordinateur tant que REDAC_CFG.ordinateurSeul est vrai (redaction-config.js).
+  function appareilOk(){ const c = window.REDAC_CFG || {}; return !(c.ordinateurSeul && telephone()); }
   async function accesRedaction(sb, forcer){
+    if(!appareilOk()) return false;
     const p = await mes(sb, forcer);
     return CODES_REDACTION.some(c => p.includes(c));
   }
-  return { mes, a, accesRedaction };
+  return { mes, a, accesRedaction, appareilOk, telephone };
 })();

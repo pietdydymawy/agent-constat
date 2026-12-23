@@ -10,6 +10,7 @@
 <title>AppSac</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="redaction-config.js"></script>
 <script src="appsac-perms.js"></script>
 <script src="lib-xlsx.js"></script>
 <script src="lib-jszip.js"></script>
@@ -133,6 +134,10 @@ body:not(.ok) .app,body:not(.ok) .demo{display:none}
     try{
       const { data:{ session } } = await sb.auth.getSession();
       if(!session){ window.location.replace('auth.html'); return null; }
+      if(!AppSacPerms.appareilOk()){ // téléphone / tablette : module fermé pour le moment (redaction-config.js)
+        document.body.innerHTML = '<div style="max-width:460px;margin:60px auto;padding:0 20px;font-family:system-ui,sans-serif;color:#192438;text-align:center"><h2 style="margin-bottom:10px">Rédaction : ordinateur uniquement</h2><p style="line-height:1.5;margin-bottom:18px">La rédaction des constats n\'est pas disponible sur téléphone ou tablette pour le moment. Ouvrez AppSac depuis un ordinateur.</p><a href="agent.html" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#192438;color:#fff;text-decoration:none;font-weight:700">← Retour à AppSac</a></div>';
+        return null;
+      }
       if(!(await AppSacPerms.accesRedaction(sb, true))){ window.location.replace('auth.html'); return null; }
       return session;
     }catch(e){ window.location.replace('auth.html'); return null; }

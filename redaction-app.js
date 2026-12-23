@@ -286,7 +286,8 @@ function formatNumero(mat,n,iso,cfg){
 
 /* ── État ── */
 const params=new URLSearchParams(location.search);
-const DEPUIS_SIG=params.get('depuis')==='signalement';
+const RC=window.REDAC_CFG||{rgpEnv:true,ordinateurSeul:false}; // réglages de mise à disposition (redaction-config.js)
+const DEPUIS_SIG=RC.rgpEnv&&params.get('depuis')==='signalement';
 let prefill=null; try{prefill=JSON.parse(sessionStorage.getItem('appsac-redac-prefill')||'null');sessionStorage.removeItem('appsac-redac-prefill')}catch(e){}
 let S={view:DEPUIS_SIG?'matiere':'redac',step:0,d:null,geo:null};
 
@@ -562,7 +563,7 @@ function redac(){
    <div class="row" style="margin-top:8px"><div class="f"><label for="codeStatio">Code agent (stationnement)</label><input type="text" inputmode="numeric" id="codeStatio" value="${esc(CFG.codeStatio)}" placeholder="ex. 7"></div>
     <div class="f"><label for="initiales">Initiales (RGP / Env.)</label><input type="text" id="initiales" value="${esc(CFG.initiales||initialesDe(MOI))}" style="text-transform:uppercase"></div></div>
    <div class="lbl">Prochain numéro par matière</div>
-   ${['statio','rgp','env'].map(m=>`<div class="f"><label for="next_${m}">${MAT[m].nom} → <span id="ex_${m}">${esc(formatNumero(m,CFG.next[m]))}</span></label><input type="text" inputmode="numeric" id="next_${m}" value="${esc(CFG.next[m])}"></div>`).join('')}
+   ${['statio','rgp','env'].filter(m=>RC.rgpEnv||m==='statio').map(m=>`<div class="f"><label for="next_${m}">${MAT[m].nom} → <span id="ex_${m}">${esc(formatNumero(m,CFG.next[m]))}</span></label><input type="text" inputmode="numeric" id="next_${m}" value="${esc(CFG.next[m])}"></div>`).join('')}
    <button class="btn bs2" id="savecfg" style="width:100%">Enregistrer</button>
    <p class="lead" style="margin-top:8px">Version de test : compteur propre à ce téléphone. Dans la version finale, il sera tenu par le serveur (pas de doublon).</p>
    <details style="margin-top:10px"><summary class="lbl" style="cursor:pointer">Infractions à second passage (rappel ${RAPPEL_MIN} min)</summary>
@@ -661,7 +662,7 @@ function variante(){
 function devinerType(nom){const n=AppSacWord.nomNormalise(nom);for(const [k,l] of Object.entries(MODELE_NOMS))if(l.some(x=>AppSacWord.nomNormalise(x)===n))return k;return ''}
 
 function matiere(){
- const opts=DEPUIS_SIG?['rgp','env']:['statio','rgp','env'];
+ const opts=(DEPUIS_SIG?['rgp','env']:['statio','rgp','env']).filter(m=>RC.rgpEnv||m==='statio');
  return `<button class="back" data-go="redac">${ic('back')}Mes constats</button><div class="scr">
   <h2>Quelle matière ?</h2><p class="lead">${DEPUIS_SIG?'Depuis un signalement : photo du cas et photo de l\'identifiant retrouvé.':'Un constat appartient à une seule matière.'}</p>
   ${opts.map(m=>`<button class="pick" data-mat="${m}" style="border-left:5px solid ${MAT[m].ac}"><span style="color:${MAT[m].ac}">${ic(MAT[m].ic)}</span><div><div class="t">${MAT[m].nom}</div><div class="s">${MAT[m].sous}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}

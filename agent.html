@@ -19,6 +19,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="appsac-db.js"></script>
+<script src="redaction-config.js"></script>
 <script src="appsac-perms.js"></script>
 <script src="planning-view.js"></script>
 <script src="ipalle-data.js"></script>
@@ -3252,7 +3253,7 @@ async function initAccesRedaction(){
     ref.parentNode.insertBefore(b, ref);
     // Signalement : rédiger un constat RGP / Environnement à partir du cas (photo du cas + identifiant retrouvé)
     const send=document.querySelector('#appSignalement .btn-send');
-    if(send && !document.getElementById('btnRedacSignal')){
+    if(send && !document.getElementById('btnRedacSignal') && (window.REDAC_CFG||{rgpEnv:true}).rgpEnv){
       const r=document.createElement('button');
       r.id='btnRedacSignal'; r.type='button'; r.className='btn-send btn-redac-sig';
       r.textContent='📝 Rédiger un constat (RGP / Environnement)';
