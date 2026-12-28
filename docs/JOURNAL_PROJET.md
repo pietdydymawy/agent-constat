@@ -333,3 +333,6 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 28/12/2026 — « Mesures prises » sortait de son cadre (modèle mégot, environnement)
 - Cause : la lecture du modèle (`bloc` dans `modeles-word.js`) comptait la rubrique « Mesures prises » (titre + texte) comme faisant partie des constatations ; à la production du Word, le titre était supprimé et son texte recopié dans les constatations. Maintenant « Mesures prises » arrête le bloc des constatations (comme Renseignements et Annexes) : titre et texte du modèle restent intacts. Les modèles sont relus à la prochaine ouverture (version de lecture 4). Test local sur XML fictif seulement. **Non testé** sur le vrai modèle. Un brouillon déjà commencé garde l'ancien texte : rechoisir le modèle.
+
+## 28/12/2026 — Aperçu : « ligne d'infraction du modèle » en rouge (modèle mégot, environnement)
+- Ce modèle n'a pas de paragraphe « une infraction… » après « Nous, … » : l'infraction est dans le cadre FAIT(S) (« Infraction à l'article 1er, 2° du Règlement… »). `infosDuXml` s'en sert maintenant en repli (texte coupé avant le tiret). Il s'agit seulement de l'aperçu : le Word reprend le modèle tel quel et ce point n'était pas bloquant. Modèles relus à la prochaine ouverture (version de lecture 5). Non testé sur le vrai modèle.

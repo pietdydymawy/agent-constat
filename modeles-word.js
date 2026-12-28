@@ -154,13 +154,13 @@ function infosDuXml(xml){
  const ps=paragraphes(xml);const tout=ps.map(p=>p.t).join('\n');
  const mat=/CODE DE LA ROUTE/i.test(tout)?'statio':/D[ÉE]LINQUANCE ENVIRONNEMENTALE|ENVIRONNEMENT/i.test(tout)?'env':/REGLEMENT G[ÉE]N[ÉE]RAL DE POLICE/i.test(tout)?'rgp':'';
  const k=ps.findIndex(p=>/^Nous,/.test(p.t));
- const article=(ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t||'';
+ const article=((ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t)||(()=>{const f=ps.map(p=>/Infractions?\s+à\s+l[’']article[^]*/i.exec(p.t)).find(Boolean);return f?f[0].split(/\s[–-]\s/)[0].trim():''})(); // repli : cadre FAIT(S) des modèles environnement
  const personne=((ps.find(p=>/^(PERSONNE[^:]*|SUSPECT[^:]*|CONTREVENANT[^:]*|SOCI[ÉE]T[ÉE][^:]*|ENTREPRISE[^:]*)\s*:/.test(p.t))||{}).t||'').split(':')[0].trim();
  const texteDe=re=>{const c=bloc(ps,re);return c?c.map(p=>texteChamps(p.s)).join('\n'):null};
  const champs=champsDuModele(xml);
  // ligne « Immatriculation du véhicule : » sans champ dans certains modèles (ex. Zone herbeuse, personne physique) : remplie avec la plaque saisie
  if(!champs.includes('Plaque_DIV')&&ps.some(p=>RE_LIB_PLAQUE.test(p.t)))champs.push('Plaque_DIV');
- return {v:4,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs};
+ return {v:5,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs};
 }
 async function infosModele(buf){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);return infosDuXml(await zip.file('word/document.xml').async('string'));
