@@ -656,11 +656,12 @@ function modeles(){
     <div style="color:var(--muted);margin-top:6px">Gardée sur cet appareil uniquement. Jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu (« Apposer ma signature »).</div></div></div>
   <div class="lbl">Mes modèles Word</div>
   <div class="note n-info">Chargez ici vos modèles de publipostage (.docx ou .docm, avec les champs «Nom», «Plaque»…). Ils restent <b>sur cet appareil</b> : rien n'est envoyé ni publié. Le Word du constat est produit à partir du modèle, sans modifier sa mise en page. Les macros des .docm ne sont jamais exécutées.</div>
-  <div class="lbl" style="margin-top:10px">Les modèles RGP / Environnement que j'ajoute sont pour :</div>${boutonsCible('data-impcible',S.impCible||'phys')}<div style="font-size:12px;color:var(--muted);margin:-4px 0 8px">Choisissez d'abord, puis ajoutez : les modèles « personne physique » et « entreprise » peuvent porter le même nom. Sans effet pour le stationnement.</div><label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles ${esc(LIB_CIBLE[S.impCible||'phys'].toLowerCase())}</label><input type="file" id="modf" accept=".docx,.docm,.doc" multiple style="display:none">
+  ${RC.rgpEnv?'<div style="font-size:12px;color:var(--muted);margin:8px 0">Pour le RGP et l\'Environnement, ajoutez les modèles dans leur section plus bas (personne physique ou entreprise).</div>':''}<label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm,.doc" multiple style="display:none">
   ${['statio','rgp','env',''].map(mt=>{const ms=MODELES.filter(m=>m.mat===mt);if(!mt&&!ms.length)return '';
    const infs=mt?parInf(mt):[];
    return `<details class="card" style="margin-bottom:10px;border-left:5px solid ${mt?MAT[mt].ac:'var(--border)'}" ${ms.length||mt==='statio'?'open':''}><summary class="lbl" style="cursor:pointer">${mt?esc(MAT[mt].nom):'À classer'} · ${ms.length} modèle(s)</summary>
     ${mt&&mt!=='statio'?`<div class="note n-info" style="margin-top:6px">L'infraction et la situation sont lues dans le nom du fichier : corrigez-les si besoin. L'article et les textes types viennent du modèle.${mt==='env'?' Modèles au format .doc : ouvrez-les dans Word et « Enregistrer sous » .docx.':''}</div>`:''}
+    ${mt&&mt!=='statio'&&RC.rgpEnv?`<div class="lbl" style="margin-top:8px">Ajouter des modèles :</div><div style="display:flex;gap:6px;margin-top:4px">${['phys','ent'].map(k=>`<label class="fill" for="modf_${k}_${mt}" style="flex:1;display:flex;align-items:center;justify-content:center;border-color:var(--blue);color:var(--blue);padding:10px 6px">+ ${LIB_CIBLE[k]}</label><input type="file" id="modf_${k}_${mt}" accept=".docx,.docm,.doc" multiple style="display:none">`).join('')}</div>`:''}
     ${!mt?`<div class="note n-info" style="margin-top:6px">Choisissez la matière de chaque modèle, puis son infraction.</div>`:''}
     ${ms.map(m=>`<div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;word-break:break-word"><b>${esc(m.nom)}</b></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delmod="${esc(m.cle)}" aria-label="Retirer le modèle">✕</button></div>
      <div class="row" style="margin-top:6px"><div class="f" style="flex:0 0 30%"><label for="mt_${esc(m.cle)}">Matière</label><select id="mt_${esc(m.cle)}" data-modmat="${esc(m.cle)}"><option value="">— à classer —</option>${['statio','rgp','env'].map(x=>`<option value="${x}" ${m.mat===x?'selected':''}>${({statio:'Statio',rgp:'RGP',env:'Env.'})[x]}</option>`).join('')}</select></div>
@@ -1446,7 +1447,6 @@ document.addEventListener('click',e=>{
  if(t.dataset.mat){const nd=blank(t.dataset.mat);if(nd.mat!=='statio')return go('cible',{d:nd,step:0,geo:null});journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
  if(t.dataset.cible){S.d.cible=t.dataset.cible;journal('constat_cree',S.d,{depuis_signalement:!!S.d.depuisSignalement});return go('wizard',{step:0,geo:null})}
  if(t.dataset.cible2){if((S.d.cible||'phys')!==t.dataset.cible2){S.d.cible=t.dataset.cible2;S.d.type='';S.d.modele='';S.d.conf={}}return go('infraction')}
- if(t.dataset.impcible){S.impCible=t.dataset.impcible;return render()}
  if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.modele='';S.d.conf={};
   // second passage : rappel automatique 10 min après la photo principale (Martin, 18/12)
   if(estP2(S.d)&&!S.d.heure2&&!rappelDe(S.d.id)){const due=planifierRappel(S.d);setTimeout(()=>toast(`Second passage : rappel à ${hm(due)}`),50)}
@@ -1526,13 +1526,14 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='sigf'){const f=e.target.files[0];if(!f)return;
   try{const n=await signatureNette(f);await AppSacWord.Stock.poser('photos',uid+'|signature',{data:await n.blob.arrayBuffer(),type:'image/png',w:n.w,h:n.h});await chargerSignature();render();toast('Signature enregistrée sur cet appareil')}catch(err){toast('Signature non enregistrée')}
   return}
- if(e.target.id==='modf'||e.target.id==='modf2'){
+ const mSec=/^modf_(phys|ent)_(rgp|env)$/.exec(e.target.id||'');
+ if(e.target.id==='modf'||e.target.id==='modf2'||mSec){
   let ok=0;const refus=[];
   for(const f of [...e.target.files]){
    if(/\.doc$/i.test(f.name)){refus.push(`${f.name} : ancien format Word (.doc). Ouvrez-le dans Word puis « Enregistrer sous » au format .docx, sans rien changer d'autre.`);continue}
    try{const buf=await f.arrayBuffer();await AppSacWord.analyser(buf);const info=await AppSacWord.infosModele(buf);const type=devinerType(f.name);
-    const cib=type?'phys':(e.target.id==='modf2'?(S.d&&S.d.cible)||'phys':S.impCible||'phys');
-    await AppSacWord.Stock.poser('modeles',cleStock(f.name,cib),Object.assign({nom:f.name,type,cible:cib,data:buf,ajoute:Date.now(),info,mat:type?'statio':info.mat||''},familleVariante(f.name)));ok++}
+    const cib=type?'phys':mSec?mSec[1]:e.target.id==='modf2'?(S.d&&S.d.cible)||'phys':'phys';
+    await AppSacWord.Stock.poser('modeles',cleStock(f.name,cib),Object.assign({nom:f.name,type,cible:cib,data:buf,ajoute:Date.now(),info,mat:type?'statio':info.mat||(mSec?mSec[2]:'')},familleVariante(f.name)));ok++}
    catch(err){refus.push(`${f.name} : ${err.message||err}`)}
   }
   await chargerModeles();render();
