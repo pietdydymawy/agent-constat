@@ -264,3 +264,9 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 - Problème : un brouillon dont le Word avait été téléchargé n'offrait pas « Erreur / test » (le numéro était gardé par sécurité). Désormais le bouton apparaît aussi dans ce cas, libellé « C'était un test : supprimer et libérer le n° … », avec un avertissement (risque de numéro attribué deux fois si le Word est réellement parti).
 - Un numéro saisi à la main (différent de celui donné par l'appli) n'est toujours pas libérable.
 - **Non testé** dans le navigateur (seulement `node --check`).
+
+## 28/12/2026 — Modèles « carton » : même base que le sac C ; paragraphe Ipalle automatique (demande de Piet)
+- Reconnaissance par la phrase d'ouverture du modèle (« le dépôt d'un carton non règlementaire… »), pas par le nom du fichier ; identique pour personne physique et entreprise.
+- Étape Dépôt : nombre de cartons (≥ 1), sacs conformes (facultatif, 0 par défaut), sacs non conformes, encombrants, documents (≥ 1, trouvé dans un carton ou un sac, position, endroit exact). Constatations adaptées, texte modifiable à la main (« Réappliquer mes relevés »).
+- Renseignements Ipalle : la rue des constatations, sa zone, le mois et les dates des collectes avant / après les faits sont écrits automatiquement dans le paragraphe (la modification manuelle est conservée ; le bloc « Calendrier Ipalle » et son bouton restent). Rien n'est changé si la rue est introuvable, partagée entre zones sans choix, ou la date absente. Formulations : J21 (à valider par la hiérarchie).
+- Test local (faux modèle, données fictives) : 3 cartons + 2 sacs conformes + 1 non conforme + encombrants + 2 documents ; 1 carton seul ; zone et dates écrites. **Non testé** : vrais modèles « Cartons », jours fériés / collectes déplacées, Word produit avec ce texte.
