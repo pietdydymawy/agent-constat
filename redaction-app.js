@@ -477,15 +477,18 @@ const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNais
 /* Mineurs (Piet, 28/12) : l'import capture / photo existe aussi pour chaque titulaire de l'autorité parentale (papa, maman). Les valeurs lues
  * vont dans les champs « autorité parentale » du modèle (champs supplémentaires), reconnus à leur nom (civilité, nom, prénom, naissance, registre national, adresse, localité). */
 const PAR_RE={papa:/papa|p[eè]re/i,maman:/maman|m[eè]re/i};
-const parDe=c=>{const n=normC(c);return PAR_RE.papa.test(n)?'papa':PAR_RE.maman.test(n)?'maman':''};
+/* Champs sans « Papa » / « Maman » dans leur nom (date de naissance, registre national) : sans chiffre final = papa, « 1 » final = maman (modèles de Piet). */
+const parDe=c=>{const n=normC(c);if(PAR_RE.papa.test(n))return'papa';if(PAR_RE.maman.test(n))return'maman';
+ const m=/(tit de laut|autorite parentale)(?: par)?\s*(\d*)\s*$/.exec(n);return m?(m[2]==='1'?'maman':m[2]===''?'papa':''):''};
 function roleParent(c){const n=normC(c);
- if(/civil/.test(n))return'pCiv';if(/naiss/.test(n))return'pNaiss';if(/registre|\brn\b|r n/.test(n))return'pRN';
+ if(/civil/.test(n))return'pCiv';if(/naiss/.test(n))return/\bjour\b/.test(n)?'pNaissJ':/\bmois\b/.test(n)?'pNaissM':/\bannee\b/.test(n)?'pNaissA':'pNaiss';if(/registre|\brn\b|r n/.test(n))return'pRN';
  if(/prenom/.test(n))return'pPrenom';if(/ville|localite|commune|code postal|\bcp\b/.test(n))return'pVille';if(/adresse|\brue\b/.test(n))return'pRue';if(/\bnom\b/.test(n))return'pNom';return''}
 const LIB_PAR=['pCiv','pNom','pPrenom','pNaiss','pRN','pRue','pNumA','pVille'];
 function appliquerImportParent(d,c,ks,grp,extras){
  const ex=Object.assign({},d.extra),val=k=>String(c[k]||'').trim();
  for(const f of extras.filter(x=>parDe(x)===grp)){const r=roleParent(f);if(!r)continue;
   let v='';if(r==='pRue'){if(ks.includes('pRue')||ks.includes('pNumA'))v=[ks.includes('pRue')?val('pRue'):'',ks.includes('pNumA')?val('pNumA'):''].filter(Boolean).join(' ')}
+  else if(/^pNaiss[JMA]$/.test(r)){if(ks.includes('pNaiss')){const [y,m,j]=val('pNaiss').split('-');v=r==='pNaissJ'?j:r==='pNaissM'?m:y}}
   else if(ks.includes(r))v=r==='pNaiss'?fr(val(r)):val(r);
   if(v)ex[f]=v}
  d.extra=ex;
@@ -843,7 +846,10 @@ function infraction(){
 // Consultation DIV (demande de Martin, 12/12) : simple lien, ouvert dans un nouvel onglet ; aucune connexion ni lecture automatique.
 const URL_DIV='https://div-rest.tournai.be/Login/Index?ReturnUrl=%2FHome';
 const CHAMPS_CONNUS=new Set(['Initial','Numéro','Année','Jour_texte_','Jour','Mois','Année1','Heures','Minutes','Ville_Village','Rue_','Numéro_de_maison_','Nom','Nom_2e_constatateur','Pluriel_phrase_1','Abs','Civilité_','Nom_Contrevenant_','Prénom_Contrevenant_','Jour__Date_de_naissance_Contrevenant_','Mois__Date_de_naissance_Contrevenant_','Année__Date_de_naissance_Contrevenant','Adresse_Contrevenant_et_du_TIT_De_lAu','Ville_Village_Contrevenant_et_du_TIT_','Registre_National_Contrevenant_','Plaque','Plaque_DIV','Voiture__Marque','à_prox__opposé_au_','N_Maison_','Paragraphe_1_','Cloture_PV']);
-const libChamp=c=>c.replace(/TIT_?De_?lAut_?Par_?_?/g,'autorité parentale ').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
+const libChamp=c=>{let l=c.replace(/TIT_?De_?lAut_?(?:Par_?_?)?\d*/gi,'autorité parentale ').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
+ l=l.replace(/(autorité parentale)\s*\d+/i,'$1');
+ if(/autorité parentale/i.test(l)&&!/papa|maman/i.test(l)){const g=typeof parDe==='function'?parDe(c):'';if(g)l+=' '+(g==='papa'?'Papa':'Maman')}
+ return l};
 function champPlaque(d){return `<div class="f"><label for="plaque">Immatriculation</label><div style="display:flex;gap:6px"><input type="text" id="plaque" data-k="plaque" value="${esc(plaqueD(d))}" placeholder="${d.plaqueBrut?'texte libre':'ex. 1-ABC-123'}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;flex:1;min-width:0">
    <button type="button" class="btn bs2" id="plaqmode" title="Basculer entre plaque mise en forme et texte brut" aria-pressed="${d.plaqueBrut?'true':'false'}" style="flex:0 0 auto;padding:0 12px">${d.plaqueBrut?'Brut':'Formaté'}</button></div>
    <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque,d.plaqueBrut)?'':PLAQ_WARN}</span></div>`}
@@ -977,7 +983,7 @@ function wizard(){
   <div class="f"><label for="megAttitude">Attitude générale du contrevenant</label><input type="text" id="megAttitude" data-k="megAttitude" list="attitudes" value="${esc(d.megAttitude)}" placeholder="ex. calme et coopérant"><datalist id="attitudes">${['calme et coopérant','poli','indifférent','conteste les faits','agressif verbalement','refuse de collaborer'].map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
   <div class="f"><label for="megDiscussion">Faits marquants de la discussion</label><textarea id="megDiscussion" data-k="megDiscussion" rows="4" placeholder="Propos tenus, explications données, réaction…">${esc(d.megDiscussion)}</textarea></div>`;
  }else if(nom==='Personne'&&i.modele){
-  const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c));
+  const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c)),vus=new Set();
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   <a class="fill" href="${esc(URL_DIV)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);text-decoration:none">Ouvrir la DIV (nouvel onglet)</a>
   <a class="fill" href="${esc(URL_BCE)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);text-decoration:none">Ouvrir la BCE (entreprises, nouvel onglet)</a>
@@ -990,7 +996,7 @@ function wizard(){
   <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
   ${estEntreprise(d)?'':`<div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>`}
   ${estEntreprise(d)?'':champsBce(d)}
-  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${['papa','maman'].filter(g=>extras.some(c=>parDe(c)===g)).map(g=>`<button class="fill" data-impgrp="${g}" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture ou une photo : ${g==='papa'?'papa':'maman'}</button>`).join('')}${extras.map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'';return `<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
+  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${extras.map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'',gp=parDe(c),bt=gp&&!vus.has(gp)?(vus.add(gp),`<button class="fill" data-impgrp="${gp}" style="border-color:var(--blue);color:var(--blue);margin-top:10px">Importer depuis une capture ou une photo : ${gp==='papa'?'papa':'maman'}</button>`):'';return `${bt}<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
  }else if(nom==='Personne'){
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   ${boutonImport()}
