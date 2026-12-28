@@ -330,10 +330,12 @@ const BAV_RE=/(le\s+dépôt\s+)(?:de\s+|d[’'])(.+?)(\s+sur\s+le\s+domaine\s+pu
 const CIM_RE=/(la\s+présence\s+)(?:de\s+|d[’'])(.+?)(\s+au\s+sein\s+du\s+container)/i;
 /* Modèles « poubelle publique » (« …le dépôt d'un sac au sein d'une poubelle publique. Un document personnel a été retrouvé dans le dépôt. ») : même formulaire que le BAV simple (Piet, 28/12). */
 const PUB_RE=/(le\s+dépôt\s+)(?:de\s+|d[’'])(.+?)(\s+au\s+sein\s+d[’']une\s+poubelle\s+publique)/i;
-const kindDeTexte=t=>SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':CAM_RE.test(t)?'cam':(BAV_RE.test(t)&&DOC_SAC_RE.test(t)&&/bulle\s+à\s+verre/i.test(t))?'bav':(CIM_RE.test(t)&&DOC_SAC_RE.test(t))?'cim':(PUB_RE.test(t)&&DOC_SAC_RE.test(t))?'pub':'';
+/* Modèles « sac non règlementaire » (« …le dépôt d’un sac non règlementaire. Un document personnel au nom d’un ancien locataire a été retrouvé dans le dépôt. Raison pour laquelle… ») : même formulaire que le BAV simple (Piet, 28/12). */
+const SNC_RE=/(le\s+dépôt\s+)d[’'](un\s+sac\s+non\s+r[èée]gl?ementaire)()(?=\s*[.,]|\s+par\s+rapport|\s+sur\s|\s+au\s)/i;
+const kindDeTexte=t=>SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':CAM_RE.test(t)?'cam':(BAV_RE.test(t)&&DOC_SAC_RE.test(t)&&/bulle\s+à\s+verre/i.test(t))?'bav':(CIM_RE.test(t)&&DOC_SAC_RE.test(t))?'cim':(PUB_RE.test(t)&&DOC_SAC_RE.test(t))?'pub':(SNC_RE.test(t)&&DOC_SAC_RE.test(t))?'snc':'';
 const kindDepot=d=>{if(d.mat==='statio'||estMegot(d))return '';return kindDeTexte(d.constatBase||d.constatModele||'')};
-const estSacC=d=>{const k=kindDepot(d);return k==='sac'||k==='carton'||k==='bav'||k==='cim'||k==='pub'}; // « sac C », « carton » ou « BAV simple » : formulaire commun
-const estBav=d=>{const k=kindDepot(d);return k==='bav'||k==='cim'||k==='pub'}; // BAV simple et cimetière : même formulaire
+const estSacC=d=>{const k=kindDepot(d);return k==='sac'||k==='carton'||k==='bav'||k==='cim'||k==='pub'||k==='snc'}; // « sac C », « carton » ou « BAV simple » : formulaire commun
+const estBav=d=>{const k=kindDepot(d);return k==='bav'||k==='cim'||k==='pub'||k==='snc'}; // BAV simple et cimetière : même formulaire
 const estCim=d=>kindDepot(d)==='cim';
 const estCam=d=>kindDepot(d)==='cam';
 const estCarton=d=>kindDepot(d)==='carton';
@@ -816,7 +818,7 @@ const infD=d=>infDe(d.type,d.modele);
 const famillesDe=(mat,cible)=>{const g={};MODELES.filter(m=>m.mat===mat&&(!cible||cibOf(m)===cible)).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
 function choisirModele(m){
  const d=S.d;S.cherche='';d.type=cleType(m);d.cible=cibOf(m);d.modele=m.cle;d.conf={};
- d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';{const kd=kindDeTexte(d.constatBase);d.nbCarton=(kd==='bav'||kd==='cim'||kd==='pub')?'0':'1';d.nbSacC=(kd==='carton'||kd==='bav'||kd==='cim'||kd==='pub')?'0':'1'}d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
+ d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';{const kd=kindDeTexte(d.constatBase);d.nbCarton=(kd==='bav'||kd==='cim'||kd==='pub'||kd==='snc')?'0':'1';d.nbSacC=(kd==='carton'||kd==='bav'||kd==='cim'||kd==='pub'||kd==='snc')?'0':'1';d.nbSacNC=kd==='snc'?'1':'0'}d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
  go('wizard',{step:1});
 }
 function variante(){
@@ -1350,7 +1352,7 @@ const docsDe=d=>Array.isArray(d.docs)&&d.docs.length?d.docs:[{type:'',sac:'',pos
  * encombrants, nombre de documents et où chacun a été trouvé). Formulations proposées par Claude, validées par Piet le 28/12/2026,
  * à valider par la hiérarchie (docs/REFERENTIEL_JURIDIQUE.md). Le reste du modèle n'est pas touché. */
 function adapterSacC(base,d){
- const sacM=SAC_C_RE.exec(base||''),carM=sacM?null:CARTON_RE.exec(base||''),bavM=(sacM||carM)?null:(BAV_RE.exec(base||'')||CIM_RE.exec(base||'')||PUB_RE.exec(base||''));const cim=!!bavM&&!BAV_RE.test(base||'')&&CIM_RE.test(base||''),pub=!!bavM&&!BAV_RE.test(base||'')&&!CIM_RE.test(base||'')&&PUB_RE.test(base||'');if(!sacM&&!carM&&!bavM)return null;
+ const kd=kindDeTexte(base||''),sacM=kd==='sac'?SAC_C_RE.exec(base||''):null,carM=kd==='carton'?CARTON_RE.exec(base||''):null,RE_B=({bav:BAV_RE,cim:CIM_RE,pub:PUB_RE,snc:SNC_RE})[kd],bavM=RE_B?RE_B.exec(base||''):null;const cim=kd==='cim',pub=kd==='pub',snc=kd==='snc';if(!sacM&&!carM&&!bavM)return null;
  const car=!!carM,nNC=nbPos(d.nbSacNC),docs=docsDe(d),n=docs.length,mot=sacM?sacM[1]:'règlementaire';
  let out=base;
  const bavPh=[];
@@ -1359,7 +1361,7 @@ function adapterSacC(base,d){
   if(nS>0)it.push(cim?`${nbMot(nS)} sac${nS>1?'s':''} conforme${nS>1?'s':''}`:`${nbMot(nS)} sac${nS>1?'s':''} règlementaire${nS>1?'s':''} « Ville de Tournai »`);
   if(nNC>0)it.push(cim?`${nbMot(nNC)} sac${nNC>1?'s':''} non conforme${nNC>1?'s':''}`:`${nbMot(nNC)} sac${nNC>1?'s':''} non règlementaire${nNC>1?'s':''}`);
   if(nK>0)it.push(`${nbMot(nK)} carton${nK>1?'s':''}`);
-  if(it.length){const L=it.map(de);const liste=L.length>1?L.slice(0,-1).join(', ')+' et '+L[L.length-1]:L[0];out=out.replace(cim?CIM_RE:pub?PUB_RE:BAV_RE,(x,a,o,b)=>a+liste+b)}
+  if(it.length){const L=it.map(de);const liste=L.length>1?L.slice(0,-1).join(', ')+' et '+L[L.length-1]:L[0];out=out.replace(RE_B,(x,a,o,b)=>a+liste+b)}
  }else if(car){
   const nK=nbPos(d.nbCarton)||1,nS=nbPos(d.nbSacC),pl=nK>1;
   if(pl)out=out.replace(CARTON_RE,(x,nr)=>`le dépôt de ${nbMot(nK)} cartons${nr?' non '+(/règle/i.test(nr)?'règlementaires':'réglementaires'):''}`);
@@ -1383,7 +1385,7 @@ function adapterSacC(base,d){
  });
  const apres=ph.join(' ');
  if(DOC_SAC_RE.test(out))return out.replace(DOC_SAC_RE,()=>apres);
- const i=out.search(bavM?(cim?CIM_RE:pub?PUB_RE:BAV_RE):car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
+ const i=out.search(bavM?RE_B:car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
  return fin<0?(out.trim()+' '+apres):out.slice(0,fin+1)+' '+apres+out.slice(fin+1);
 }
 /* BAV caméra : « une personne déposait un sac » devient « trois sacs », « un matelas » ou « trois sacs ainsi que un matelas » selon les relevés. */
