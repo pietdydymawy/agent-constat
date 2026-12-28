@@ -328,10 +328,12 @@ const CAM_RE=/qu[’']une\s+personne\s+déposait\s+(.+?)\s+sur\s+le\s+domaine\s+
 const BAV_RE=/(le\s+dépôt\s+)(?:de\s+|d[’'])(.+?)(\s+sur\s+le\s+domaine\s+public)/i;
 /* Modèles « cimetière » (« …nous avons constaté la présence de plusieurs sacs non conformes au sein du container en question. Un document personnel a été retrouvé dans le dépôt. ») : même logique que le BAV simple (Piet, 28/12). */
 const CIM_RE=/(la\s+présence\s+)(?:de\s+|d[’'])(.+?)(\s+au\s+sein\s+du\s+container)/i;
-const kindDeTexte=t=>SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':CAM_RE.test(t)?'cam':(BAV_RE.test(t)&&DOC_SAC_RE.test(t)&&/bulle\s+à\s+verre/i.test(t))?'bav':(CIM_RE.test(t)&&DOC_SAC_RE.test(t))?'cim':'';
+/* Modèles « poubelle publique » (« …le dépôt d'un sac au sein d'une poubelle publique. Un document personnel a été retrouvé dans le dépôt. ») : même formulaire que le BAV simple (Piet, 28/12). */
+const PUB_RE=/(le\s+dépôt\s+)(?:de\s+|d[’'])(.+?)(\s+au\s+sein\s+d[’']une\s+poubelle\s+publique)/i;
+const kindDeTexte=t=>SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':CAM_RE.test(t)?'cam':(BAV_RE.test(t)&&DOC_SAC_RE.test(t)&&/bulle\s+à\s+verre/i.test(t))?'bav':(CIM_RE.test(t)&&DOC_SAC_RE.test(t))?'cim':(PUB_RE.test(t)&&DOC_SAC_RE.test(t))?'pub':'';
 const kindDepot=d=>{if(d.mat==='statio'||estMegot(d))return '';return kindDeTexte(d.constatBase||d.constatModele||'')};
-const estSacC=d=>{const k=kindDepot(d);return k==='sac'||k==='carton'||k==='bav'||k==='cim'}; // « sac C », « carton » ou « BAV simple » : formulaire commun
-const estBav=d=>{const k=kindDepot(d);return k==='bav'||k==='cim'}; // BAV simple et cimetière : même formulaire
+const estSacC=d=>{const k=kindDepot(d);return k==='sac'||k==='carton'||k==='bav'||k==='cim'||k==='pub'}; // « sac C », « carton » ou « BAV simple » : formulaire commun
+const estBav=d=>{const k=kindDepot(d);return k==='bav'||k==='cim'||k==='pub'}; // BAV simple et cimetière : même formulaire
 const estCim=d=>kindDepot(d)==='cim';
 const estCam=d=>kindDepot(d)==='cam';
 const estCarton=d=>kindDepot(d)==='carton';
@@ -814,7 +816,7 @@ const infD=d=>infDe(d.type,d.modele);
 const famillesDe=(mat,cible)=>{const g={};MODELES.filter(m=>m.mat===mat&&(!cible||cibOf(m)===cible)).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
 function choisirModele(m){
  const d=S.d;S.cherche='';d.type=cleType(m);d.cible=cibOf(m);d.modele=m.cle;d.conf={};
- d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';{const kd=kindDeTexte(d.constatBase);d.nbCarton=(kd==='bav'||kd==='cim')?'0':'1';d.nbSacC=(kd==='carton'||kd==='bav'||kd==='cim')?'0':'1'}d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
+ d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';{const kd=kindDeTexte(d.constatBase);d.nbCarton=(kd==='bav'||kd==='cim'||kd==='pub')?'0':'1';d.nbSacC=(kd==='carton'||kd==='bav'||kd==='cim'||kd==='pub')?'0':'1'}d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
  go('wizard',{step:1});
 }
 function variante(){
@@ -921,6 +923,7 @@ function adapterRens(base,d){
  if(A&&A.concerneIpalle(base)){const x=adapterIpalle(base,d);if(x!=null){t=x;fait=true}}
  else if(d.date&&RE_RAMASS.test(base||'')){const {avant,apres}=vendrediAutour(d.date);t=base.replace(RE_RAMASS,(x,a,j1,n1,m1,b)=>`${a}vendredi ${dateLongue(avant)}${b}vendredi ${dateLongue(apres)}`);fait=true}
  if(estCam(d)&&RE_PLAQUE_RENS.test(t)){const pl=plaqueD(d);t=t.replace(RE_PLAQUE_RENS,(x,a,b,c)=>a+(pl||'…')+c);fait=true}
+ if(/\b(?:monsieur|madame)\s+X\b/i.test(t)){t=adapterOccupe(t,d);fait=true}
  if(kindDepot(d)==='bav'&&RE_RENS_DOCS.test(t)){t=t.replace(RE_RENS_DOCS,'').trim();fait=true}
  return fait?t:null;
 }
@@ -1042,7 +1045,7 @@ function wizard(){
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
   ${texteReleves(d)?`<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter à la fin des constatations</button></div>`:''}
-  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${d.rensAdapte?(d.rensMain?`<div class="note n-warn">Vous avez modifié ce paragraphe à la main : les dates de ramassage ne sont plus mises à jour. <button class="hbtn" id="reapprens" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Recalculer les dates (écrase mes modifications)</button></div>`:(kindDepot(d)==='bav'&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La phrase sur les documents retrouvés (ancien dossier) a été retirée : seul reste « dépôts récurrents à cet endroit ».</div>':estCam(d)&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La plaque du véhicule est reprise de votre saisie (étape Dépôt) : vérifiez-la.</div>':d.rensIpalle?'<div class="note n-info">Rue, zone et dates repris du calendrier Ipalle d\'après la rue et la date des faits ('+esc(fr(d.date))+') : vérifiez-les.</div>':'<div class="note n-info">Ramassage à Tournai : le vendredi. Les deux dates sont calculées d\'après la date des faits ('+esc(fr(d.date))+') : vérifiez-les (jour férié, ramassage déplacé…).</div>')):''}${blocIpalle(d)}`:''}
+  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${d.rensAdapte?(d.rensMain?`<div class="note n-warn">Vous avez modifié ce paragraphe à la main : les dates de ramassage ne sont plus mises à jour. <button class="hbtn" id="reapprens" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Recalculer les dates (écrase mes modifications)</button></div>`:(/\b(?:monsieur|madame)\s+X\b/i.test(d.rensBase||'')?'<div class="note n-info">Le nom (monsieur / madame) est repris de la personne identifiée saisie à l\'étape Personne : vérifiez-le.</div>':kindDepot(d)==='bav'&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La phrase sur les documents retrouvés (ancien dossier) a été retirée : seul reste « dépôts récurrents à cet endroit ».</div>':estCam(d)&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La plaque du véhicule est reprise de votre saisie (étape Dépôt) : vérifiez-la.</div>':d.rensIpalle?'<div class="note n-info">Rue, zone et dates repris du calendrier Ipalle d\'après la rue et la date des faits ('+esc(fr(d.date))+') : vérifiez-les.</div>':'<div class="note n-info">Ramassage à Tournai : le vendredi. Les deux dates sont calculées d\'après la date des faits ('+esc(fr(d.date))+') : vérifiez-les (jour férié, ramassage déplacé…).</div>')):''}${blocIpalle(d)}`:''}
   ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
  }else if(nom==='Constatations'){
   if(i.statut==='a_integrer'){
@@ -1347,7 +1350,7 @@ const docsDe=d=>Array.isArray(d.docs)&&d.docs.length?d.docs:[{type:'',sac:'',pos
  * encombrants, nombre de documents et où chacun a été trouvé). Formulations proposées par Claude, validées par Piet le 28/12/2026,
  * à valider par la hiérarchie (docs/REFERENTIEL_JURIDIQUE.md). Le reste du modèle n'est pas touché. */
 function adapterSacC(base,d){
- const sacM=SAC_C_RE.exec(base||''),carM=sacM?null:CARTON_RE.exec(base||''),bavM=(sacM||carM)?null:(BAV_RE.exec(base||'')||CIM_RE.exec(base||''));const cim=!!bavM&&!BAV_RE.test(base||'')&&CIM_RE.test(base||'');if(!sacM&&!carM&&!bavM)return null;
+ const sacM=SAC_C_RE.exec(base||''),carM=sacM?null:CARTON_RE.exec(base||''),bavM=(sacM||carM)?null:(BAV_RE.exec(base||'')||CIM_RE.exec(base||'')||PUB_RE.exec(base||''));const cim=!!bavM&&!BAV_RE.test(base||'')&&CIM_RE.test(base||''),pub=!!bavM&&!BAV_RE.test(base||'')&&!CIM_RE.test(base||'')&&PUB_RE.test(base||'');if(!sacM&&!carM&&!bavM)return null;
  const car=!!carM,nNC=nbPos(d.nbSacNC),docs=docsDe(d),n=docs.length,mot=sacM?sacM[1]:'règlementaire';
  let out=base;
  const bavPh=[];
@@ -1356,7 +1359,7 @@ function adapterSacC(base,d){
   if(nS>0)it.push(cim?`${nbMot(nS)} sac${nS>1?'s':''} conforme${nS>1?'s':''}`:`${nbMot(nS)} sac${nS>1?'s':''} règlementaire${nS>1?'s':''} « Ville de Tournai »`);
   if(nNC>0)it.push(cim?`${nbMot(nNC)} sac${nNC>1?'s':''} non conforme${nNC>1?'s':''}`:`${nbMot(nNC)} sac${nNC>1?'s':''} non règlementaire${nNC>1?'s':''}`);
   if(nK>0)it.push(`${nbMot(nK)} carton${nK>1?'s':''}`);
-  if(it.length){const L=it.map(de);const liste=L.length>1?L.slice(0,-1).join(', ')+' et '+L[L.length-1]:L[0];out=out.replace(cim?CIM_RE:BAV_RE,(x,a,o,b)=>a+liste+b)}
+  if(it.length){const L=it.map(de);const liste=L.length>1?L.slice(0,-1).join(', ')+' et '+L[L.length-1]:L[0];out=out.replace(cim?CIM_RE:pub?PUB_RE:BAV_RE,(x,a,o,b)=>a+liste+b)}
  }else if(car){
   const nK=nbPos(d.nbCarton)||1,nS=nbPos(d.nbSacC),pl=nK>1;
   if(pl)out=out.replace(CARTON_RE,(x,nr)=>`le dépôt de ${nbMot(nK)} cartons${nr?' non '+(/règle/i.test(nr)?'règlementaires':'réglementaires'):''}`);
@@ -1380,7 +1383,7 @@ function adapterSacC(base,d){
  });
  const apres=ph.join(' ');
  if(DOC_SAC_RE.test(out))return out.replace(DOC_SAC_RE,()=>apres);
- const i=out.search(bavM?(cim?CIM_RE:BAV_RE):car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
+ const i=out.search(bavM?(cim?CIM_RE:pub?PUB_RE:BAV_RE):car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
  return fin<0?(out.trim()+' '+apres):out.slice(0,fin+1)+' '+apres+out.slice(fin+1);
 }
 /* BAV caméra : « une personne déposait un sac » devient « trois sacs », « un matelas » ou « trois sacs ainsi que un matelas » selon les relevés. */
@@ -1401,7 +1404,7 @@ function adapterOccupe(t,d){
  if(!RE_OCCUPE.test(t||'')&&!RE_MX.test(t||'')&&!RE_DEPUIS.test(t||''))return t;
  RE_MX.lastIndex=0;
  const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame',nm=estEntreprise(d)?(nomEntreprise(d)||String(d.pNom||'').trim()||'…'):(String(d.pNom||'').trim()||'…');
- t=t.replace(RE_MX,()=>estEntreprise(d)?nm:`${civ} ${nm}`).replace(RE_DEPUIS,(x,a)=>a+(d.pDepuis?dateLongue(new Date(+d.pDepuis.slice(0,4),+d.pDepuis.slice(5,7)-1,+d.pDepuis.slice(8,10))):'…'));
+ t=t.replace(RE_MX,m=>{if(estEntreprise(d))return nm;const c=/^M/.test(m)?civ.charAt(0).toUpperCase()+civ.slice(1):civ;return `${c} ${nm}`}).replace(RE_DEPUIS,(x,a)=>a+(d.pDepuis?dateLongue(new Date(+d.pDepuis.slice(0,4),+d.pDepuis.slice(5,7)-1,+d.pDepuis.slice(8,10))):'…'));
  return t.replace(RE_OCCUPE,(x,a,lead,sp,nom)=>{
   if(estEntreprise(d))return a+lead+sp+(nomEntreprise(d)||String(d.pNom||'').trim()||'…');
   const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame';
