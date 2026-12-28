@@ -1184,7 +1184,7 @@ const V=(v,miss)=>v?`<span class="v">${esc(v)}</span>`:`<span class="x">${miss}<
 function agentsPhrase(d){return d.agent2?'agents constatateurs communaux légalement désignés':'agent constatateur communal légalement désigné'}
 function constatTexte(d){
  const i=infD(d)||{},libre=i.statut==='a_integrer';
- if(i.modele)return d.constatModele||'';
+ if(i.modele)return coupeMesures(d.constatModele||'');
  const c=libre?(d.constatLibre||''):(i.choix?String(i.constat).replace('{choix}',(d.choix||{})[i.choix.k]||'…'):(i.constat||''));
  return [i.intro||'Aux jour, heure et adresse mentionnés supra, en service sur notre territoire,',i.verbe||'avons constaté',c,phraseP2(d),confTxt(d),d.complement||''].filter(Boolean).join(' ');
 }
@@ -1430,7 +1430,11 @@ function adapterOccupe(t,d){
 const adapteConstat=d=>estSacC(d)||estCam(d)||RE_OCCUPE.test(d.constatBase||'')||/\b(?:monsieur|madame)\s+X\b/i.test(d.constatBase||'')||RE_DEPUIS.test(d.constatBase||'');
 function adapterDepot(base,d){const t=(estSacC(d)||estCam(d))?adapterDepot0(base,d):base;return t==null?null:adapterOccupe(t,d)}
 /* Met le texte à jour tant que l'agent ne l'a pas modifié à la main ; sinon il garde la main (bouton « Réappliquer »). */
+/* Anciens brouillons : la rubrique « Mesures prises » du modèle (titre + texte) avait été lue comme faisant partie des constatations. Elle reste dans son cadre du Word : retirée du texte des constatations. */
+const RE_MES_DOUBLON=/\r?\n[ \t]*Mesures\s+prises[ \t]*(?:\r?\n[\s\S]*)?$/i;
+const coupeMesures=t=>RE_MES_DOUBLON.test(t||'')?String(t).replace(RE_MES_DOUBLON,'').trimEnd():t;
 function majConstatSacC(d){
+ if(d.mat==='env'||estMegot(d)||RE_MES_DOUBLON.test(d.constatModele||'')){['constatModele','constatBase','constatAuto'].forEach(k=>{if(d[k])d[k]=coupeMesures(d[k])})}
  if(!d.constatBase)d.constatBase=d.constatModele||'';
  if(!adapteConstat(d))return;
  const nv=adapterDepot(d.constatBase,d);if(nv==null)return;

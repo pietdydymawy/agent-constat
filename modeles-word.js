@@ -258,7 +258,8 @@ function ajouterSignature(xml,rels,ct,zip,sig){
  const ligne=ps.find(p=>/Agent constatateur/i.test(p.t))||ps[0]||dont;if(!ligne)return {xml,rels,ct,ok:false};
  const r=poserImage(zip,rels,ct,'rIdAppsacSignature','appsac-signature',sig);
  const [cx,cy]=ajuste(sig.w,sig.h,2400000,660323);
- const par=`<w:p><w:pPr><w:jc w:val="both"/></w:pPr>${imageInline('rIdAppsacSignature',cx,cy,0,'Signature')}</w:p>`;
+ const tb=tabsDeTete(ligne.s),pp=(ligne.s.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)||[''])[0]; // modèles à nom décalé par tabulations : l'image suit le même décalage
+ const par=tb&&pp&&!/sectPr/.test(pp)?`<w:p>${pp}<w:r>${tb}</w:r>${imageInline('rIdAppsacSignature',cx,cy,0,'Signature')}</w:p>`:`<w:p><w:pPr><w:jc w:val="both"/></w:pPr>${imageInline('rIdAppsacSignature',cx,cy,0,'Signature')}</w:p>`;
  const at=ligne.i+ligne.s.length;
  return {xml:xml.slice(0,at)+par+xml.slice(at),rels:r.rels,ct:r.ct,ok:true};
 }
@@ -449,6 +450,14 @@ function phraseAgents(xml,phrase){
   return m?[[m.index+1+m[1].length,0,phrase+' ']]:[];
  })+xml.slice(nous.i+nous.s.length);
 }
+/* Tabulations placées en tête de la dernière ligne d'un paragraphe (cadre de signature des modèles environnement : « Agent Constatateur … » est décalé par des tabulations, pas par un retrait de paragraphe). */
+function tabsDeTete(para){
+ const i=para.lastIndexOf('<w:br');const seg=i>=0?para.slice(i):para;
+ const j=seg.search(/<w:t[\s>][^<]*[^\s<]/);const avant=j>=0?seg.slice(0,j):seg;
+ let out='';for(const m of avant.matchAll(/<w:tab\/>|<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g))out+=m[1]===undefined?'<w:tab/>':(m[1]?`<w:t xml:space="preserve">${m[1]}</w:t>`:'');
+ const pre=j>=0?(/^<w:t(?:\s[^>]*)?>(\s+)/.exec(seg.slice(j))||[])[1]:'';
+ return out+(pre?`<w:t xml:space="preserve">${pre}</w:t>`:'');
+}
 function deuxAgents(xml,nom,nom2){
  if(!nom2)return xml;
  const ps=paragraphes(xml);
@@ -472,7 +481,8 @@ function deuxAgents(xml,nom,nom2){
    const point=/\.\s*$/.test(lp.t);
    let q=lp.s;
    if(point){let vu=false;const ts=[...q.matchAll(RE_WT)];const last=ts.reverse().find(m=>/\.\s*$/.test(decode(m[2])));if(last){q=q.slice(0,last.index)+last[1]+xmlEsc(decode(last[2]).replace(/\.\s*$/,''))+last[3]+q.slice(last.index+last[0].length)}}
-   const ajout=`<w:r>${rPr}<w:t xml:space="preserve"> et ${xmlEsc(nom2)} absent à la clôture${point?'.':''}</w:t></w:r>`;
+   const tb=tabsDeTete(lp.s); // décalage par tabulations : « et X absent à la clôture » va à la ligne, sous le nom, à la même position
+   const ajout=tb?`<w:r>${rPr}<w:br/>${tb}<w:t xml:space="preserve">et ${xmlEsc(nom2)} absent à la clôture${point?'.':''}</w:t></w:r>`:`<w:r>${rPr}<w:t xml:space="preserve"> et ${xmlEsc(nom2)} absent à la clôture${point?'.':''}</w:t></w:r>`;
    q=q.replace(/<\/w:p>$/,ajout+'</w:p>');
    xml=xml.slice(0,lp.i)+q+xml.slice(lp.i+lp.s.length);
   }
@@ -631,6 +641,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{espaceMoisAnnee,remonterConstatations,deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes,remplacerBloc}};
+const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{espaceMoisAnnee,remonterConstatations,deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes,remplacerBloc,tabsDeTete,deuxAgents}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);
