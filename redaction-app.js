@@ -856,12 +856,15 @@ function adapterIpalle(base,d){
  return A.ajusterTexte(base,optsIpalle(d,r)).texte;
 }
 /* BAV caméra : la plaque écrite dans « La plaque du véhicule en question est la suivante : … » est celle saisie par l'agent (jamais celle d'un ancien dossier). */
+/* BAV simple : la phrase « Les documents ont été retrouvés dans trois sacs différents (sur la droite de la photo). » vient d'un ancien dossier : retirée, il ne reste que « les dépôts sont récurrents à cet endroit » (Piet, 28/12). */
+const RE_RENS_DOCS=/\s*Les\s+documents?\s+ont\s+été\s+retrouvés\s+dans[^.]*\./i;
 const RE_PLAQUE_RENS=/(plaque\s+du\s+v[ée]hicule[^:.]*:\s*)([^\s.][^.]*?)(\.)/i;
 function adapterRens(base,d){
  const A=IP();let t=base||'',fait=false;
  if(A&&A.concerneIpalle(base)){const x=adapterIpalle(base,d);if(x!=null){t=x;fait=true}}
  else if(d.date&&RE_RAMASS.test(base||'')){const {avant,apres}=vendrediAutour(d.date);t=base.replace(RE_RAMASS,(x,a,j1,n1,m1,b)=>`${a}vendredi ${dateLongue(avant)}${b}vendredi ${dateLongue(apres)}`);fait=true}
  if(estCam(d)&&RE_PLAQUE_RENS.test(t)){const pl=plaqueD(d);t=t.replace(RE_PLAQUE_RENS,(x,a,b,c)=>a+(pl||'…')+c);fait=true}
+ if(estBav(d)&&RE_RENS_DOCS.test(t)){t=t.replace(RE_RENS_DOCS,'').trim();fait=true}
  return fait?t:null;
 }
 function majRens(d){
@@ -981,7 +984,7 @@ function wizard(){
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
   ${texteReleves(d)?`<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter à la fin des constatations</button></div>`:''}
-  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${d.rensAdapte?(d.rensMain?`<div class="note n-warn">Vous avez modifié ce paragraphe à la main : les dates de ramassage ne sont plus mises à jour. <button class="hbtn" id="reapprens" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Recalculer les dates (écrase mes modifications)</button></div>`:(estCam(d)&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La plaque du véhicule est reprise de votre saisie (étape Dépôt) : vérifiez-la.</div>':d.rensIpalle?'<div class="note n-info">Rue, zone et dates repris du calendrier Ipalle d\'après la rue et la date des faits ('+esc(fr(d.date))+') : vérifiez-les.</div>':'<div class="note n-info">Ramassage à Tournai : le vendredi. Les deux dates sont calculées d\'après la date des faits ('+esc(fr(d.date))+') : vérifiez-les (jour férié, ramassage déplacé…).</div>')):''}${blocIpalle(d)}`:''}
+  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${d.rensAdapte?(d.rensMain?`<div class="note n-warn">Vous avez modifié ce paragraphe à la main : les dates de ramassage ne sont plus mises à jour. <button class="hbtn" id="reapprens" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Recalculer les dates (écrase mes modifications)</button></div>`:(estBav(d)&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La phrase sur les documents retrouvés (ancien dossier) a été retirée : seul reste « dépôts récurrents à cet endroit ».</div>':estCam(d)&&!d.rensIpalle&&!RE_RAMASS.test(d.rensBase||'')?'<div class="note n-info">La plaque du véhicule est reprise de votre saisie (étape Dépôt) : vérifiez-la.</div>':d.rensIpalle?'<div class="note n-info">Rue, zone et dates repris du calendrier Ipalle d\'après la rue et la date des faits ('+esc(fr(d.date))+') : vérifiez-les.</div>':'<div class="note n-info">Ramassage à Tournai : le vendredi. Les deux dates sont calculées d\'après la date des faits ('+esc(fr(d.date))+') : vérifiez-les (jour férié, ramassage déplacé…).</div>')):''}${blocIpalle(d)}`:''}
   ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
  }else if(nom==='Constatations'){
   if(i.statut==='a_integrer'){
