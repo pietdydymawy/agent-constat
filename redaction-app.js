@@ -310,7 +310,7 @@ const blank=mat=>{
  const b=binomeDefaut(today());
  return {id:Date.now(),mat,type:'',cible:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',agent2Auto:AGENTS.includes(b),abs2:false,date:today(),heure:nowT(),
   plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du n°',num:'',
-  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,constatBase:'',constatAuto:'',nbSacC:'1',nbCarton:'1',nbSacCam:'1',encCam:'',encType:'',nbSacNC:'0',encombrants:false,docs:[{type:'',sac:'',pos:'',endroit:''}],megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
+  pNom:'',pPrenom:'',pDepuis:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,constatBase:'',constatAuto:'',nbSacC:'1',nbCarton:'1',nbSacCam:'1',encCam:'',encType:'',nbSacNC:'0',encombrants:false,docs:[{type:'',sac:'',pos:'',endroit:''}],megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
 /* Dépôts (sacs, cartons, dépôts sauvages… : Martin, 14/12) : étape « Dépôt » pour décrire le dépôt et le document
  * personnel trouvé ; photo générale + photo du document à désigner. Les mégots n'en ont pas besoin. */
@@ -473,7 +473,7 @@ async function sauver(fichiers){
 /* ── Import RN / DIV / BCE depuis une capture d'écran (Martin, 18/12) : lecture sur l'appareil (import-capture.js),
  * proposition champ par champ, rien n'est appliqué sans clic. La capture n'est pas gardée. ── */
 const URL_BCE='https://economie.fgov.be/fr/themes/entreprises/banque-carrefour-des/services-pour-tous/consultation-et-recherche-de/banque-carrefour-des';
-const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNaiss','Date de naissance'],['pRN','N° de registre national'],['pRue','Rue'],['pNumA','N°'],['pVille','Code postal et localité'],['plaque','Immatriculation'],['marque','Marque'],['bceNum','N° d\'entreprise'],['bceNom','Dénomination']];
+const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNaiss','Date de naissance'],['pRN','N° de registre national'],['pRue','Rue'],['pNumA','N°'],['pVille','Code postal et localité'],['plaque','Immatriculation'],['marque','Marque'],['bceNum','N° d\'entreprise'],['bceNom','Dénomination'],['pDepuis','Domicilié à cette adresse depuis le']];
 /* Mineurs (Piet, 28/12) : l'import capture / photo existe aussi pour chaque titulaire de l'autorité parentale (papa, maman). Les valeurs lues
  * vont dans les champs « autorité parentale » du modèle (champs supplémentaires), reconnus à leur nom (civilité, nom, prénom, naissance, registre national, adresse, localité). */
 const PAR_RE={papa:/papa|p[eè]re/i,maman:/maman|m[eè]re/i};
@@ -543,7 +543,7 @@ function ouvrirImport(grp){
  function afficher(a,t){
   const ks=LIBS.filter(([k])=>champs[k]);
   res.innerHTML=(ks.length?`<div class="lbl" style="margin-top:6px">Champs lus${a.type?' ('+({rn:'registre national',div:'DIV',bce:'BCE',carte:'carte ou permis'})[a.type]+')':''} : relisez, corrigez, cochez</div>
-   ${ks.map(([k,l])=>{const cur=grp?'':(d[k]||'');const ok=true;return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" data-impk="${k}" ${ok?'checked':''} style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)" aria-label="Utiliser ${esc(l)}"><div style="flex:1"><label style="font-size:11.5px;font-weight:700" for="imp_${k}">${esc(l)}</label><input type="${k==='pNaiss'?'date':'text'}" id="imp_${k}" data-impv="${k}" value="${esc(champs[k])}" style="min-height:38px;padding:6px 10px;font-size:15px">${cur&&cur!==champs[k]?`<div style="font-size:11px;color:var(--orange)">Actuel : ${esc(cur)}</div>`:''}</div></div>`}).join('')}
+   ${ks.map(([k,l])=>{const cur=grp?'':(d[k]||'');const ok=true;return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" data-impk="${k}" ${ok?'checked':''} style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)" aria-label="Utiliser ${esc(l)}"><div style="flex:1"><label style="font-size:11.5px;font-weight:700" for="imp_${k}">${esc(l)}</label><input type="${k==='pNaiss'||k==='pDepuis'?'date':'text'}" id="imp_${k}" data-impv="${k}" value="${esc(champs[k])}" style="min-height:38px;padding:6px 10px;font-size:15px">${cur&&cur!==champs[k]?`<div style="font-size:11px;color:var(--orange)">Actuel : ${esc(cur)}</div>`:''}</div></div>`}).join('')}
    ${a.notes.map(n=>`<div class="note n-warn">${esc(n)}</div>`).join('')}
    <button class="btn bp" id="impok" style="width:100%;margin-top:6px">Utiliser les champs cochés</button>`
    :'<div class="note n-warn">Aucun champ reconnu. Recadrez la capture sur la fiche (nom, adresse, numéros) et réessayez, ou recopiez à la main.</div>')
@@ -1025,6 +1025,7 @@ function wizard(){
   <div class="row"><div class="f"><label for="pNom">Nom</label><input type="text" id="pNom" data-k="pNom" value="${esc(d.pNom)}"></div>${estEntreprise(d)?'':`<div class="f"><label for="pPrenom">Prénom</label><input type="text" id="pPrenom" data-k="pPrenom" value="${esc(d.pPrenom)}"></div>`}</div>
   <div class="row"><div class="f"><label for="pRue">Rue</label><input type="text" id="pRue" data-k="pRue" value="${esc(d.pRue!=null?d.pRue:d.pAdresse)}"></div><div class="f" style="flex:0 0 28%"><label for="pNumA">N°</label><input type="text" id="pNumA" data-k="pNumA" value="${esc(d.pNumA||'')}" placeholder="ex. 12/3"></div></div>
   <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
+  ${!estEntreprise(d)&&RE_DEPUIS.test(d.constatBase||'')?`<div class="f"><label for="pDepuis">Domicilié à cette adresse depuis le</label><input type="date" id="pDepuis" data-k="pDepuis" value="${esc(d.pDepuis)}"><div style="font-size:12px;color:var(--muted);margin-top:3px">Date de la ligne 020 (ADR) du Registre national pour l'adresse actuelle ; reprise par l'import.</div></div>`:''}
   ${estEntreprise(d)?'':`<div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>`}
   ${estEntreprise(d)?'':champsBce(d)}
   ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${['papa','maman'].filter(g=>champsPar(d,g).some(c=>roleParent(c))).map(g=>blocParent(d,g)).join('')}${extras.filter(c=>!(parDe(c)&&['pCiv','pNom','pPrenom','pNaiss','pNaissJ','pNaissM','pNaissA','pRN'].includes(roleParent(c)))).map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'';return `<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
@@ -1135,6 +1136,7 @@ function completude(d){
    const mq=[!d.pNom&&'nom',!(i.modele?adresseP(d):d.pAdresse)&&'adresse',i.modele&&!d.pVille&&'code postal et localité'].filter(Boolean);
    it.push([!mq.length,'Identité et adresse de la personne',manque(mq),at('Personne')]);
   }
+  if(RE_DEPUIS.test(d.constatBase||'')&&!estEntreprise(d))it.push([!!d.pDepuis,'Date d\'inscription à l\'adresse (ligne 020 du Registre national)','Étape Personne',at('Personne')]);
   if(i.modele&&(i.champs||[]).includes('Plaque_DIV'))it.push([!!d.plaque,'Immatriculation du véhicule',d.plaque&&!plaqueOk(d.plaque,d.plaqueBrut)?'Format inhabituel, à vérifier':'',at('Personne')]);
   if(i.modele){it.push([!i.absent,'Modèle Word présent sur cet appareil',i.absent?'Rechargez le modèle':'',null]);it.push([!!d.texteRelu&&!!d.constatModele,'Textes relus et adaptés','',at('Constatations')]);}
   if(estDepot(d)){const r=d.photos.map((p,k)=>rolePh(d,p,k));
@@ -1392,16 +1394,21 @@ function adapterCam(base,d){
 const adapterDepot0=(base,d)=>estCam(d)?adapterCam(base,d):adapterSacC(base,d);
 /* « …sur le terrain occupé par monsieur Intel. » (modèles chardons, terrains) : le nom de l'ancien dossier est remplacé par la civilité et le nom de la personne
  * identifiée (étape Personne) ; entreprise : la dénomination. « … » tant que le nom n'est pas saisi (Piet, 28/12). */
-const RE_OCCUPE=/(occupé\s+par\s+)(monsieur|madame|mademoiselle|la\s+société|l[’']entreprise)(\s+)([^.,]+?)(?=\s*[.,])/i;
+const RE_OCCUPE=/((?:occupé\s+par|terrain\s+de)\s+)(monsieur|madame|mademoiselle|la\s+société|l[’']entreprise)(\s+)([^.,]+?)(?=\s*[.,])/i;
+const RE_MX=/\b(?:monsieur|madame)\s+X\b/gi; // « monsieur X » resté tel quel dans un modèle
+const RE_DEPUIS=/(depuis\s+le\s+)X\b/i; // « …le locataire actuel des lieux et ce, depuis le X » : date d'inscription à l'adresse (code 020 du RN)
 function adapterOccupe(t,d){
- if(!RE_OCCUPE.test(t||''))return t;
+ if(!RE_OCCUPE.test(t||'')&&!RE_MX.test(t||'')&&!RE_DEPUIS.test(t||''))return t;
+ RE_MX.lastIndex=0;
+ const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame',nm=estEntreprise(d)?(nomEntreprise(d)||String(d.pNom||'').trim()||'…'):(String(d.pNom||'').trim()||'…');
+ t=t.replace(RE_MX,()=>estEntreprise(d)?nm:`${civ} ${nm}`).replace(RE_DEPUIS,(x,a)=>a+(d.pDepuis?fr(d.pDepuis):'…'));
  return t.replace(RE_OCCUPE,(x,a,lead,sp,nom)=>{
   if(estEntreprise(d))return a+lead+sp+(nomEntreprise(d)||String(d.pNom||'').trim()||'…');
   const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame';
   return a+civ+sp+(String(d.pNom||'').trim()||'…');
  });
 }
-const adapteConstat=d=>estSacC(d)||estCam(d)||RE_OCCUPE.test(d.constatBase||'');
+const adapteConstat=d=>estSacC(d)||estCam(d)||RE_OCCUPE.test(d.constatBase||'')||/\b(?:monsieur|madame)\s+X\b/i.test(d.constatBase||'')||RE_DEPUIS.test(d.constatBase||'');
 function adapterDepot(base,d){const t=(estSacC(d)||estCam(d))?adapterDepot0(base,d):base;return t==null?null:adapterOccupe(t,d)}
 /* Met le texte à jour tant que l'agent ne l'a pas modifié à la main ; sinon il garde la main (bouton « Réappliquer »). */
 function majConstatSacC(d){
