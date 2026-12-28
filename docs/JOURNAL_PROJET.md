@@ -259,3 +259,8 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 - **Titre « CONSTATATIONS/INFORMATIONS »** (`remonterConstatations`) : les sauts de page et les paragraphes vides placés entre l'article et ce titre sont retirés (hors tableaux), pour que le titre suive l'article au lieu de passer en haut de la page 2 en laissant un vide. **Cause supposée** : un saut de page dans le modèle ; je n'ai pas le vrai modèle sous les yeux.
 - Photos : inchangé, elles se placent déjà sous « Annexe(s) : », avant « Dont acte » (demande de Martin du 15/12).
 - Test local (faux modèles, rendu LibreOffice) : avant → 2 pages et « décembre2026 » ; après → 1 page et « décembre 2026 ; modèle déjà correct inchangé. **Non essayé** : avec les vrais modèles (si le vide vient d'autre chose qu'un saut de page, par exemple « garder avec le suivant » ou une ligne de tableau insécable, il restera).
+
+## 28/12/2026 — Numérotation : libérer le numéro d'un constat de test même si le Word a été produit (demande de Piet)
+- Problème : un brouillon dont le Word avait été téléchargé n'offrait pas « Erreur / test » (le numéro était gardé par sécurité). Désormais le bouton apparaît aussi dans ce cas, libellé « C'était un test : supprimer et libérer le n° … », avec un avertissement (risque de numéro attribué deux fois si le Word est réellement parti).
+- Un numéro saisi à la main (différent de celui donné par l'appli) n'est toujours pas libérable.
+- **Non testé** dans le navigateur (seulement `node --check`).
