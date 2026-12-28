@@ -310,7 +310,7 @@ const blank=mat=>{
  const b=binomeDefaut(today());
  return {id:Date.now(),mat,type:'',cible:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',agent2Auto:AGENTS.includes(b),abs2:false,date:today(),heure:nowT(),
   plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du n°',num:'',
-  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,constatBase:'',constatAuto:'',nbSacC:'1',nbCarton:'1',nbSacCam:'1',encCam:'',nbSacNC:'0',encombrants:false,docs:[{type:'',sac:'',pos:'',endroit:''}],megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
+  pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,constatBase:'',constatAuto:'',nbSacC:'1',nbCarton:'1',nbSacCam:'1',encCam:'',encType:'',nbSacNC:'0',encombrants:false,docs:[{type:'',sac:'',pos:'',endroit:''}],megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
 /* Dépôts (sacs, cartons, dépôts sauvages… : Martin, 14/12) : étape « Dépôt » pour décrire le dépôt et le document
  * personnel trouvé ; photo générale + photo du document à désigner. Les mégots n'en ont pas besoin. */
@@ -324,11 +324,15 @@ const DOC_SAC_RE=/Un\s+document\s+personnel((?:\s+(?:au\s+nom|appartenant)\s+[^.
 const CARTON_RE=/le\s+d[ée]p[ôo]t\s+d[’']un\s+carton(\s+non\s+r[èée]gl?ementaire)?/i;
 /* Modèle « BAV caméra » (bulle à verre filmée : « …nous avons constaté qu'une personne déposait un sac sur le domaine public… ») : étape Dépôt = nombre de sacs / encombrants + plaque du véhicule (Piet, 28/12). */
 const CAM_RE=/qu[’']une\s+personne\s+déposait\s+(.+?)\s+sur\s+le\s+domaine\s+public/i;
-const kindDepot=d=>{if(d.mat==='statio'||estMegot(d))return '';const t=d.constatBase||d.constatModele||'';return SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':CAM_RE.test(t)?'cam':''};
-const estSacC=d=>{const k=kindDepot(d);return k==='sac'||k==='carton'}; // « sac C » ou « carton » : formulaire commun
+/* Modèles « BAV simple » (« …le dépôt de quatre sacs … sur le domaine public/au pied de la bulle à verre. Un document personnel a été retrouvé dans le dépôt. ») : même formulaire que le sac C, avec sacs conformes, non conformes, cartons, encombrants et documents (Piet, 28/12). */
+const BAV_RE=/(le\s+dépôt\s+)(?:de\s+|d[’'])(.+?)(\s+sur\s+le\s+domaine\s+public)/i;
+const kindDeTexte=t=>SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':CAM_RE.test(t)?'cam':(BAV_RE.test(t)&&DOC_SAC_RE.test(t)&&/bulle\s+à\s+verre/i.test(t))?'bav':'';
+const kindDepot=d=>{if(d.mat==='statio'||estMegot(d))return '';return kindDeTexte(d.constatBase||d.constatModele||'')};
+const estSacC=d=>{const k=kindDepot(d);return k==='sac'||k==='carton'||k==='bav'}; // « sac C », « carton » ou « BAV simple » : formulaire commun
+const estBav=d=>kindDepot(d)==='bav';
 const estCam=d=>kindDepot(d)==='cam';
 const estCarton=d=>kindDepot(d)==='carton';
-const minNb=(k,d)=>k==='nbSacNC'||k==='nbSacCam'||(k==='nbSacC'&&estCarton(d))?0:1;
+const minNb=(k,d)=>k==='nbSacNC'||k==='nbSacCam'||(k==='nbSacC'&&(estCarton(d)||estBav(d)))||(k==='nbCarton'&&estBav(d))?0:1;
 const estDepot=d=>{if(d.mat==='statio'||estMegot(d)||estCam(d))return false;if(estSacC(d))return true;const i=infD(d)||{};return RE_DEPOT.test([i.titre,i.sous,d.modele].join(' '))};
 const ROLES_PH=[['','—'],['generale','Vue générale'],['document','Document personnel'],['detail','Détail'],['autre','Autre']];
 const rolePh=(d,p,k)=>p.role!=null&&p.role!==''?p.role:d.depuisSignalement&&k<2?(k?'document':'generale'):'';
@@ -757,7 +761,7 @@ const infD=d=>infDe(d.type,d.modele);
 const famillesDe=(mat,cible)=>{const g={};MODELES.filter(m=>m.mat===mat&&(!cible||cibOf(m)===cible)).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
 function choisirModele(m){
  const d=S.d;S.cherche='';d.type=cleType(m);d.cible=cibOf(m);d.modele=m.cle;d.conf={};
- d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';d.nbCarton='1';d.nbSacC=(CARTON_RE.test(d.constatBase)&&!SAC_C_RE.test(d.constatBase))?'0':'1';d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
+ d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';{const kd=kindDeTexte(d.constatBase);d.nbCarton=kd==='bav'?'0':'1';d.nbSacC=(kd==='carton'||kd==='bav')?'0':'1'}d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
  go('wizard',{step:1});
 }
 function variante(){
@@ -874,12 +878,14 @@ function changeNbDoc(n){
  d.docs=docs;d.texteRelu=false;render();
 }
 function formSacC(d){
- const docs=docsDe(d),car=estCarton(d);
- return `${car?`<div class="f"><label>Cartons non règlementaires dans le dépôt</label>${stepNb('nbCarton',nbPos(d.nbCarton)||1,1)}<div style="font-size:12px;color:var(--muted);margin-top:3px">Au moins 1.</div></div>
+ const docs=docsDe(d),car=estCarton(d)||estBav(d),bav=estBav(d);
+ return `${bav?`<div class="f"><label>Sacs conformes « Ville de Tournai » dans le dépôt</label>${stepNb('nbSacC',nbPos(d.nbSacC),0)}</div>
+  <div class="f"><label>Cartons dans le dépôt</label>${stepNb('nbCarton',nbPos(d.nbCarton),0)}<div style="font-size:12px;color:var(--muted);margin-top:3px">0 s'il n'y en a pas. Il faut au moins un sac ou un carton.</div></div>`:car?`<div class="f"><label>Cartons non règlementaires dans le dépôt</label>${stepNb('nbCarton',nbPos(d.nbCarton)||1,1)}<div style="font-size:12px;color:var(--muted);margin-top:3px">Au moins 1.</div></div>
   <div class="f"><label>Sacs conformes « Ville de Tournai » présents aussi dans le dépôt</label>${stepNb('nbSacC',nbPos(d.nbSacC),0)}<div style="font-size:12px;color:var(--muted);margin-top:3px">Facultatif : 0 s'il n'y en a pas.</div></div>`
   :`<div class="f"><label>Sacs conformes « Ville de Tournai » dans le dépôt</label>${stepNb('nbSacC',nbPos(d.nbSacC)||1,1)}<div style="font-size:12px;color:var(--muted);margin-top:3px">Au moins 1 : c'est ce qui permet de rédiger en « sac C » plutôt qu'en dépôt sauvage.</div></div>`}
   <div class="f"><label>Sacs non conformes dans le dépôt</label>${stepNb('nbSacNC',nbPos(d.nbSacNC),0)}</div>
   ${chkHtml('encombrants',!!d.encombrants,'Encombrants à côté du dépôt','Ajoute une phrase dans les constatations')}
+  ${d.encombrants?`<div class="f"><label for="encType">Type d'encombrants (facultatif)</label><input type="text" id="encType" data-k="encType" value="${esc(d.encType)}" placeholder="ex. un matelas, deux chaises"></div>`:''}
   <div class="f"><label>Documents personnels trouvés</label>${stepNb('nbDoc',docs.length,1)}<div style="font-size:12px;color:var(--muted);margin-top:3px">Au moins 1 : sans document, pas de constat.</div></div>
   ${docs.map((x,k)=>`<div class="card" style="margin-bottom:10px"><div class="lbl">${docs.length>1?'Document n° '+(k+1):'Le document'}</div>
    <div class="f"><label for="dt_${k}">Type de document (facultatif)</label><input type="text" id="dt_${k}" data-doc="${k}|type" list="doctypes" value="${esc(x.type)}" placeholder="ex. courrier, facture, étiquette de colis…"></div>
@@ -1074,6 +1080,7 @@ function completude(d){
   if(estDepot(d)){const r=d.photos.map((p,k)=>rolePh(d,p,k));
    if(!sansPh)it.push([r.includes('generale'),'Photo de la vue générale désignée','Menu sous la photo',at('Photos')]);
    it.push([!!d.depNature,'Nature et composition du dépôt','',at('Dépôt')]);
+   if(estBav(d))it.push([nbPos(d.nbSacC)+nbPos(d.nbSacNC)+nbPos(d.nbCarton)>0,'Sacs ou cartons du dépôt','Au moins un',at('Dépôt')]);
    if(estSacC(d)){if(!sansPh)it.push([r.includes('document'),'Photo du document personnel désignée','Menu sous la photo',at('Photos')]);
     docsDe(d).forEach((x,k)=>it.push([!!(x.pos&&x.endroit),'Document'+(docsDe(d).length>1?' n° '+(k+1):'')+' : position du '+contDoc(x,d)+' et endroit exact',(l=>l.length?'Manque : '+l.join(', '):'')([!x.pos&&'position du '+contDoc(x,d),!x.endroit&&'endroit du document'].filter(Boolean)),at('Dépôt')]));}
    else if(!d.sansDocument){if(!sansPh)it.push([r.includes('document'),'Photo du document personnel désignée','Menu sous la photo',at('Photos')]);
@@ -1272,28 +1279,36 @@ const MOTS_NB=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','
 const nbMot=n=>n>=0&&n<=10?MOTS_NB[n]:String(n);
 const nbPos=v=>{const n=parseInt(v,10);return n>0?n:0};
 const ORD_DOC=['premier','deuxième','troisième','quatrième','cinquième','sixième','septième','huitième','neuvième','dixième'];
-const contDoc=(x,d)=>estCarton(d)?(x.cont==='sac'?'sac':'carton'):'sac'; // contenant où le document a été trouvé
+const contDoc=(x,d)=>estCarton(d)?(x.cont==='sac'?'sac':'carton'):estBav(d)?(x.cont==='carton'?'carton':'sac'):'sac'; // contenant où le document a été trouvé
 const docsDe=d=>Array.isArray(d.docs)&&d.docs.length?d.docs:[{type:'',sac:'',pos:'',endroit:''}];
 /* Sac C : adapte le début de la constatation du modèle aux relevés de l'agent (nombre de sacs conformes / non conformes,
  * encombrants, nombre de documents et où chacun a été trouvé). Formulations proposées par Claude, validées par Piet le 28/12/2026,
  * à valider par la hiérarchie (docs/REFERENTIEL_JURIDIQUE.md). Le reste du modèle n'est pas touché. */
 function adapterSacC(base,d){
- const sacM=SAC_C_RE.exec(base||''),carM=sacM?null:CARTON_RE.exec(base||'');if(!sacM&&!carM)return null;
+ const sacM=SAC_C_RE.exec(base||''),carM=sacM?null:CARTON_RE.exec(base||''),bavM=(sacM||carM)?null:BAV_RE.exec(base||'');if(!sacM&&!carM&&!bavM)return null;
  const car=!!carM,nNC=nbPos(d.nbSacNC),docs=docsDe(d),n=docs.length,mot=sacM?sacM[1]:'règlementaire';
  let out=base;
- if(car){
+ const bavPh=[];
+ if(bavM){
+  const de=x=>/^(un|une)\s/i.test(x)?'d’'+x:'de '+x,nS=nbPos(d.nbSacC),nK=nbPos(d.nbCarton),it=[];
+  if(nS>0)it.push(`${nbMot(nS)} sac${nS>1?'s':''} règlementaire${nS>1?'s':''} « Ville de Tournai »`);
+  if(nNC>0)it.push(`${nbMot(nNC)} sac${nNC>1?'s':''} non règlementaire${nNC>1?'s':''}`);
+  if(nK>0)it.push(`${nbMot(nK)} carton${nK>1?'s':''}`);
+  if(it.length){const L=it.map(de);const liste=L.length>1?L.slice(0,-1).join(', ')+' et '+L[L.length-1]:L[0];out=out.replace(BAV_RE,(x,a,o,b)=>a+liste+b)}
+ }else if(car){
   const nK=nbPos(d.nbCarton)||1,nS=nbPos(d.nbSacC),pl=nK>1;
   if(pl)out=out.replace(CARTON_RE,(x,nr)=>`le dépôt de ${nbMot(nK)} cartons${nr?' non '+(/règle/i.test(nr)?'règlementaires':'réglementaires'):''}`);
   const ex=[];if(nS>0)ex.push(`${nbMot(nS)} sac${nS>1?'s':''} ${mot}${nS>1?'s':''} « Ville de Tournai »`);if(nNC>0)ex.push(`${nbMot(nNC)} sac${nNC>1?'s':''} non ${mot}${nNC>1?'s':''}`);
   if(ex.length)var extra=`Le dépôt comprenait également ${ex.join(' et ')}.`;
- }else{
+ }else if(!bavM){
   const nC=nbPos(d.nbSacC)||1;
   if(nC>1)out=out.replace(SAC_C_RE,`le dépôt de ${nbMot(nC)} sacs ${mot}s « Ville de Tournai »`);
  }
  const ph=[];
  if(car){if(extra)ph.push(extra)}
+ else if(bavM){}
  else if(nNC>0)ph.push(`Le dépôt comprenait également ${nbMot(nNC)} sac${nNC>1?'s':''} non ${mot}${nNC>1?'s':''}.`);
- if(d.encombrants)ph.push('Des encombrants se trouvaient également à proximité du dépôt.');
+ if(d.encombrants)ph.push(`Des encombrants${(d.encType||'').trim()?` (${d.encType.trim().replace(/\.$/,'')})`:''} se trouvaient également à proximité du dépôt.`);
  const dq=((DOC_SAC_RE.exec(out)||[])[1]||'').trim(),q=dq?' '+dq:'';
  ph.push(n===1?`Un document personnel${q} a été retrouvé dans le dépôt.`:`${nbMot(n).replace(/^./,c=>c.toUpperCase())} documents personnels${q} ont été retrouvés dans le dépôt.`);
  docs.forEach((x,k)=>{
@@ -1303,7 +1318,7 @@ function adapterSacC(base,d){
  });
  const apres=ph.join(' ');
  if(DOC_SAC_RE.test(out))return out.replace(DOC_SAC_RE,()=>apres);
- const i=out.search(car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
+ const i=out.search(bavM?BAV_RE:car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
  return fin<0?(out.trim()+' '+apres):out.slice(0,fin+1)+' '+apres+out.slice(fin+1);
 }
 /* BAV caméra : « une personne déposait un sac » devient « trois sacs », « un matelas » ou « trois sacs ainsi que un matelas » selon les relevés. */
@@ -1350,7 +1365,7 @@ function ficheConstat(d){
  if(estDepot(d)){const r=(d.photos||[]).map((p,k)=>[rolePh(d,p,k),k+1]);const n=x=>r.filter(y=>y[0]===x).map(y=>y[1]).join(', ');
   a('Photo vue générale',n('generale')&&'photo '+n('generale'));a('Photo document personnel',n('document')&&'photo '+n('document'));
   a('Nature et composition du dépôt',d.depNature);
-  if(estSacC(d)){if(estCarton(d)){a('Cartons',nbPos(d.nbCarton)||1);a('Sacs conformes',nbPos(d.nbSacC)||'')}else a('Sacs conformes',nbPos(d.nbSacC)||1);a('Sacs non conformes',nbPos(d.nbSacNC)||'');if(d.encombrants)a('Encombrants','oui, à côté du dépôt');
+  if(estSacC(d)){if(estBav(d)){a('Sacs conformes',nbPos(d.nbSacC)||'');a('Cartons',nbPos(d.nbCarton)||'')}else if(estCarton(d)){a('Cartons',nbPos(d.nbCarton)||1);a('Sacs conformes',nbPos(d.nbSacC)||'')}else a('Sacs conformes',nbPos(d.nbSacC)||1);a('Sacs non conformes',nbPos(d.nbSacNC)||'');if(d.encombrants)a('Encombrants','oui, à côté du dépôt'+((d.encType||'').trim()?' : '+d.encType.trim():''));
    docsDe(d).forEach((x,k)=>{a('Document'+(docsDe(d).length>1?' n° '+(k+1):''),[x.type,x.pos&&contDoc(x,d)+' '+x.pos,x.endroit,x.sac&&'(repère : '+x.sac+')'].filter(Boolean).join(', '))})}
   else if(d.sansDocument)a('Document personnel','aucun document trouvé');else{a('Type de document',d.docType);a('Trouvé dans',d.docSac);a('Position du sac dans le dépôt',d.docPosSac);a('Endroit exact du document',d.docEndroit);}
  }
