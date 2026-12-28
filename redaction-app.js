@@ -841,10 +841,11 @@ function vendrediAutour(iso){
 const dateLongue=t=>`${t.getDate()===1?'1er':t.getDate()} ${MOIS_FR[t.getMonth()]} ${t.getFullYear()}`;
 /* Paragraphe Ipalle (PMC / cartons) : rue, zone, mois et dates des collectes avant / après les faits repris automatiquement du calendrier Ipalle
  * (Piet, 28/12). Rien n'est changé si la rue est introuvable, partagée entre zones sans choix, ou la date absente : le bloc « Calendrier Ipalle » reste disponible. */
+/* Année écrite en clair dans les dates (« 03/12/25 »), jamais le jeton «Année» (Piet, 28/12) ; 2 chiffres comme dans les modèles, 4 si le jeton en a 4. */
+function optsIpalle(d,r){const an=String(valModele(d).Année||'');return {rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat:0,chiffres:an.length===4?4:2}}
 function adapterIpalle(base,d){
  const A=IP(),r=d.date&&d.rue?ipCalcul(d):null;if(!A||!r||!r.z||!r.c||!(r.c.avant||r.c.apres))return null;
- const an=String(valModele(d).Année||'');const anneeConstat=an.length===2?2000+(+an):(+an||+String(d.date).slice(0,4));
- return A.ajusterTexte(base,{rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat,chiffres:an.length===2?2:4}).texte;
+ return A.ajusterTexte(base,optsIpalle(d,r)).texte;
 }
 function adapterRens(base,d){
  const A=IP();if(A&&A.concerneIpalle(base))return adapterIpalle(base,d);
@@ -1023,8 +1024,7 @@ function blocIpalle(d){
 }
 function ajusterIpalle(){
  const d=S.d,A=IP(),r=ipCalcul(d);if(!A||!r||!r.z||!r.c)return toast('Zone ou date manquante');
- const an=String(valModele(d).Année||'');const anneeConstat=an.length===2?2000+(+an):(+an||+String(d.date).slice(0,4));
- const o=A.ajusterTexte(d.rensModele,{rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat,chiffres:an.length===2?2:4});
+ const o=A.ajusterTexte(d.rensModele,optsIpalle(d,r));
  if(o.texte!==d.rensModele){d.rensModele=o.texte;d.texteRelu=false}
  render();toast(o.manques.length?'Non trouvé dans le texte : '+o.manques.join(', ')+'. Relisez le paragraphe.':'Paragraphe ajusté : relisez-le');
 }
