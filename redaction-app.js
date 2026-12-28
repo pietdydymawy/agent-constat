@@ -980,7 +980,7 @@ function wizard(){
   ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}${champsBce(d)}`;
  }else if(nom==='Constatations'&&i.modele){
   majConstatSacC(d);majRens(d);
-  body=`${(estSacC(d)||estCam(d))?(d.constatMain?`<div class="note n-warn">Vous avez modifié ce texte à la main : il n'est plus mis à jour d'après vos relevés du dépôt. <button class="hbtn" id="reappsac" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Réappliquer mes relevés (écrase mes modifications)</button></div>`:'<div class="note n-info">Le début du texte est adapté à vos relevés (sacs, documents). Relisez-le.</div>'):''}<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester. Les mentions entre « » (ex. «Plaque_DIV») sont remplacées par vos saisies dans le Word.</div>
+  body=`${adapteConstat(d)?(d.constatMain?`<div class="note n-warn">Vous avez modifié ce texte à la main : il n'est plus mis à jour d'après vos relevés du dépôt. <button class="hbtn" id="reappsac" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Réappliquer mes relevés (écrase mes modifications)</button></div>`:'<div class="note n-info">Le texte est adapté à vos relevés (sacs, documents, nom de la personne). Relisez-le.</div>'):''}<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester. Les mentions entre « » (ex. «Plaque_DIV») sont remplacées par vos saisies dans le Word.</div>
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
   ${texteReleves(d)?`<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter à la fin des constatations</button></div>`:''}
@@ -1332,11 +1332,24 @@ function adapterCam(base,d){
  if(!p.length)return base;
  return base.replace(CAM_RE,(x,o)=>x.replace(o,()=>p.join(' ainsi que ').replace(/ ainsi que (une?)\b/i,' ainsi qu\'$1')));
 }
-const adapterDepot=(base,d)=>estCam(d)?adapterCam(base,d):adapterSacC(base,d);
+const adapterDepot0=(base,d)=>estCam(d)?adapterCam(base,d):adapterSacC(base,d);
+/* « …sur le terrain occupé par monsieur Intel. » (modèles chardons, terrains) : le nom de l'ancien dossier est remplacé par la civilité et le nom de la personne
+ * identifiée (étape Personne) ; entreprise : la dénomination. « … » tant que le nom n'est pas saisi (Piet, 28/12). */
+const RE_OCCUPE=/(occupé\s+par\s+)(monsieur|madame|mademoiselle|la\s+société|l[’']entreprise)(\s+)([^.,]+?)(?=\s*[.,])/i;
+function adapterOccupe(t,d){
+ if(!RE_OCCUPE.test(t||''))return t;
+ return t.replace(RE_OCCUPE,(x,a,lead,sp,nom)=>{
+  if(estEntreprise(d))return a+lead+sp+(nomEntreprise(d)||String(d.pNom||'').trim()||'…');
+  const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame';
+  return a+civ+sp+(String(d.pNom||'').trim()||'…');
+ });
+}
+const adapteConstat=d=>estSacC(d)||estCam(d)||RE_OCCUPE.test(d.constatBase||'');
+function adapterDepot(base,d){const t=(estSacC(d)||estCam(d))?adapterDepot0(base,d):base;return t==null?null:adapterOccupe(t,d)}
 /* Met le texte à jour tant que l'agent ne l'a pas modifié à la main ; sinon il garde la main (bouton « Réappliquer »). */
 function majConstatSacC(d){
- if(!estSacC(d)&&!estCam(d))return;
  if(!d.constatBase)d.constatBase=d.constatModele||'';
+ if(!adapteConstat(d))return;
  const nv=adapterDepot(d.constatBase,d);if(nv==null)return;
  const cur=d.constatModele||'';
  if(!cur.trim()||cur===d.constatBase||cur===d.constatAuto){if(cur!==nv){d.constatModele=nv;d.texteRelu=false}d.constatAuto=nv;d.constatMain=false}
