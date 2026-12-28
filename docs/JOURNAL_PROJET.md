@@ -327,3 +327,6 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 28/12/2026 — Word : « Paragraphe sous RENSEIGNEMENTS introuvable dans le modèle » (modèle mégot)
 - Cause probable : le modèle contient le titre « RENSEIGNEMENTS » mais aucun paragraphe dessous (rubrique vide). `modeles-word.js` (`remplacerBloc`) : si rien n'est à écrire, le Word est produit sans toucher à cette rubrique ; s'il y a un texte, il est ajouté sous le titre (après le cadre si le titre est dans un tableau). Test local sur un XML fictif seulement. **Non testé** sur le vrai modèle (cause non confirmée sans le fichier).
+
+## 28/12/2026 — Signature non placée sur le modèle mégot (environnement)
+- Message « La signature n'a pas pu être placée (ligne de signature introuvable) » : la zone de signature était repérée par la phrase « Dont acte clos », alors que le modèle mégot écrit « Dont acte, le … ». `zoneSignature` reconnaît désormais tout paragraphe commençant par « Dont acte » (la signature se place sous la ligne « Agent Constatateur … »). **Non testé** sur le vrai modèle (le fichier n'est pas dans le dépôt) : à vérifier en produisant un Word avec signature.
