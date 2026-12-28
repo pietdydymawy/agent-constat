@@ -324,3 +324,6 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 28/12/2026 — Mégot : attitude du contrevenant et faits marquants de la discussion facultatifs (demande de Piet)
 - Ces deux points n'étaient plus bloquants dans la liste de contrôle (« obligatoire à compléter ») : ils sont marqués « facultatif » ; s'ils sont vides, rien n'est ajouté au PV. Seuls restent obligatoires l'endroit du mégot, mégot ramassé, cendrier remis. Non testé sur le vrai modèle.
+
+## 28/12/2026 — Word : « Paragraphe sous RENSEIGNEMENTS introuvable dans le modèle » (modèle mégot)
+- Cause probable : le modèle contient le titre « RENSEIGNEMENTS » mais aucun paragraphe dessous (rubrique vide). `modeles-word.js` (`remplacerBloc`) : si rien n'est à écrire, le Word est produit sans toucher à cette rubrique ; s'il y a un texte, il est ajouté sous le titre (après le cadre si le titre est dans un tableau). Test local sur un XML fictif seulement. **Non testé** sur le vrai modèle (cause non confirmée sans le fichier).
