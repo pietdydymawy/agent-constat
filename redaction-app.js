@@ -293,7 +293,7 @@ let S={view:DEPUIS_SIG?'matiere':'redac',step:0,d:null,geo:null};
 
 const blank=mat=>{
  const b=binomeDuJour()||lastBinome();
- return {id:Date.now(),mat,type:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),
+ return {id:Date.now(),mat,type:'',cible:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),
   plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du n°',num:'',
   pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
@@ -656,7 +656,7 @@ function modeles(){
     <div style="color:var(--muted);margin-top:6px">Gardée sur cet appareil uniquement. Jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu (« Apposer ma signature »).</div></div></div>
   <div class="lbl">Mes modèles Word</div>
   <div class="note n-info">Chargez ici vos modèles de publipostage (.docx ou .docm, avec les champs «Nom», «Plaque»…). Ils restent <b>sur cet appareil</b> : rien n'est envoyé ni publié. Le Word du constat est produit à partir du modèle, sans modifier sa mise en page. Les macros des .docm ne sont jamais exécutées.</div>
-  <label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm,.doc" multiple style="display:none">
+  <div class="lbl" style="margin-top:10px">Les modèles RGP / Environnement que j'ajoute sont pour :</div>${boutonsCible('data-impcible',S.impCible||'phys')}<div style="font-size:12px;color:var(--muted);margin:-4px 0 8px">Choisissez d'abord, puis ajoutez : les modèles « personne physique » et « entreprise » peuvent porter le même nom. Sans effet pour le stationnement.</div><label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles ${esc(LIB_CIBLE[S.impCible||'phys'].toLowerCase())}</label><input type="file" id="modf" accept=".docx,.docm,.doc" multiple style="display:none">
   ${['statio','rgp','env',''].map(mt=>{const ms=MODELES.filter(m=>m.mat===mt);if(!mt&&!ms.length)return '';
    const infs=mt?parInf(mt):[];
    return `<details class="card" style="margin-bottom:10px;border-left:5px solid ${mt?MAT[mt].ac:'var(--border)'}" ${ms.length||mt==='statio'?'open':''}><summary class="lbl" style="cursor:pointer">${mt?esc(MAT[mt].nom):'À classer'} · ${ms.length} modèle(s)</summary>
@@ -666,12 +666,14 @@ function modeles(){
      <div class="row" style="margin-top:6px"><div class="f" style="flex:0 0 30%"><label for="mt_${esc(m.cle)}">Matière</label><select id="mt_${esc(m.cle)}" data-modmat="${esc(m.cle)}"><option value="">— à classer —</option>${['statio','rgp','env'].map(x=>`<option value="${x}" ${m.mat===x?'selected':''}>${({statio:'Statio',rgp:'RGP',env:'Env.'})[x]}</option>`).join('')}</select></div>
      ${mt&&mt!=='statio'?`<div class="f"><label for="fa_${esc(m.cle)}">Infraction</label><input type="text" id="fa_${esc(m.cle)}" data-famille="${esc(m.cle)}" value="${esc(m.famille)}" list="fams_${mt}" autocomplete="off"></div></div>
      <div class="f"><label for="va_${esc(m.cle)}">Situation</label><input type="text" id="va_${esc(m.cle)}" data-variante="${esc(m.cle)}" value="${esc(m.variante)}" autocomplete="off"></div>
+     <div class="f"><label for="ci_${esc(m.cle)}">Pour</label><select id="ci_${esc(m.cle)}" data-modcible="${esc(m.cle)}">${['phys','ent'].map(k=>`<option value="${k}" ${cibOf(m)===k?'selected':''}>${LIB_CIBLE[k]}</option>`).join('')}</select></div>
      <div style="font-size:12px;color:var(--muted)">${m.info.article?esc(m.info.article):'<span style="color:var(--red)">Ligne d\'infraction introuvable dans ce modèle</span>'}</div></div>`
      :`<div class="f"><label for="as_${esc(m.cle)}">Infraction</label><select id="as_${esc(m.cle)}" data-assoc="${esc(m.cle)}" ${mt?'':'disabled'}><option value="">— non associé —</option>${infs.map(([k,i])=>`<option value="${k}" ${m.type===k?'selected':''}>${esc(i.titre)}</option>`).join('')}</select></div></div></div>`}`).join('')||'<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Aucun modèle.</div>'}
     ${mt&&mt!=='statio'?`<datalist id="fams_${mt}">${famillesDe(mt).map(([f])=>`<option value="${esc(f)}">`).join('')}</datalist>${ms.length?`<div style="font-size:12px;color:var(--muted);margin-top:8px">${famillesDe(mt).length} infraction(s) proposée(s) à la rédaction.</div>`:''}`:''}
     ${mt==='statio'&&ms.length?(()=>{const sans=infs.filter(([k])=>!MODELES.some(m=>m.type===k));return sans.length?`<div style="font-size:12px;color:var(--muted);margin-top:8px">${sans.length} infraction(s) sans modèle : ${sans.map(([,i])=>esc(i.titre)).join(', ')}</div>`:''})():''}
    </details>`}).join('')}
  </div>`}
+const cleStock=(nom,cib)=>uid+'|'+(cib==='ent'?'ent|':'')+nom;
 function modeleDe(type){return MODELES.find(m=>m.type===type)||null}
 function modeleDu(d){const i=infD(d)||{};return i.modele?(MODELES.find(m=>m.cle===d.modele)||null):modeleDe(d.type)}
 /* Signature photographiée sur papier : fond clair rendu transparent, marges retirées (PNG). */
@@ -691,7 +693,7 @@ async function chargerModeles(){try{
  const l=await AppSacWord.Stock.liste('modeles',uid+'|');
  for(const [cle,v] of l){if((!v.info||v.info.v!==3)&&v.data){try{v.info=await AppSacWord.infosModele(v.data);if(!v.mat&&!INF[v.type])v.mat=v.info.mat||'';if(!v.famille)Object.assign(v,familleVariante(v.nom));await AppSacWord.Stock.poser('modeles',cle,v)}catch(e){}}}
  MODELES=l.map(([cle,v])=>{const fv=v.famille?{famille:v.famille,variante:v.variante||'Standard'}:familleVariante(v.nom);const inf=v.info||{};
-  return {cle,nom:v.nom,type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||inf.mat||'',famille:fv.famille,variante:fv.variante,
+  return {cle,nom:v.nom,cible:v.cible||'',type:v.type||'',mat:(INF[v.type]||{}).mat||v.mat||inf.mat||'',famille:fv.famille,variante:fv.variante,
    info:{article:inf.article||'',personne:inf.personne||'',constat:inf.constat||'',renseignements:inf.renseignements==null?null:inf.renseignements,champs:inf.champs||[]}}})
   .sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
 }catch(e){MODELES=[]}}
@@ -708,31 +710,44 @@ function familleVariante(nom){
  const variante=vars.join(' ').replace(/---/g,',').replace(/[()]/g,' ').replace(/\s*,\s*/g,', ').replace(/\s+/g,' ').replace(/^[\s,-]+|[\s,-]+$/g,'').trim();
  return {famille:cap(fam),variante:cap(variante)||'Standard'};
 }
-const cleType=m=>'m|'+m.mat+'|'+m.famille;
+const cibOf=m=>m.cible==='ent'?'ent':'phys';
+const cleType=m=>'m|'+m.mat+'|'+m.famille+(cibOf(m)==='ent'?'|ent':'');
 /* Fiche d'infraction : registre (stationnement) ou modèle de l'agent (RGP / Environnement). */
 function infDe(type,cleModele){
  if(INF[type])return INF[type];
  if(!/^m\|/.test(type||''))return null;
- const [,mat,fam]=type.split('|');
- const ms=MODELES.filter(m=>m.mat===mat&&m.famille===fam);const m=ms.find(x=>x.cle===cleModele)||ms[0];
- if(!m)return {mat,titre:fam,sous:'Modèle absent de cet appareil',art:'',personne:'PERSONNE',statut:'modele',conf:[],modele:true,absent:true};
- return {mat,titre:fam,sous:m.variante,art:m.info.article,personne:m.info.personne||'PERSONNE',statut:'modele',conf:[],modele:true,cle:m.cle,champs:m.info.champs};
+ const [,mat,fam,cb]=type.split('|');const cible=cb==='ent'?'ent':'phys';
+ const ms=MODELES.filter(m=>m.mat===mat&&m.famille===fam&&cibOf(m)===cible);const m=ms.find(x=>x.cle===cleModele)||ms[0];
+ if(!m)return {mat,titre:fam,sous:'Modèle absent de cet appareil',art:'',personne:'PERSONNE',statut:'modele',conf:[],modele:true,absent:true,cible};
+ return {mat,titre:fam,sous:m.variante,art:m.info.article,personne:m.info.personne||'PERSONNE',statut:'modele',conf:[],modele:true,cle:m.cle,champs:m.info.champs,cible:m.cible};
 }
 const infD=d=>infDe(d.type,d.modele);
-const famillesDe=mat=>{const g={};MODELES.filter(m=>m.mat===mat).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
+const famillesDe=(mat,cible)=>{const g={};MODELES.filter(m=>m.mat===mat&&(!cible||cibOf(m)===cible)).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
 function choisirModele(m){
- const d=S.d;S.cherche='';d.type=cleType(m);d.modele=m.cle;d.conf={};
+ const d=S.d;S.cherche='';d.type=cleType(m);d.cible=cibOf(m);d.modele=m.cle;d.conf={};
  d.constatModele=m.info.constat||'';d.rensModele=m.info.renseignements||'';d.texteRelu=false;d.extra=d.extra||{};
  go('wizard',{step:1});
 }
 function variante(){
- const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===S.fam);
+ const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===S.fam&&cibOf(m)===(S.d.cible||'phys'));
  return `<button class="back" data-go="infraction">${ic('back')}Infractions</button><div class="scr">
   <h2>${esc(S.fam)}</h2><p class="lead">Quelle situation ? (un modèle par situation)</p>
   ${ms.map(m=>`<button class="pick" data-modele="${esc(m.cle)}"><div><div class="t">${esc(m.variante)}</div><div class="s">${esc(m.nom)}${m.info.personne?' · '+esc(m.info.personne):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 function devinerType(nom){const n=AppSacWord.nomNormalise(nom);for(const [k,l] of Object.entries(MODELE_NOMS))if(l.some(x=>AppSacWord.nomNormalise(x)===n))return k;return ''}
 
+/* Personne physique / entreprise (Martin, 28/12) : RGP et Environnement ont ~100 modèles « personne physique » et ~50 « entreprise »,
+ * aux noms identiques. Le choix est fait au début du constat ; il filtre les modèles. */
+const LIB_CIBLE={phys:'Personne physique',ent:'Entreprise'};
+const boutonsCible=(attr,cur)=>`<div style="display:flex;gap:6px;margin:6px 0 10px">${['phys','ent'].map(k=>`<button type="button" class="hbtn" ${attr}="${k}" aria-pressed="${cur===k}" style="flex:1;padding:10px 6px;${cur===k?'background:var(--blue);color:#fff;border-color:var(--blue)':'color:var(--blue);border-color:#C8D7EA;background:#fff'}">${LIB_CIBLE[k]}</button>`).join('')}</div>`;
+const selCible=d=>boutonsCible('data-cible2',d.cible||'phys');
+function cible(){
+ const d=S.d;const m=MAT[d.mat];
+ return `<button class="back" data-go="matiere">${ic('back')}Matière</button><div class="scr">
+  <h2>Qui est visé ?</h2><p class="lead">${esc(m.nom)} : les modèles ne sont pas les mêmes pour une personne physique et pour une entreprise.</p>
+  <button class="pick" data-cible="phys" style="border-left:5px solid ${m.ac}"><div><div class="t">Personne physique</div><div class="s">Particulier, suspect, propriétaire, locataire…</div></div><span class="chev">${ic('chev')}</span></button>
+  <button class="pick" data-cible="ent" style="border-left:5px solid ${m.ac}"><div><div class="t">Entreprise</div><div class="s">Société, commerce, association…</div></div><span class="chev">${ic('chev')}</span></button>
+ </div>`}
 function matiere(){
  const opts=(DEPUIS_SIG?['rgp','env']:['statio','rgp','env']).filter(m=>RC.rgpEnv||m==='statio');
  return `<button class="back" data-go="redac">${ic('back')}Mes constats</button><div class="scr">
@@ -753,21 +768,21 @@ function filtrerInfractions(){
 function infraction(){
  const d=S.d;
  const list=Object.entries(INF).filter(([,i])=>i.mat===d.mat).sort((x,y)=>x[1].titre.localeCompare(y[1].titre,'fr'));
- const fams=d.mat==='statio'?[]:famillesDe(d.mat);
+ const fams=d.mat==='statio'?[]:famillesDe(d.mat,d.cible||'phys');
  if(fams.length) return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">
-  <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)} · d'après vos modèles</p>
+  <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)} · ${d.cible==='ent'?'entreprises':'personnes physiques'} · d'après vos modèles</p>${d.mat!=='statio'?selCible(d):''}
   <label class="hbtn" for="modf2" style="float:right;margin:-4px 0 4px;color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">+ Ajouter un modèle</label><input type="file" id="modf2" accept=".docx,.docm,.doc" multiple style="display:none">
   <div class="f" style="clear:both"><label for="cherche">Rechercher</label><input type="search" id="cherche" placeholder="ex. sac, PMC, chien, 176…" autocomplete="off" value="${esc(S.cherche||'')}"></div>
   <div id="rien" class="card empty" style="display:none">Aucune infraction ne correspond. Essayez un autre mot, ou ajoutez son modèle avec le bouton ci-dessus.</div>
   ${fams.map(([f,ms])=>{const arts=[...new Set(ms.map(m=>m.info.article).filter(Boolean))];return `<button class="pick" data-fam="${esc(f)}" data-cherche="${esc(texteCherche([f,ms.map(m=>m.variante+' '+m.nom).join(' '),arts.join(' ')].join(' ')))}"><div><div class="t">${esc(f)}${arts.length>1?'<span class="tag t-warn">Articles différents selon le modèle</span>':''}</div><div class="s">${ms.length>1?ms.length+' situations · ':esc(ms[0].variante)+' · '}${esc(arts[0]||'article non lu')}</div></div><span class="chev">${ic('chev')}</span></button>`}).join('')}
   <div class="note n-info" style="margin-top:8px">Liste tirée de vos modèles (Mes modèles Word). Une infraction manque ? Ajoutez son modèle.</div>
  </div>`;
- return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">${d.mat!=='statio'?'<div class="note n-warn">Aucun modèle '+esc(MAT[d.mat].nom)+' sur cet appareil : liste provisoire. Chargez vos modèles dans « Mes modèles Word ».</div>':''}
-  <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)}</p>
+ return `<button class="back" data-step="0">${ic('back')}Photos</button><div class="scr">${d.mat!=='statio'?'<div class="note n-warn">'+(d.cible==="ent"?'Aucun modèle « Entreprise » '+esc(MAT[d.mat].nom)+' sur cet appareil. Ajoutez-les avec le bouton ci-dessous, en choisissant « Entreprise ».':'Aucun modèle '+esc(MAT[d.mat].nom)+' sur cet appareil : liste provisoire. Chargez vos modèles dans « Mes modèles Word ».')+'</div>':''}
+  <h2>Quelle infraction ?</h2><p class="lead">${esc(MAT[d.mat].nom)}</p>${d.mat!=='statio'?selCible(d):''}
   <label class="hbtn" for="modf2" style="float:right;margin:-4px 0 4px;color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">+ Ajouter un modèle</label><input type="file" id="modf2" accept=".docx,.docm,.doc" multiple style="display:none">
   <div class="f" style="clear:both"><label for="cherche">Rechercher</label><input type="search" id="cherche" placeholder="ex. trottoir, PMR, E9, 24.1…" autocomplete="off" value="${esc(S.cherche||'')}"></div>
   <div id="rien" class="card empty" style="display:none">Aucune infraction ne correspond. Essayez un autre mot, ou ajoutez son modèle avec le bouton ci-dessus.</div>
-  ${list.map(([k,i])=>`<button class="pick" data-type="${k}" data-cherche="${esc(texteCherche([i.titre,i.sous,i.art,(MODELE_NOMS[k]||[]).join(' '),i.constat||'',(i.conf||[]).map(c=>c.label).join(' ')].join(' ')))}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
+  ${d.mat!=='statio'&&d.cible==='ent'?'':list.map(([k,i])=>`<button class="pick" data-type="${k}" data-cherche="${esc(texteCherche([i.titre,i.sous,i.art,(MODELE_NOMS[k]||[]).join(' '),i.constat||'',(i.conf||[]).map(c=>c.label).join(' ')].join(' ')))}"><div><div class="t">${esc(i.titre)}${i.statut==='a_fournir'?'<span class="tag t-red">Modèle à fournir</span>':i.statut==='a_integrer'?'<span class="tag t-warn">Texte à intégrer</span>':''}</div><div class="s">${esc(i.sous)}${i.art?' · '+esc(i.art):''}</div></div><span class="chev">${ic('chev')}</span></button>`).join('')}
  </div>`}
 
 // Consultation DIV (demande de Martin, 12/12) : simple lien, ouvert dans un nouvel onglet ; aucune connexion ni lecture automatique.
@@ -1051,7 +1066,7 @@ function apercu(){
 
 function render(){
  const v=S.view;
- $('#view').innerHTML=bandeauxRappel()+(v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='infraction'?infraction():v==='variante'?variante():wizard());
+ $('#view').innerHTML=bandeauxRappel()+(v==='modeles'?modeles():v==='redac'?redac():v==='matiere'?matiere():v==='cible'?cible():v==='infraction'?infraction():v==='variante'?variante():wizard());
  if(v==='infraction')filtrerInfractions();
  memoBientot();
 }
@@ -1335,7 +1350,7 @@ function valModele(d){
  return Object.assign(v,ex);
 }
 /* Modèle « entreprise » : la personne visée est une société (titre du cadre ENTREPRISE / SOCIÉTÉ, ou nom du modèle). */
-const estEntreprise=d=>{const i=infD(d)||{};return /entreprise|soci[ée]t[ée]|firme/i.test([i.personne,i.sous,i.titre].join(' '))};
+const estEntreprise=d=>{const i=infD(d)||{};if(i.modele&&i.cible)return i.cible==='ent';return /entreprise|soci[ée]t[ée]|firme/i.test([i.personne,i.sous,i.titre].join(' '))};
 const nomEntreprise=d=>String(d.bceNom||'').trim(); // la forme légale n'est plus demandée (Piet, 23/12)
 const normC=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/_+/g,' ');
 /* Champs propres à un modèle entreprise (noms libres) : rôle deviné d'après le nom du champ. */
@@ -1428,12 +1443,15 @@ document.addEventListener('click',e=>{
  if(t.id==='rapon'){const due=planifierRappel(S.d);render();return toast(`Rappel du second passage à ${hm(due)}`)}
  if(t.id==='rapoff'){annulerRappel(S.d.id);return render()}
  if(t.id==='import')return ouvrirImport();
- if(t.dataset.mat){const nd=blank(t.dataset.mat);journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
+ if(t.dataset.mat){const nd=blank(t.dataset.mat);if(nd.mat!=='statio')return go('cible',{d:nd,step:0,geo:null});journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
+ if(t.dataset.cible){S.d.cible=t.dataset.cible;journal('constat_cree',S.d,{depuis_signalement:!!S.d.depuisSignalement});return go('wizard',{step:0,geo:null})}
+ if(t.dataset.cible2){if((S.d.cible||'phys')!==t.dataset.cible2){S.d.cible=t.dataset.cible2;S.d.type='';S.d.modele='';S.d.conf={}}return go('infraction')}
+ if(t.dataset.impcible){S.impCible=t.dataset.impcible;return render()}
  if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.modele='';S.d.conf={};
   // second passage : rappel automatique 10 min après la photo principale (Martin, 18/12)
   if(estP2(S.d)&&!S.d.heure2&&!rappelDe(S.d.id)){const due=planifierRappel(S.d);setTimeout(()=>toast(`Second passage : rappel à ${hm(due)}`),50)}
   return go('wizard',{step:1})}
- if(t.dataset.fam){const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===t.dataset.fam);if(ms.length===1)return choisirModele(ms[0]);return go('variante',{fam:t.dataset.fam})}
+ if(t.dataset.fam){const ms=MODELES.filter(m=>m.mat===S.d.mat&&m.famille===t.dataset.fam&&cibOf(m)===(S.d.cible||'phys'));if(ms.length===1)return choisirModele(ms[0]);return go('variante',{fam:t.dataset.fam})}
  if(t.dataset.modele){const m=MODELES.find(x=>x.cle===t.dataset.modele);if(m)return choisirModele(m);return}
  if(t.dataset.step!==undefined)return go('wizard',{step:+t.dataset.step});
  if(t.dataset.goinf!==undefined)return go('infraction');
@@ -1502,6 +1520,7 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='iptype'){S.d.ipType=e.target.value;render();return}
  if(e.target.id==='metaident'){CFG.metaIdentite=e.target.checked;saveCfg();return toast(e.target.checked?'Identité incluse dans la fiche et les photos':'Identité retirée de la fiche et des photos')}
  if(e.target.dataset.famille||e.target.dataset.variante){const cle=e.target.dataset.famille||e.target.dataset.variante;const v=await AppSacWord.Stock.lire('modeles',cle);const val=e.target.value.trim();if(v&&val){if(!v.famille)Object.assign(v,familleVariante(v.nom));v[e.target.dataset.famille?'famille':'variante']=cap(val);await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Enregistré')}return}
+ if(e.target.dataset.modcible){const cle=e.target.dataset.modcible;const v=await AppSacWord.Stock.lire('modeles',cle);const val=e.target.value;if(v){const nc=cleStock(v.nom,val);if(nc===cle)return;if(await AppSacWord.Stock.lire('modeles',nc)){alert('Un modèle « '+v.nom+' » existe déjà pour '+LIB_CIBLE[val].toLowerCase()+'. Retirez-le d\'abord si vous voulez le remplacer.');await chargerModeles();render();return}v.cible=val;await AppSacWord.Stock.poser('modeles',nc,v);await AppSacWord.Stock.oter('modeles',cle);await chargerModeles();render();toast('Modèle classé : '+LIB_CIBLE[val].toLowerCase())}return}
  if(e.target.dataset.modmat){const cle=e.target.dataset.modmat;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.mat=e.target.value;if((INF[v.type]||{}).mat!==v.mat)v.type='';await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Matière enregistrée')}return}
  if(e.target.dataset.assoc){const cle=e.target.dataset.assoc;const v=await AppSacWord.Stock.lire('modeles',cle);if(v){v.type=e.target.value;await AppSacWord.Stock.poser('modeles',cle,v);await chargerModeles();render();toast('Association enregistrée')}return}
  if(e.target.id==='sigf'){const f=e.target.files[0];if(!f)return;
@@ -1512,7 +1531,8 @@ document.addEventListener('change',async e=>{
   for(const f of [...e.target.files]){
    if(/\.doc$/i.test(f.name)){refus.push(`${f.name} : ancien format Word (.doc). Ouvrez-le dans Word puis « Enregistrer sous » au format .docx, sans rien changer d'autre.`);continue}
    try{const buf=await f.arrayBuffer();await AppSacWord.analyser(buf);const info=await AppSacWord.infosModele(buf);const type=devinerType(f.name);
-    await AppSacWord.Stock.poser('modeles',uid+'|'+f.name,Object.assign({nom:f.name,type,data:buf,ajoute:Date.now(),info,mat:type?'statio':info.mat||''},familleVariante(f.name)));ok++}
+    const cib=type?'phys':(e.target.id==='modf2'?(S.d&&S.d.cible)||'phys':S.impCible||'phys');
+    await AppSacWord.Stock.poser('modeles',cleStock(f.name,cib),Object.assign({nom:f.name,type,cible:cib,data:buf,ajoute:Date.now(),info,mat:type?'statio':info.mat||''},familleVariante(f.name)));ok++}
    catch(err){refus.push(`${f.name} : ${err.message||err}`)}
   }
   await chargerModeles();render();
