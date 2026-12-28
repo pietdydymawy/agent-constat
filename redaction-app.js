@@ -568,12 +568,13 @@ const enCoursAReprendre=()=>{if(!ENCOURS||!ENCOURS.d)return false;const x=drafts
 function confirmeHtml(t,s,oui,non,extra){return `<div class="card" style="border-color:#F5C2C2;background:var(--red-light)"><div style="font-weight:700;font-size:14px">${t}</div><div style="font-size:12.5px;color:var(--muted);margin:2px 0 10px">${s}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bs2" ${non}>Annuler</button><button class="btn" style="background:var(--red);color:#fff" ${oui}>Supprimer</button>${extra||''}</div></div>`}
 /* Numéro attribué par l'appli (Piet, 23/12) : si le constat est supprimé « par erreur » (essai, doublon), son numéro est
  * libéré pour ne pas laisser de trou. Possible tant que le numéro n'a pas été modifié à la main et qu'aucun Word n'a été produit. */
-const numLibre=d=>!!(d&&d.numAuto&&d.numero&&d.numero===d.numAutoStr&&!d.wordProduit);
+const numAttribue=d=>!!(d&&d.numAuto&&d.numero&&d.numero===d.numAutoStr); // numéro donné par l'appli et non retouché à la main
+const numLibre=d=>numAttribue(d)&&!d.wordProduit;
 const numDejaSauve=d=>{const x=drafts.find(y=>y.id===d.id);return !!(x&&x.numAuto===d.numAuto&&x.numero===d.numero)}; // le brouillon enregistré porte déjà ce numéro
-const boutonErreur=(d,att)=>numLibre(d)?`<button class="btn" style="flex:1 1 100%;background:var(--navy);color:#fff" ${att}>Erreur / test : supprimer et libérer le n° ${esc(d.numero)}</button>`:'';
+const boutonErreur=(d,att)=>numAttribue(d)?`<button class="btn" style="flex:1 1 100%;background:var(--navy);color:#fff" ${att}>${d.wordProduit?'C\'était un test : supprimer et libérer':'Erreur / test : supprimer et libérer'} le n° ${esc(d.numero)}</button>`:'';
 const prochainNum=m=>(((CFG.libres||{})[m]||[])[0])||parseInt(CFG.next[m],10)||1;
 function libererNumero(d){
- if(!numLibre(d))return '';
+ if(!numAttribue(d))return '';
  const m=d.mat,n=+d.numAuto;CFG.libres=CFG.libres||{};
  const l=new Set(CFG.libres[m]||[]);l.add(n);
  let nx=parseInt(CFG.next[m],10)||1;
@@ -583,7 +584,7 @@ function libererNumero(d){
 }
 function redac(){
  const list=drafts.length?drafts.map(d=>{const c=completude(d);const m=MAT[d.mat]||MAT.statio;
-  if(S.confirmDel===String(d.id))return confirmeHtml(`Supprimer « ${esc(titreD(d))}${d.numero?' '+esc(d.numero):''} » ?`,'Le brouillon et ses photos sont effacés de cet appareil. Cette action est définitive.'+(numLibre(d)?' Son numéro reste utilisé (trou dans la numérotation), sauf avec « Erreur / test ».':''),`data-delok="${esc(d.id)}"`,'data-delno="1"',boutonErreur(d,`data-delerr="${esc(d.id)}"`));
+  if(S.confirmDel===String(d.id))return confirmeHtml(`Supprimer « ${esc(titreD(d))}${d.numero?' '+esc(d.numero):''} » ?`,'Le brouillon et ses photos sont effacés de cet appareil. Cette action est définitive.'+(numAttribue(d)?(d.wordProduit?' Un Word a déjà été produit avec ce numéro : ne le libérez que si c\'était un test, sinon il risque d\'être attribué deux fois. Sinon le numéro reste utilisé (trou dans la numérotation).':' Son numéro reste utilisé (trou dans la numérotation), sauf avec « Erreur / test ».'):''),`data-delok="${esc(d.id)}"`,'data-delno="1"',boutonErreur(d,`data-delerr="${esc(d.id)}"`));
   return `<div class="drow"><label class="selb" title="Sélectionner pour le téléchargement groupé"><input type="checkbox" data-sel="${esc(d.id)}" ${selOn(d.id)?'checked':''} aria-label="Sélectionner ce constat"></label><button class="pick" data-open="${esc(d.id)}" style="border-left:5px solid ${m.ac}"><div><div class="t">${esc(titreD(d))}${d.numero?' <span class="tag t-mut">'+esc(d.numero)+'</span>':''}</div><div class="s">${esc(m.nom)} · ${esc((d.plaque&&plaqueD(d))||d.pNom||d.rue||'—')} · ${esc(fr(d.date))} · <span style="color:${c.manque===0?'var(--green)':'var(--orange)'}">${c.manque===0?'complet':c.manque+' point(s) à compléter'}</span></div></div><span class="chev">${ic('chev')}</span></button><button class="xdel" data-deldraft="${esc(d.id)}" aria-label="Supprimer ce brouillon" title="Supprimer ce brouillon">✕</button></div>`}).join('')
   :`<div class="card empty">Aucun constat en cours.<br>Commencez par « Nouveau constat ».</div>`;
  const ec=enCoursAReprendre()?ENCOURS:null;
