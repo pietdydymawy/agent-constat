@@ -67,7 +67,8 @@ function ajusterTexte(texte,o){
   if(RE_ZONE.test(t))t=t.replace(RE_ZONE,(m,a,r,b,z)=>a+(o.rue?avecArticle(o.rue):r)+b+(o.zone||z));
   else manques.push('phrase « … fait partie de la zone … »');
   const ds=[o.avant,o.apres].filter(Boolean);
-  if(ds.length&&RE_DATES.test(t))t=t.replace(RE_DATES,(m,a,mois,b,dates,fin)=>a+phraseMois(ds)+b+ds.map(d=>dateModele(d,o.anneeConstat,o.chiffres)).join(' et ')+fin);
+  const mD=RE_DATES.exec(t);let chiffres=o.chiffres;if(mD){if(/\d\/\d{1,2}\/\d{4}(?!\d)/.test(mD[4]))chiffres=4;else if(/\d\/\d{1,2}\/\d{2}(?!\d)/.test(mD[4]))chiffres=2}
+  if(ds.length&&RE_DATES.test(t))t=t.replace(RE_DATES,(m,a,mois,b,dates,fin)=>a+phraseMois(ds)+b+ds.map(d=>dateModele(d,o.anneeConstat,chiffres)).join(' et ')+fin);
   else manques.push('phrase « Les collectes au mois de … prévues en dates du … »');
   return {texte:t,manques};
 }
