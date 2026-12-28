@@ -1401,7 +1401,7 @@ function adapterOccupe(t,d){
  if(!RE_OCCUPE.test(t||'')&&!RE_MX.test(t||'')&&!RE_DEPUIS.test(t||''))return t;
  RE_MX.lastIndex=0;
  const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame',nm=estEntreprise(d)?(nomEntreprise(d)||String(d.pNom||'').trim()||'…'):(String(d.pNom||'').trim()||'…');
- t=t.replace(RE_MX,()=>estEntreprise(d)?nm:`${civ} ${nm}`).replace(RE_DEPUIS,(x,a)=>a+(d.pDepuis?fr(d.pDepuis):'…'));
+ t=t.replace(RE_MX,()=>estEntreprise(d)?nm:`${civ} ${nm}`).replace(RE_DEPUIS,(x,a)=>a+(d.pDepuis?dateLongue(new Date(+d.pDepuis.slice(0,4),+d.pDepuis.slice(5,7)-1,+d.pDepuis.slice(8,10))):'…'));
  return t.replace(RE_OCCUPE,(x,a,lead,sp,nom)=>{
   if(estEntreprise(d))return a+lead+sp+(nomEntreprise(d)||String(d.pNom||'').trim()||'…');
   const civ=d.pCiv==='Madame'?'madame':d.pCiv==='Monsieur'?'monsieur':'monsieur/madame';
