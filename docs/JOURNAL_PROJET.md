@@ -294,3 +294,7 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 28/12/2026 — Nombres : menu déroulant au lieu des flèches − / + (demande de Piet)
 - Tous les nombres du formulaire du dépôt (sacs conformes / non conformes, cartons, sacs déposés BAV caméra, nombre de documents) sont des menus déroulants (0 ou 1 jusqu'à 30 ; documents jusqu'à 20). Test local : sélection 2 / 3 / 1 puis 2 documents, textes adaptés comme avant. **Non testé** sur téléphone.
+
+## 28/12/2026 — Mineurs : import depuis une capture ou une photo pour le papa et la maman (demande de Piet)
+- Dans l'étape Personne, quand le modèle a des champs « autorité parentale » (Papa / Maman), un bouton « Importer depuis une capture ou une photo : papa » et un pour maman s'ajoutent (la personne identifiée garde son bouton). La lecture est la même que pour la personne identifiée (même module, rien n'est gardé) ; l'agent coche les champs lus et ils vont dans les champs du modèle correspondants (civilité, nom, prénom, naissance, registre national, adresse, localité), reconnus à leur nom.
+- Test local avec lecture simulée et faux modèle (données fictives) : maman remplie, papa et personne identifiée intacts. **Non testé** : vraie lecture d'une capture, vrai modèle « mineur » (les noms exacts des champs sont devinés d'après « Civilité / Nom … autorité parentale Papa / Maman » ; un champ inhabituel ne sera pas rempli).
