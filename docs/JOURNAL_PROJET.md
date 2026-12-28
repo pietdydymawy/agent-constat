@@ -336,3 +336,8 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 28/12/2026 — Aperçu : « ligne d'infraction du modèle » en rouge (modèle mégot, environnement)
 - Ce modèle n'a pas de paragraphe « une infraction… » après « Nous, … » : l'infraction est dans le cadre FAIT(S) (« Infraction à l'article 1er, 2° du Règlement… »). `infosDuXml` s'en sert maintenant en repli (texte coupé avant le tiret). Il s'agit seulement de l'aperçu : le Word reprend le modèle tel quel et ce point n'était pas bloquant. Modèles relus à la prochaine ouverture (version de lecture 5). Non testé sur le vrai modèle.
+
+## 28/12/2026 — Mégot (environnement) : doublon « Mesures prises », « absent à la clôture » et signature alignés (demande de Piet)
+- Brouillons existants : le texte des constatations est nettoyé de « Mesures prises » + sa phrase (lues à tort comme constatations avant la correction du jour) ; la rubrique reste dans son cadre du Word. Appliqué au texte affiché et au Word.
+- Cadre de signature des modèles où « Agent Constatateur … » est décalé par des tabulations (ou des espaces) : « et X absent à la clôture » est écrit à la ligne, sous le nom, à la même position (avant : accolé après « communal », il retombait contre la marge gauche) ; l'image de la signature reprend le même décalage. Les modèles sans tabulations gardent l'ancienne disposition.
+- Test local sur XML fictif seulement. **Non testé** sur le vrai modèle (si le décalage vient d'un autre mécanisme, la disposition peut rester à ajuster : envoyer le résultat).
