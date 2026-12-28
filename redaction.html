@@ -146,6 +146,7 @@ body:not(.ok) .app,body:not(.ok) .demo{display:none}
         return null;
       }
       if(!(await AppSacPerms.accesRedaction(sb, true))){ window.location.replace('auth.html'); return null; }
+      window.REDAC_ACCES = { rgpEnv: await AppSacPerms.rgpEnvAutorise(sb) }; // RGP / Environnement : seulement avec la permission « redaction_rgp_env »
       return session;
     }catch(e){ window.location.replace('auth.html'); return null; }
   }
