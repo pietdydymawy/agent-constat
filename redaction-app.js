@@ -1024,8 +1024,8 @@ function wizard(){
   ${d.megLieu?`<div class="note n-warn">L'endroit change l'infraction. Vérifiez que l'infraction choisie correspond : « ${esc([i.titre,i.sous].filter(Boolean).join(' – '))} »${i.art?`<br><span style="font-size:11.5px">${esc(i.art)}</span>`:''}. Sinon, revenez au choix de l'infraction.</div>`:''}
   ${ouiNon('megRamasse',d.megRamasse,'Le contrevenant a-t-il ramassé son mégot ?')}
   ${ouiNon('megCendrier',d.megCendrier,'Un cendrier portatif lui a-t-il été remis ?')}
-  <div class="f"><label for="megAttitude">Attitude générale du contrevenant</label><input type="text" id="megAttitude" data-k="megAttitude" list="attitudes" value="${esc(d.megAttitude)}" placeholder="ex. calme et coopérant"><datalist id="attitudes">${['calme et coopérant','poli','indifférent','conteste les faits','agressif verbalement','refuse de collaborer'].map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
-  <div class="f"><label for="megDiscussion">Faits marquants de la discussion</label><textarea id="megDiscussion" data-k="megDiscussion" rows="4" placeholder="Propos tenus, explications données, réaction…">${esc(d.megDiscussion)}</textarea></div>`;
+  <div class="f"><label for="megAttitude">Attitude générale du contrevenant (facultatif)</label><input type="text" id="megAttitude" data-k="megAttitude" list="attitudes" value="${esc(d.megAttitude)}" placeholder="ex. calme et coopérant"><datalist id="attitudes">${['calme et coopérant','poli','indifférent','conteste les faits','agressif verbalement','refuse de collaborer'].map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+  <div class="f"><label for="megDiscussion">Faits marquants de la discussion (facultatif)</label><textarea id="megDiscussion" data-k="megDiscussion" rows="4" placeholder="Propos tenus, explications données, réaction…">${esc(d.megDiscussion)}</textarea></div>`;
  }else if(nom==='Personne'&&i.modele){
   const extras=(i.champs||[]).filter(c=>!CHAMPS_CONNUS.has(c)),vus=new Set();
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
@@ -1167,8 +1167,8 @@ function completude(d){
    it.push([!!d.megLieu,'Endroit où le mégot a été jeté (avaloir ou voie publique)','Il change l\'infraction : vérifiez votre choix',at('Mégot')]);
    it.push([!!d.megRamasse,'Mégot ramassé ou non','',at('Mégot')]);
    it.push([!!d.megCendrier,'Cendrier portatif remis ou non','',at('Mégot')]);
-   it.push([!!d.megAttitude,'Attitude du contrevenant','',at('Mégot')]);
-   it.push([!!d.megDiscussion,'Faits marquants de la discussion','',at('Mégot')]);
+   it.push([true,'Attitude du contrevenant (facultatif)',d.megAttitude?'':'Non renseignée : rien n\'est ajouté au PV',at('Mégot')]);
+   it.push([true,'Faits marquants de la discussion (facultatif)',d.megDiscussion?'':'Non renseignés : rien n\'est ajouté au PV',at('Mégot')]);
   }
   if(i.document) it.push([!!d.docDesc,'Document / identifiant retrouvé','',at('Personne')]);
  }
