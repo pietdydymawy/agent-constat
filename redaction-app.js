@@ -269,6 +269,21 @@ function exportJournal(){
 }
 const saveCfg=()=>{try{localStorage.setItem(K_CFG,JSON.stringify(CFG))}catch(e){}};
 const lastBinome=()=>{try{return localStorage.getItem(K_BIN)||''}catch(e){return ''}};
+/* Binôme d'après le PLANNING publié pour la date du constat (config plan_sem_*, même lecture que agent.html) : le collègue de
+ * l'équipe de l'agent ce jour-là. Proposé par défaut, jamais imposé ; sans équipe de deux ou sans correspondance : rien. */
+let PLAN_SEM=[];
+const nrmNom=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+async function chargerPlanning(){try{const r=await sb.from('config').select('cle,valeur').like('cle','plan_sem_%');PLAN_SEM=((r&&r.data)||[]).map(x=>{try{return JSON.parse(x.valeur)}catch(e){return null}}).filter(v=>v&&v.jours)}catch(e){PLAN_SEM=[]}}
+function binomePlanning(iso){
+ const moi=nrmNom(PROFIL.prenom);if(!moi||!iso)return '';
+ for(const w of PLAN_SEM)for(const j of (w.jours||[])){if(j.date!==iso)continue;
+  for(const e of (j.equipes||[])){const ags=e.agents||[];if(!ags.some(a=>nrmNom(a)===moi))continue;
+   const autres=ags.filter(a=>nrmNom(a)!==moi);if(autres.length!==1)return '';
+   const pre=nrmNom(autres[0]);return AGENTS.find(n=>nrmNom(n).split(' ')[0]===pre)||''}}
+ return '';
+}
+/* Défaut : choix de binôme fait aujourd'hui dans l'appli (s'il y en a un) > planning de la date > dernier binôme (aujourd'hui seulement). */
+const binomeDefaut=iso=>{const t=iso===today();return (t&&binomeDuJour())||binomePlanning(iso)||(t?lastBinome():'')};
 const binomeDuJour=()=>{try{const p=localStorage.getItem('agent_partenaire');return p&&p!=='seul'?p:''}catch(e){return ''}};
 const initialesDe=n=>String(n||'').split(/[\s-]+/).filter(Boolean).map(w=>w[0].toUpperCase()).join('').slice(0,3);
 
@@ -292,8 +307,8 @@ let prefill=null; try{prefill=JSON.parse(sessionStorage.getItem('appsac-redac-pr
 let S={view:DEPUIS_SIG?'matiere':'redac',step:0,d:null,geo:null};
 
 const blank=mat=>{
- const b=binomeDuJour()||lastBinome();
- return {id:Date.now(),mat,type:'',cible:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',abs2:false,date:today(),heure:nowT(),
+ const b=binomeDefaut(today());
+ return {id:Date.now(),mat,type:'',cible:'',depuisSignalement:DEPUIS_SIG,agent2:AGENTS.includes(b)?b:'',agent2Auto:AGENTS.includes(b),abs2:false,date:today(),heure:nowT(),
   plaque:'',marque:'',ville:'Tournai',rue:prefill&&prefill.addr||'',qual:'à proximité du n°',num:'',
   pNom:'',pPrenom:'',pAdresse:'',docDesc:'',pCiv:'',pNaiss:'',pVille:'',pRN:'',pRue:'',pNumA:'',extra:{},modele:'',constatModele:'',rensModele:'',texteRelu:false,depNature:'',docType:'',docSac:'',docPosSac:'',docEndroit:'',sansDocument:false,constatBase:'',constatAuto:'',nbSacC:'1',nbSacNC:'0',encombrants:false,docs:[{type:'',sac:'',pos:'',endroit:''}],megLieu:'',megCendrier:'',megRamasse:'',megAttitude:'',megDiscussion:'',conf:{},photos:[],constatLibre:'',complement:'',cloture:today(),numero:''};
 };
@@ -800,6 +815,13 @@ function champPlaque(d){return `<div class="f"><label for="plaque">Immatriculati
    <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque,d.plaqueBrut)?'':PLAQ_WARN}</span></div>`}
 const stepNb=(k,v,min)=>`<div style="display:flex;gap:6px;align-items:center"><button type="button" class="hbtn" data-nb="${k}:-1" style="padding:8px 14px" aria-label="Moins">−</button><input type="number" inputmode="numeric" min="${min}" id="nb_${k}" data-nbin="${k}" value="${esc(v)}" style="width:80px;text-align:center"><button type="button" class="hbtn" data-nb="${k}:1" style="padding:8px 14px" aria-label="Plus">+</button></div>`;
 /* Modèles « sac C » (personne physique et entreprise, même écran) : sacs conformes / non conformes, encombrants, documents. */
+/* Date des faits modifiée : si le binôme n'a pas été choisi à la main, on reprend celui du planning de cette date. */
+function majBinomeDate(d){
+ if(!(d.agent2Auto||!d.agent2))return;
+ const b=binomePlanning(d.date);if(!b||b===d.agent2)return;
+ d.agent2=b;d.agent2Auto=true;const sel=$('#agent2');if(sel)sel.value=b;
+ toast(`Second agent repris du planning du ${fr(d.date)} : ${b}`);
+}
 function changeNbDoc(n){
  const d=S.d;n=Math.max(1,Math.min(20,n));const docs=docsDe(d).map(x=>Object.assign({},x));
  if(n<docs.length){const perdus=docs.slice(n).filter(x=>x.type||x.pos||x.endroit||x.sac);if(perdus.length&&!confirm('Retirer le(s) dernier(s) document(s) déjà renseigné(s) ?'))return render();docs.length=n}
@@ -1581,6 +1603,8 @@ document.addEventListener('input',e=>{
   const w=$('#plaqwarn');if(w)w.textContent=(!S.d.plaque||plaqueOk(S.d.plaque,S.d.plaqueBrut))?'':PLAQ_WARN;
  }else S.d[k]=e.target.value;
  if(k==='heure2'&&S.d.heure2)annulerRappel(S.d.id);
+ if(k==='date')majBinomeDate(S.d);
+ if(k==='agent2')S.d.agent2Auto=false;
  if(['rue','num','ville'].includes(k))S.d.lieuSource='';
  if(k==='agent2'){if(!S.d.agent2)S.d.abs2=false;render()}
  if(k==='megLieu')render();
@@ -1635,6 +1659,7 @@ document.addEventListener('change',async e=>{
 (async()=>{
  try{const {data:p}=await sb.from('profiles').select('prenom,nom').eq('id',uid).maybeSingle();PROFIL={prenom:(p&&p.prenom)||'',nom:(p&&p.nom)||''};MOI=[p&&p.prenom,p&&p.nom].filter(Boolean).join(' ')||(user.email||'Agent').split('@')[0];}catch(e){}
  try{const {data}=await sb.rpc('appsac_partenaires');AGENTS=(data||[]).map(a=>{if(typeof a==='string')return a;const n=[a.prenom,a.nom].filter(Boolean).join(' ');if(n&&a.nom)AG_PV[n]=nomCourt(a.prenom,a.nom);return n}).filter(Boolean);}catch(e){}
+ await chargerPlanning();
  if(window.AppSacWord){await chargerModeles();await chargerSignature();}
  envoyerJournal();
  render();
