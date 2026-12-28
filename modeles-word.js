@@ -171,10 +171,10 @@ function remplacerDateEcrite(xml,date){
  return xml.replace(RE_PARA,p=>/Dont acte clos/.test(texte(p))?p.replace(/(<w:t(?:\s[^>]*)?>[^<]*?)\b\d{2}\/\d{2}\/\d{4}\b/,(m,a)=>a+xmlEsc(date)):p);
 }
 
-/* Zone de signature : du paragraphe « Dont acte clos » jusqu'au premier saut de page (certains modèles,
+/* Zone de signature : du paragraphe « Dont acte clos » ou « Dont acte, le … » (modèles environnement) jusqu'au premier saut de page (certains modèles,
  * ex. PMR invalide, contiennent ensuite un courrier avec ses propres images, qui reste intact). */
 function zoneSignature(xml){
- const ps=paragraphes(xml);const k=ps.findIndex(p=>/^Dont acte clos/.test(p.t));
+ const ps=paragraphes(xml);const k=ps.findIndex(p=>/^Dont acte\b/.test(p.t));
  if(k<0)return null;
  const debut=ps[k].i,finCorps=xml.lastIndexOf('<w:sectPr');
  const rx=/<w:br\b[^>]*w:type="page"|<w:pageBreakBefore\b|<w:pPr>(?:(?!<\/w:pPr>)[\s\S])*?<w:sectPr\b/g;rx.lastIndex=ps[k].i+ps[k].s.length;
