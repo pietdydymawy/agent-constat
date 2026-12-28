@@ -474,10 +474,26 @@ async function sauver(fichiers){
  * proposition champ par champ, rien n'est appliqué sans clic. La capture n'est pas gardée. ── */
 const URL_BCE='https://economie.fgov.be/fr/themes/entreprises/banque-carrefour-des/services-pour-tous/consultation-et-recherche-de/banque-carrefour-des';
 const LIB_IMP=[['pCiv','Civilité'],['pNom','Nom'],['pPrenom','Prénom'],['pNaiss','Date de naissance'],['pRN','N° de registre national'],['pRue','Rue'],['pNumA','N°'],['pVille','Code postal et localité'],['plaque','Immatriculation'],['marque','Marque'],['bceNum','N° d\'entreprise'],['bceNom','Dénomination']];
-function ouvrirImport(){
+/* Mineurs (Piet, 28/12) : l'import capture / photo existe aussi pour chaque titulaire de l'autorité parentale (papa, maman). Les valeurs lues
+ * vont dans les champs « autorité parentale » du modèle (champs supplémentaires), reconnus à leur nom (civilité, nom, prénom, naissance, registre national, adresse, localité). */
+const PAR_RE={papa:/papa|p[eè]re/i,maman:/maman|m[eè]re/i};
+const parDe=c=>{const n=normC(c);return PAR_RE.papa.test(n)?'papa':PAR_RE.maman.test(n)?'maman':''};
+function roleParent(c){const n=normC(c);
+ if(/civil/.test(n))return'pCiv';if(/naiss/.test(n))return'pNaiss';if(/registre|\brn\b|r n/.test(n))return'pRN';
+ if(/prenom/.test(n))return'pPrenom';if(/ville|localite|commune|code postal|\bcp\b/.test(n))return'pVille';if(/adresse|\brue\b/.test(n))return'pRue';if(/\bnom\b/.test(n))return'pNom';return''}
+const LIB_PAR=['pCiv','pNom','pPrenom','pNaiss','pRN','pRue','pNumA','pVille'];
+function appliquerImportParent(d,c,ks,grp,extras){
+ const ex=Object.assign({},d.extra),val=k=>String(c[k]||'').trim();
+ for(const f of extras.filter(x=>parDe(x)===grp)){const r=roleParent(f);if(!r)continue;
+  let v='';if(r==='pRue'){if(ks.includes('pRue')||ks.includes('pNumA'))v=[ks.includes('pRue')?val('pRue'):'',ks.includes('pNumA')?val('pNumA'):''].filter(Boolean).join(' ')}
+  else if(ks.includes(r))v=r==='pNaiss'?fr(val(r)):val(r);
+  if(v)ex[f]=v}
+ d.extra=ex;
+}
+function ouvrirImport(grp){
  if(!window.AppSacImport){toast('Module d\'import non chargé');return}
- const d=S.d;const ov=document.createElement('div');ov.id='impbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9998;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
- ov.innerHTML=`<div class="card" style="max-width:520px;width:100%"><div style="font-weight:800;font-size:15px">Importer depuis une capture d'écran</div>
+ const d=S.d;const LIBS=grp?LIB_IMP.filter(([k])=>LIB_PAR.includes(k)):LIB_IMP;const ov=document.createElement('div');ov.id='impbox';ov.style.cssText='position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9998;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+ ov.innerHTML=`<div class="card" style="max-width:520px;width:100%"><div style="font-weight:800;font-size:15px">Importer depuis une capture d'écran${grp?' : '+(grp==='papa'?'papa':'maman')+' (autorité parentale)':''}</div>
   <p class="lead" style="margin-top:4px">Registre national, DIV, BCE, carte d'identité, titre de séjour ou permis de conduire. Pour une carte, prenez le <b>recto et le verso</b> (la bande de caractères du verso est contrôlée par ses chiffres de contrôle) et choisissez les deux photos ensemble. Sur PC : faites la capture (Windows + Maj + S) puis <b>collez-la ici (Ctrl + V)</b>, ou choisissez le fichier. La lecture se fait sur cet appareil ; la capture n'est ni envoyée ni gardée.</p>
   <label class="fill" for="impf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Choisir une ou plusieurs captures</label><input type="file" id="impf" accept="image/*" multiple style="display:none">
   ${(d.photos||[]).some(p=>p.hash)?`<div class="lbl" style="margin-top:8px">Ou une photo déjà prise pour ce constat (ex. carte d'identité)</div><div style="display:flex;gap:6px;flex-wrap:wrap">${d.photos.map((p,k)=>p.hash?`<label style="display:flex;flex-direction:column;align-items:center;font-size:11px"><img src="${esc(thumbOk(p.thumb)?p.thumb:'')}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"><input type="checkbox" data-impph="${k}"></label>`:'').join('')}</div><button class="hbtn" id="impphotos" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px">Lire les photos cochées</button>`:''}
@@ -491,9 +507,9 @@ function ouvrirImport(){
   catch(err){res.innerHTML=`<div class="note n-warn">Lecture impossible : ${esc(err&&err.message||err)}</div>`}
  }
  function afficher(a,t){
-  const ks=LIB_IMP.filter(([k])=>champs[k]);
+  const ks=LIBS.filter(([k])=>champs[k]);
   res.innerHTML=(ks.length?`<div class="lbl" style="margin-top:6px">Champs lus${a.type?' ('+({rn:'registre national',div:'DIV',bce:'BCE',carte:'carte ou permis'})[a.type]+')':''} : relisez, corrigez, cochez</div>
-   ${ks.map(([k,l])=>{const cur=d[k]||'';const ok=true;return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" data-impk="${k}" ${ok?'checked':''} style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)" aria-label="Utiliser ${esc(l)}"><div style="flex:1"><label style="font-size:11.5px;font-weight:700" for="imp_${k}">${esc(l)}</label><input type="${k==='pNaiss'?'date':'text'}" id="imp_${k}" data-impv="${k}" value="${esc(champs[k])}" style="min-height:38px;padding:6px 10px;font-size:15px">${cur&&cur!==champs[k]?`<div style="font-size:11px;color:var(--orange)">Actuel : ${esc(cur)}</div>`:''}</div></div>`}).join('')}
+   ${ks.map(([k,l])=>{const cur=grp?'':(d[k]||'');const ok=true;return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" data-impk="${k}" ${ok?'checked':''} style="width:20px;height:20px;flex-shrink:0;accent-color:var(--green)" aria-label="Utiliser ${esc(l)}"><div style="flex:1"><label style="font-size:11.5px;font-weight:700" for="imp_${k}">${esc(l)}</label><input type="${k==='pNaiss'?'date':'text'}" id="imp_${k}" data-impv="${k}" value="${esc(champs[k])}" style="min-height:38px;padding:6px 10px;font-size:15px">${cur&&cur!==champs[k]?`<div style="font-size:11px;color:var(--orange)">Actuel : ${esc(cur)}</div>`:''}</div></div>`}).join('')}
    ${a.notes.map(n=>`<div class="note n-warn">${esc(n)}</div>`).join('')}
    <button class="btn bp" id="impok" style="width:100%;margin-top:6px">Utiliser les champs cochés</button>`
    :'<div class="note n-warn">Aucun champ reconnu. Recadrez la capture sur la fiche (nom, adresse, numéros) et réessayez, ou recopiez à la main.</div>')
@@ -506,7 +522,7 @@ function ouvrirImport(){
  ov.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();
   if(b.id==='impclose')return fermer();
   if(b.id==='impphotos'){(async()=>{const ks=[...ov.querySelectorAll('[data-impph]:checked')].map(x=>+x.dataset.impph);const bl=[];for(const k of ks){const p=d.photos[k];const x=p&&p.hash&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);if(x)bl.push(x)}if(!bl.length)return toast('Cochez une ou plusieurs photos');lire(bl)})();return}
-  if(b.id==='impok'){const pris=[...ov.querySelectorAll('[data-impk]:checked')].map(x=>x.dataset.impk);appliquerImport(d,champs,pris);fermer();render();memoEnCours();toast(`${pris.length} champ(s) repris de la capture : vérifiez`)}
+  if(b.id==='impok'){const pris=[...ov.querySelectorAll('[data-impk]:checked')].map(x=>x.dataset.impk);if(grp)appliquerImportParent(d,champs,pris,grp,((infD(d)||{}).champs||[]).filter(x=>!CHAMPS_CONNUS.has(x)));else appliquerImport(d,champs,pris);fermer();render();memoEnCours();toast(`${pris.length} champ(s) repris de la capture : vérifiez`)}
  });
 }
 function appliquerImport(d,c,ks){
@@ -974,7 +990,7 @@ function wizard(){
   <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
   ${estEntreprise(d)?'':`<div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>`}
   ${estEntreprise(d)?'':champsBce(d)}
-  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${extras.map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'';return `<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
+  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${['papa','maman'].filter(g=>extras.some(c=>parDe(c)===g)).map(g=>`<button class="fill" data-impgrp="${g}" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture ou une photo : ${g==='papa'?'papa':'maman'}</button>`).join('')}${extras.map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'';return `<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
  }else if(nom==='Personne'){
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   ${boutonImport()}
@@ -1644,6 +1660,7 @@ document.addEventListener('click',e=>{
  if(t.id==='rapon'){const due=planifierRappel(S.d);render();return toast(`Rappel du second passage à ${hm(due)}`)}
  if(t.id==='rapoff'){annulerRappel(S.d.id);return render()}
  if(t.id==='import')return ouvrirImport();
+ if(t.dataset.impgrp)return ouvrirImport(t.dataset.impgrp);
  if(t.dataset.mat){const nd=blank(t.dataset.mat);if(nd.mat!=='statio')return go('cible',{d:nd,step:0,geo:null});journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
  if(t.dataset.cible){S.d.cible=t.dataset.cible;journal('constat_cree',S.d,{depuis_signalement:!!S.d.depuisSignalement});return go('wizard',{step:0,geo:null})}
  if(t.dataset.nb&&S.d){const [k,dl]=t.dataset.nb.split(':');const dv=+dl;if(k==='nbDoc')return changeNbDoc(docsDe(S.d).length+dv);const mn=minNb(k,S.d),c0=parseInt(S.d[k],10);S.d[k]=String(Math.min(99,Math.max(mn,(isNaN(c0)?(mn?1:0):c0)+dv)));return render()}
