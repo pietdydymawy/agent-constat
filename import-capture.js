@@ -109,6 +109,8 @@ function analyserRN(ls){
  // date de naissance écrite sous le nom (« 19.02.1992 Lieu Acte no … ») si le numéro n'a pas pu la donner
  if(!c.pNaiss){const l=ls.slice(0,12).map(x=>x.match(/^(\d{2})[.,](\d{2})[.,](\d{4})\s+\S.*\bActe\b/i)).find(Boolean);if(l)c.pNaiss=`${l[3]}-${l[2]}-${l[1]}`}
  if(nm){const m=nm.v.match(/^([^,]+?)\s*,\s*(.+)$/);if(m){c.pNom=m[1].trim();c.pPrenom=m[2].trim().split(/\s+/)[0]}else c.pNom=nm.v} // le RN liste tous les prénoms : seul le premier est repris (Piet, 23/12)
+ // date à laquelle la personne est inscrite à l'adresse actuelle : date de la ligne 020 (ADR) la plus récente (Piet, 28/12)
+ if(adr){const dm=String(ls[adr.i]||'').match(/(?:^|\s)(\d{2})[.,](\d{2})[.,](\d{4})\s+\d{4}\s*\//);if(dm)c.pDepuis=`${dm[3]}-${dm[2]}-${dm[1]}`}
  if(adr){let m=lireAdrRN(adr.v);
   if(m){c.pRue=m[2].replace(/\s*\([A-Z]{1,5}\)/g,'').trim();c.pNumA=m[3].trim().replace(/^[lI]/,'1');
    // localité : la commune (ligne 001) qui porte le même code postal, sinon la plus récente
