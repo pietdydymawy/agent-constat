@@ -318,7 +318,8 @@ const RE_DEPOT=/\bsacs?\b|carton|d[ée]p[ôo]t|d[ée]chet|encombrant|immondice|o
 /* Modèles « sac C » (sac règlementaire « Ville de Tournai » déposé hors horaires), identiques pour personne physique et entreprise :
  * reconnus à la phrase d'ouverture du modèle, pas au nom du fichier (chaque agent peut nommer le sien autrement). */
 const SAC_C_RE=/le\s+d[ée]p[ôo]t\s+d[’']un\s+sac\s+(r[èée]gl?ementaire)\s*«\s*Ville\s+de\s+Tournai\s*»/i;
-const DOC_SAC_RE=/Un\s+document\s+personnel\s+a\s+(?:été\s+)?retrouvé\s+dans\s+le\s+dépôt\s*\./i;
+/* Le 1er groupe garde une précision éventuelle du modèle (« au nom d’un ancien locataire » : modèles locataire / propriétaire). */
+const DOC_SAC_RE=/Un\s+document\s+personnel((?:\s+(?:au\s+nom|appartenant)\s+[^.]*?)?)\s+a\s+(?:été\s+)?retrouvé\s+dans\s+le\s+dépôt\s*\./i;
 /* Modèles « carton » : même base que le sac C (formulaire du dépôt, documents), avec en plus le nombre de cartons (Piet, 28/12). */
 const CARTON_RE=/le\s+d[ée]p[ôo]t\s+d[’']un\s+carton(\s+non\s+r[èée]gl?ementaire)?/i;
 const kindDepot=d=>{if(d.mat==='statio'||estMegot(d))return '';const t=d.constatBase||d.constatModele||'';return SAC_C_RE.test(t)?'sac':CARTON_RE.test(t)?'carton':''};
@@ -841,10 +842,11 @@ function vendrediAutour(iso){
 const dateLongue=t=>`${t.getDate()===1?'1er':t.getDate()} ${MOIS_FR[t.getMonth()]} ${t.getFullYear()}`;
 /* Paragraphe Ipalle (PMC / cartons) : rue, zone, mois et dates des collectes avant / après les faits repris automatiquement du calendrier Ipalle
  * (Piet, 28/12). Rien n'est changé si la rue est introuvable, partagée entre zones sans choix, ou la date absente : le bloc « Calendrier Ipalle » reste disponible. */
+/* Année écrite en clair dans les dates (« 03/12/25 »), jamais le jeton «Année» (Piet, 28/12) ; 2 chiffres comme dans les modèles, 4 si le jeton en a 4. */
+function optsIpalle(d,r){const an=String(valModele(d).Année||'');return {rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat:0,chiffres:an.length===4?4:2}}
 function adapterIpalle(base,d){
  const A=IP(),r=d.date&&d.rue?ipCalcul(d):null;if(!A||!r||!r.z||!r.c||!(r.c.avant||r.c.apres))return null;
- const an=String(valModele(d).Année||'');const anneeConstat=an.length===2?2000+(+an):(+an||+String(d.date).slice(0,4));
- return A.ajusterTexte(base,{rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat,chiffres:an.length===2?2:4}).texte;
+ return A.ajusterTexte(base,optsIpalle(d,r)).texte;
 }
 function adapterRens(base,d){
  const A=IP();if(A&&A.concerneIpalle(base))return adapterIpalle(base,d);
@@ -1023,8 +1025,7 @@ function blocIpalle(d){
 }
 function ajusterIpalle(){
  const d=S.d,A=IP(),r=ipCalcul(d);if(!A||!r||!r.z||!r.c)return toast('Zone ou date manquante');
- const an=String(valModele(d).Année||'');const anneeConstat=an.length===2?2000+(+an):(+an||+String(d.date).slice(0,4));
- const o=A.ajusterTexte(d.rensModele,{rue:d.rue,zone:r.z.zone,avant:r.c.avant,apres:r.c.apres,anneeConstat,chiffres:an.length===2?2:4});
+ const o=A.ajusterTexte(d.rensModele,optsIpalle(d,r));
  if(o.texte!==d.rensModele){d.rensModele=o.texte;d.texteRelu=false}
  render();toast(o.manques.length?'Non trouvé dans le texte : '+o.manques.join(', ')+'. Relisez le paragraphe.':'Paragraphe ajusté : relisez-le');
 }
@@ -1281,14 +1282,15 @@ function adapterSacC(base,d){
  if(car){if(extra)ph.push(extra)}
  else if(nNC>0)ph.push(`Le dépôt comprenait également ${nbMot(nNC)} sac${nNC>1?'s':''} non ${mot}${nNC>1?'s':''}.`);
  if(d.encombrants)ph.push('Des encombrants se trouvaient également à proximité du dépôt.');
- ph.push(n===1?'Un document personnel a été retrouvé dans le dépôt.':`${nbMot(n).replace(/^./,c=>c.toUpperCase())} documents personnels ont été retrouvés dans le dépôt.`);
+ const dq=((DOC_SAC_RE.exec(out)||[])[1]||'').trim(),q=dq?' '+dq:'';
+ ph.push(n===1?`Un document personnel${q} a été retrouvé dans le dépôt.`:`${nbMot(n).replace(/^./,c=>c.toUpperCase())} documents personnels${q} ont été retrouvés dans le dépôt.`);
  docs.forEach((x,k)=>{
   const sujet=n===1?'Le document':`Le ${n===2&&k===1?'second':ORD_DOC[k]||('n° '+(k+1))} document`.replace('Le n° ','Le document n° ').replace(/ document$/,m=>/n° \d+ document$/.test(m)?'':m);
   const ty=(x.type||'').trim();
   ph.push(`${sujet}${ty?` (${ty})`:''} a été trouvé dans le ${contDoc(x,d)} ${(x.pos||'').trim()||'…'} et ce, ${(x.endroit||'').trim()||'…'}.`);
  });
  const apres=ph.join(' ');
- if(DOC_SAC_RE.test(out))return out.replace(DOC_SAC_RE,apres);
+ if(DOC_SAC_RE.test(out))return out.replace(DOC_SAC_RE,()=>apres);
  const i=out.search(car?CARTON_RE:SAC_C_RE),fin=out.indexOf('.',i);
  return fin<0?(out.trim()+' '+apres):out.slice(0,fin+1)+' '+apres+out.slice(fin+1);
 }
