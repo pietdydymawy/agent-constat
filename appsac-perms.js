@@ -15,6 +15,9 @@ window.AppSacPerms = (function(){
   async function a(sb, code, forcer){ return (await mes(sb, forcer)).includes(code); }
   // Accès au module Rédaction : développeurs (et plus tard testeurs).
   const CODES_REDACTION = ['constatateur_developpeur'];
+  // RGP et Environnement : permission distincte (SQL-38). Sans elle, Rédaction reste limitée au stationnement. Confort d'interface : l'attribution se fait en base.
+  const CODE_RGP_ENV = 'redaction_rgp_env';
+  async function rgpEnvAutorise(sb, forcer){ return (await mes(sb, forcer)).includes(CODE_RGP_ENV); }
   // Téléphone ou tablette ? (Android, iPhone, iPad, iPadOS déguisé en Mac). Confort d'interface, pas une sécurité.
   function telephone(){
     const ua = navigator.userAgent || '';
@@ -27,5 +30,5 @@ window.AppSacPerms = (function(){
     const p = await mes(sb, forcer);
     return CODES_REDACTION.some(c => p.includes(c));
   }
-  return { mes, a, accesRedaction, appareilOk, telephone };
+  return { mes, a, accesRedaction, rgpEnvAutorise, appareilOk, telephone };
 })();
