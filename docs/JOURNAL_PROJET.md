@@ -287,3 +287,10 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 ## 28/12/2026 — Modèles chardons / terrains : nom de la personne identifiée dans la phrase « occupé par … » (demande de Piet)
 - Le texte « …sur le terrain occupé par monsieur Intel. » (nom d'un ancien dossier resté dans le modèle) devient « …occupé par madame Dupont » / « monsieur Durand » d'après la civilité et le nom saisis à l'étape Personne (« monsieur/madame » et « … » tant que rien n'est saisi). Entreprise : la dénomination saisie, la mention du modèle (« la société », « l'entreprise ») est conservée. S'applique à tout modèle contenant « occupé par monsieur/madame/la société … ». Texte modifiable à la main (« Réappliquer mes relevés »).
 - Test local (faux modèle, personne physique : madame Dupont puis monsieur Durand). **Non testé** : cas entreprise, vrais modèles chardons.
+
+## 28/12/2026 — Modèles « cimetière » : même formulaire que le BAV simple (demande de Piet)
+- Reconnus à « la présence de … au sein du container » + « Un document personnel a été retrouvé dans le dépôt » ; même formulaire (sacs conformes, non conformes, cartons, encombrants, documents) ; « plusieurs sacs non conformes » est remplacé d'après les relevés (J24, à valider). Personne physique et entreprise : même code.
+- Test local (faux modèle). **Non testé** : vrais modèles cimetière, Renseignements (non modifiés). Les phrases « à proximité du dépôt » / « dans le dépôt » restent celles du modèle.
+
+## 28/12/2026 — Nombres : menu déroulant au lieu des flèches − / + (demande de Piet)
+- Tous les nombres du formulaire du dépôt (sacs conformes / non conformes, cartons, sacs déposés BAV caméra, nombre de documents) sont des menus déroulants (0 ou 1 jusqu'à 30 ; documents jusqu'à 20). Test local : sélection 2 / 3 / 1 puis 2 documents, textes adaptés comme avant. **Non testé** sur téléphone.
