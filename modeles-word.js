@@ -74,6 +74,30 @@ function remplacerChamps(xml,val,manquants){
  });
 }
 
+/* Mois et année collés (« 28 décembre2026 ») : champs « Mois » et « Année1 » sans espace entre eux dans certains modèles (J17).
+ * Un espace est ajouté quand un mois est suivi directement d'un chiffre ; les modèles qui ont déjà l'espace ne sont pas touchés. */
+const MOIS_RE='janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre';
+function espaceMoisAnnee(xml){
+ const entre=new RegExp(`(<w:t(?:\\s[^>]*)?>)([^<]*?(?<![A-Za-zÀ-ÿ])(?:${MOIS_RE}))(<\\/w:t>(?:(?!<w:t[\\s>]|<\\/w:p>)[\\s\\S])*?<w:t(?:\\s[^>]*)?>)(\\d)`,'gi');
+ let out=xml.replace(entre,(m,a,b,c,d)=>`<w:t xml:space="preserve">${b} ${c}${d}`);
+ const colle=new RegExp(`(?<![A-Za-zÀ-ÿ])(${MOIS_RE})(?=\\d{4}\\b)`,'gi');
+ return out.replace(/(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g,(m,a,t,c)=>{const t2=t.replace(colle,'$1 ');return t2===t?m:`<w:t xml:space="preserve">${t2}${c}`});
+}
+/* « CONSTATATIONS/INFORMATIONS » remonte sous l'article (demande de Piet, 28/12) : les sauts de page et paragraphes vides placés
+ * avant ce titre dans le modèle sont retirés, pour ne pas laisser un grand vide en bas de la première page. */
+function remonterConstatations(xml){
+ const ps=paragraphes(xml);const k=ps.findIndex(p=>RE_T_CONSTAT.test(p.t));if(k<0)return xml;
+ const h=ps[k];let j=k-1;while(j>=0&&!ps[j].t)j--;
+ const debut=j>=0?ps[j].i+ps[j].s.length:0;
+ const brRe=/<w:br\b[^>]*w:type="page"[^>]*\/>/g,pbRe=/<w:pageBreakBefore\b[^>]*\/>/g;
+ let seg=xml.slice(debut,h.i).replace(brRe,'').replace(pbRe,'');
+ if(!/<w:tbl\b|<w:tc\b|<\/w:tc>/.test(seg)){
+  const vides=[];RE_PARA.lastIndex=0;let m;while((m=RE_PARA.exec(seg)))if(!texte(m[0]).trim()&&!/<w:drawing|<w:pict|<w:sectPr|<w:fldChar/.test(m[0]))vides.push({i:m.index,s:m[0]});
+  for(let n=vides.length-2;n>=0;n--)seg=seg.slice(0,vides[n].i)+seg.slice(vides[n].i+vides[n].s.length);
+ }
+ const hp=h.s.replace(brRe,'').replace(pbRe,'');
+ return xml.slice(0,debut)+seg+hp+xml.slice(h.i+h.s.length);
+}
 function paragraphes(xml){const out=[];let m;RE_PARA.lastIndex=0;while((m=RE_PARA.exec(xml)))out.push({i:m.index,s:m[0],t:texte(m[0]).trim()});return out}
 
 /* Remplace le texte de constatation du modèle (premier paragraphe non vide après le titre) en gardant sa mise en forme. */
@@ -467,11 +491,13 @@ async function remplir(buf,val,constatation,photos,signature,opts){
  // contenu
  const champs2=/MERGEFIELD\s+"?Nom_2e_constatateur/.test(xml.replace(/<[^>]+>/g,''));
  xml=remplacerChamps(xml,val,manquants);
+ xml=espaceMoisAnnee(xml);
  if(val.__phraseAgents)xml=phraseAgents(xml,val.__phraseAgents);
  if(val.__agent2&&!champs2)xml=deuxAgents(xml,val.Nom,val.__agent2);
  xml=remplirLibellePlaque(xml,val.Plaque_DIV);
  xml=remplacerDateEcrite(xml,val.__dateCloture||'');
  xml=remplacerConstatation(xml,constatation,val);
+ xml=remonterConstatations(xml);
  if(val.__renseignements!=null&&bloc(paragraphes(xml),RE_T_RENS))xml=remplacerBloc(xml,RE_T_RENS,val.__renseignements,'RENSEIGNEMENTS',val);
  const anc=retirerAnciennesAnnexes(xml);xml=anc.xml;
  const sig=retirerSignature(xml,rels,zip);xml=sig.xml;rels=sig.relsXml;
@@ -597,6 +623,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
+const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{espaceMoisAnnee,remonterConstatations,deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);
