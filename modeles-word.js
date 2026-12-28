@@ -103,10 +103,10 @@ function paragraphes(xml){const out=[];let m;RE_PARA.lastIndex=0;while((m=RE_PAR
 /* Remplace le texte de constatation du modèle (premier paragraphe non vide après le titre) en gardant sa mise en forme. */
 /* Titres de bloc : stationnement « INFORMATIONS - CONSTATATIONS » ; RGP « CONSTATATIONS/INFORMATIONS » puis « RENSEIGNEMENTS ». */
 const RE_T_CONSTAT=/^(INFORMATIONS\s*[-–]\s*CONSTATATIONS|CONSTATATIONS\s*\/?\s*[-–]?\s*INFORMATIONS|CONSTATATIONS)\b/i;
-const RE_T_RENS=/^RENSEIGNEMENTS\b/i, RE_T_FIN=/^ANNEXE/i;
+const RE_T_RENS=/^RENSEIGNEMENTS\b/i, RE_T_FIN=/^ANNEXE/i, RE_T_MES=/^MESURES\s+PRISES\b/i; // « Mesures prises » est une rubrique à part (modèles environnement) : jamais comprise dans les constatations
 function bloc(ps,reTitre){
  const k=ps.findIndex(p=>reTitre.test(p.t));if(k<0)return null;
-  const cibles=[];cibles.titre=ps[k];for(let j=k+1;j<ps.length;j++){if(RE_T_FIN.test(ps[j].t)||RE_T_RENS.test(ps[j].t)||RE_T_CONSTAT.test(ps[j].t))break;if(ps[j].t)cibles.push(ps[j])}
+  const cibles=[];cibles.titre=ps[k];for(let j=k+1;j<ps.length;j++){if(RE_T_FIN.test(ps[j].t)||RE_T_RENS.test(ps[j].t)||RE_T_MES.test(ps[j].t)||RE_T_CONSTAT.test(ps[j].t))break;if(ps[j].t)cibles.push(ps[j])}
  return cibles;
 }
 /* Remplace le texte d'un bloc (premier paragraphe non vide après le titre, en gardant sa mise en forme ;
@@ -154,13 +154,13 @@ function infosDuXml(xml){
  const ps=paragraphes(xml);const tout=ps.map(p=>p.t).join('\n');
  const mat=/CODE DE LA ROUTE/i.test(tout)?'statio':/D[ÉE]LINQUANCE ENVIRONNEMENTALE|ENVIRONNEMENT/i.test(tout)?'env':/REGLEMENT G[ÉE]N[ÉE]RAL DE POLICE/i.test(tout)?'rgp':'';
  const k=ps.findIndex(p=>/^Nous,/.test(p.t));
- const article=(ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t||'';
+ const article=((ps.slice(k<0?0:k+1).find(p=>/^(une|des)\s+infractions?\b/i.test(p.t))||{}).t)||(()=>{const f=ps.map(p=>/Infractions?\s+à\s+l[’']article[^]*/i.exec(p.t)).find(Boolean);return f?f[0].split(/\s[–-]\s/)[0].trim():''})(); // repli : cadre FAIT(S) des modèles environnement
  const personne=((ps.find(p=>/^(PERSONNE[^:]*|SUSPECT[^:]*|CONTREVENANT[^:]*|SOCI[ÉE]T[ÉE][^:]*|ENTREPRISE[^:]*)\s*:/.test(p.t))||{}).t||'').split(':')[0].trim();
  const texteDe=re=>{const c=bloc(ps,re);return c?c.map(p=>texteChamps(p.s)).join('\n'):null};
  const champs=champsDuModele(xml);
  // ligne « Immatriculation du véhicule : » sans champ dans certains modèles (ex. Zone herbeuse, personne physique) : remplie avec la plaque saisie
  if(!champs.includes('Plaque_DIV')&&ps.some(p=>RE_LIB_PLAQUE.test(p.t)))champs.push('Plaque_DIV');
- return {v:3,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs};
+ return {v:5,mat,article,personne,constat:texteDe(RE_T_CONSTAT),renseignements:texteDe(RE_T_RENS),champs};
 }
 async function infosModele(buf){
  const JSZip=JSZipRef();const zip=await JSZip.loadAsync(buf);return infosDuXml(await zip.file('word/document.xml').async('string'));
