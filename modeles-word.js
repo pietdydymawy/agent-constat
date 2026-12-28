@@ -106,7 +106,7 @@ const RE_T_CONSTAT=/^(INFORMATIONS\s*[-–]\s*CONSTATATIONS|CONSTATATIONS\s*\/?\
 const RE_T_RENS=/^RENSEIGNEMENTS\b/i, RE_T_FIN=/^ANNEXE/i;
 function bloc(ps,reTitre){
  const k=ps.findIndex(p=>reTitre.test(p.t));if(k<0)return null;
- const cibles=[];for(let j=k+1;j<ps.length;j++){if(RE_T_FIN.test(ps[j].t)||RE_T_RENS.test(ps[j].t)||RE_T_CONSTAT.test(ps[j].t))break;if(ps[j].t)cibles.push(ps[j])}
+  const cibles=[];cibles.titre=ps[k];for(let j=k+1;j<ps.length;j++){if(RE_T_FIN.test(ps[j].t)||RE_T_RENS.test(ps[j].t)||RE_T_CONSTAT.test(ps[j].t))break;if(ps[j].t)cibles.push(ps[j])}
  return cibles;
 }
 /* Remplace le texte d'un bloc (premier paragraphe non vide après le titre, en gardant sa mise en forme ;
@@ -115,7 +115,15 @@ function remplacerBloc(xml,reTitre,txt,nomTitre,val){
  txt=String(txt||'').replace(/«([^«»\s]+)»/g,(m,c)=>val&&Object.prototype.hasOwnProperty.call(val,c)?String(val[c]):m);
  const cibles=bloc(paragraphes(xml),reTitre);
  if(!cibles)throw new Error(`Titre « ${nomTitre} » introuvable dans le modèle`);
- if(!cibles.length)throw new Error(`Paragraphe sous « ${nomTitre} » introuvable dans le modèle`);
+ if(!cibles.length){
+  /* Titre présent mais aucun paragraphe dessous (ex. « RENSEIGNEMENTS » laissé vide par le modèle) : rien à écrire = on laisse tel quel ;
+   * sinon le texte est ajouté sous le titre (après le tableau si le titre est dans un cadre). */
+  if(!String(txt||'').trim()||nomTitre!=='RENSEIGNEMENTS'){if(!String(txt||'').trim())return xml;throw new Error(`Paragraphe sous « ${nomTitre} » introuvable dans le modèle`)}
+  const t=cibles.titre;let pos=t.i+t.s.length;
+  if(/^\s*<\/w:tc>/.test(xml.slice(pos))){const e=xml.indexOf('</w:tbl>',pos);if(e>=0)pos=e+8}
+  const nv=String(txt).split(/\r?\n/).map((l,i)=>`<w:r>${i?'<w:br/>':''}<w:t xml:space="preserve">${xmlEsc(l)}</w:t></w:r>`).join('');
+  return xml.slice(0,pos)+`<w:p>${nv}</w:p>`+xml.slice(pos);
+ }
  const p=cibles[0].s;
  const tete=p.match(/^<w:p\b[^>]*>(<w:pPr>[\s\S]*?<\/w:pPr>)?/)[0];
  const r1=p.match(/<w:r\b[^>]*>(<w:rPr>[\s\S]*?<\/w:rPr>)?(?:(?!<\/w:r>)[\s\S])*?<w:t[\s>]/);const rpr=(r1&&r1[1])||'';
@@ -623,6 +631,6 @@ const Stock={
  async liste(store,prefixe){const [k,v]=await Promise.all([op(store,'readonly',s=>s.getAllKeys()),op(store,'readonly',s=>s.getAll())]);return k.map((c,i)=>[c,v[i]]).filter(([c])=>String(c).startsWith(prefixe))}
 };
 
-const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{espaceMoisAnnee,remonterConstatations,deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes}};
+const api={nomNormalise,infosModele,champsDuModele,nettoyerParagraphe,analyser,remplir,fusionner,Stock,_test:{espaceMoisAnnee,remonterConstatations,deuxAgents,separerCourrier,remplacerChamps,remplacerConstatation,retirerSignature,paragraphes,remplacerBloc}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AppSacWord=api;
 })(typeof window!=='undefined'?window:globalThis);
