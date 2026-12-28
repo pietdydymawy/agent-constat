@@ -682,6 +682,7 @@ function modeles(){
    return `<details class="card" style="margin-bottom:10px;border-left:5px solid ${mt?MAT[mt].ac:'var(--border)'}" ${ms.length||mt==='statio'?'open':''}><summary class="lbl" style="cursor:pointer">${mt?esc(MAT[mt].nom):'À classer'} · ${ms.length} modèle(s)</summary>
     ${mt&&mt!=='statio'?`<div class="note n-info" style="margin-top:6px">L'infraction et la situation sont lues dans le nom du fichier : corrigez-les si besoin. L'article et les textes types viennent du modèle.${mt==='env'?' Modèles au format .doc : ouvrez-les dans Word et « Enregistrer sous » .docx.':''}</div>`:''}
     ${mt&&mt!=='statio'&&RC.rgpEnv?`<div class="lbl" style="margin-top:8px">Ajouter des modèles :</div><div style="display:flex;gap:6px;margin-top:4px">${['phys','ent'].map(k=>`<label class="fill" for="modf_${k}_${mt}" style="flex:1;display:flex;align-items:center;justify-content:center;border-color:var(--blue);color:var(--blue);padding:10px 6px">+ ${LIB_CIBLE[k]}</label><input type="file" id="modf_${k}_${mt}" accept=".docx,.docm,.doc" multiple style="display:none">`).join('')}</div>`:''}
+    ${mt&&mt!=='statio'&&ms.length?`<div class="f" style="margin-top:8px"><label for="delfam_${mt}">Retirer toute une infraction (tous ses modèles)</label><div style="display:flex;gap:6px"><select id="delfam_${mt}" style="flex:1">${famillesDe(mt).map(([f,l])=>`<option value="${esc(f)}">${esc(f)} (${l.length})</option>`).join('')}</select><button type="button" class="hbtn" data-delfam="${mt}" style="color:var(--red);border-color:#F5C2C2;background:#fff">Retirer</button></div></div>`:''}
     ${!mt?`<div class="note n-info" style="margin-top:6px">Choisissez la matière de chaque modèle, puis son infraction.</div>`:''}
     ${ms.map(m=>`<div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px"><div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:13px;word-break:break-word"><b>${esc(m.nom)}</b></div><button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" data-delmod="${esc(m.cle)}" aria-label="Retirer le modèle">✕</button></div>
      <div class="row" style="margin-top:6px"><div class="f" style="flex:0 0 30%"><label for="mt_${esc(m.cle)}">Matière</label><select id="mt_${esc(m.cle)}" data-modmat="${esc(m.cle)}"><option value="">— à classer —</option>${['statio','rgp','env'].map(x=>`<option value="${x}" ${m.mat===x?'selected':''}>${({statio:'Statio',rgp:'RGP',env:'Env.'})[x]}</option>`).join('')}</select></div>
@@ -746,7 +747,7 @@ const infD=d=>infDe(d.type,d.modele);
 const famillesDe=(mat,cible)=>{const g={};MODELES.filter(m=>m.mat===mat&&(!cible||cibOf(m)===cible)).forEach(m=>{(g[m.famille]=g[m.famille]||[]).push(m)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
 function choisirModele(m){
  const d=S.d;S.cherche='';d.type=cleType(m);d.cible=cibOf(m);d.modele=m.cle;d.conf={};
- d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';d.rensModele=m.info.renseignements||'';d.texteRelu=false;d.extra=d.extra||{};
+ d.constatModele=m.info.constat||'';d.constatBase=d.constatModele;d.constatAuto='';d.rensModele=m.info.renseignements||'';d.rensBase=d.rensModele;d.rensAuto='';d.rensAdapte=false;d.rensMain=false;d.texteRelu=false;d.extra=d.extra||{};
  go('wizard',{step:1});
 }
 function variante(){
@@ -821,6 +822,29 @@ function majBinomeDate(d){
  const b=binomePlanning(d.date);if(!b||b===d.agent2)return;
  d.agent2=b;d.agent2Auto=true;const sel=$('#agent2');if(sel)sel.value=b;
  toast(`Second agent repris du planning du ${fr(d.date)} : ${b}`);
+}
+/* « Renseignements » (ramassage des sacs) : à Tournai les déchets ménagers sont ramassés le VENDREDI (Piet, 28/12/2026). Les deux dates du
+ * modèle sont calculées d'après la date des faits : vendredi précédent et vendredi suivant, année écrite en clair. L'agent peut tout modifier. */
+const RE_RAMASS=/(a\s+eu\s+lieu\s+le\s+)([A-Za-zéèêûôç]+)\s+(\d{1,2}(?:er)?)\s+([A-Za-zéèêûôç]+)\s+20«Année\d*»(\s+et\s+aura\s+lieu\s+le\s+)([A-Za-zéèêûôç]+)\s+(\d{1,2}(?:er)?)\s+([A-Za-zéèêûôç]+)\s+20«Année\d*»/i;
+const MOIS_FR=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function vendrediAutour(iso){
+ const [y,m,j]=iso.split('-').map(Number),w=new Date(y,m-1,j).getDay();
+ let ar=(w-5+7)%7;if(ar===0)ar=7;let av=(5-w+7)%7;if(av===0)av=7;
+ return {avant:new Date(y,m-1,j-ar),apres:new Date(y,m-1,j+av)};
+}
+const dateLongue=t=>`${t.getDate()===1?'1er':t.getDate()} ${MOIS_FR[t.getMonth()]} ${t.getFullYear()}`;
+function adapterRens(base,d){
+ if(!d.date||!RE_RAMASS.test(base||''))return null;
+ const A=IP();if(A&&A.concerneIpalle(base))return null;
+ const {avant,apres}=vendrediAutour(d.date);
+ return base.replace(RE_RAMASS,(x,a,j1,n1,m1,b)=>`${a}vendredi ${dateLongue(avant)}${b}vendredi ${dateLongue(apres)}`);
+}
+function majRens(d){
+ if(d.rensBase==null)d.rensBase=d.rensModele||'';
+ const nv=adapterRens(d.rensBase,d);if(nv==null){d.rensAdapte=false;return}
+ const cur=d.rensModele||'';d.rensAdapte=true;
+ if(!cur.trim()||cur===d.rensBase||cur===d.rensAuto){if(cur!==nv){d.rensModele=nv;d.texteRelu=false}d.rensAuto=nv;d.rensMain=false}
+ else d.rensMain=true;
 }
 function changeNbDoc(n){
  const d=S.d;n=Math.max(1,Math.min(20,n));const docs=docsDe(d).map(x=>Object.assign({},x));
@@ -917,12 +941,12 @@ function wizard(){
   <div class="f"><label for="pAdresse">Adresse</label><input type="text" id="pAdresse" data-k="pAdresse" value="${esc(d.pAdresse)}"></div>
   ${i.document?`<div class="f"><label for="docDesc">Document / identifiant retrouvé</label><input type="text" id="docDesc" data-k="docDesc" value="${esc(d.docDesc)}" placeholder="ex. un courrier au nom de…"></div>`:''}${champsBce(d)}`;
  }else if(nom==='Constatations'&&i.modele){
-  majConstatSacC(d);
+  majConstatSacC(d);majRens(d);
   body=`${estSacC(d)?(d.constatMain?`<div class="note n-warn">Vous avez modifié ce texte à la main : il n'est plus mis à jour d'après vos relevés du dépôt. <button class="hbtn" id="reappsac" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Réappliquer mes relevés (écrase mes modifications)</button></div>`:'<div class="note n-info">Le début du texte est adapté à vos relevés (sacs, documents). Relisez-le.</div>'):''}<div class="note n-info">Textes repris de votre modèle « ${esc(i.sous)} ». Relisez-les et adaptez-les à ce constat : rien d'un ancien dossier ne doit rester. Les mentions entre « » (ex. «Plaque_DIV») sont remplacées par vos saisies dans le Word.</div>
   ${/…|\.{4,}/.test(d.constatModele||'')?'<div class="note n-warn">Le texte contient des pointillés à compléter.</div>':''}
   <div class="f"><label for="cm">Constatations / informations</label><textarea id="cm" data-k="constatModele" rows="8">${esc(d.constatModele)}</textarea></div>
   ${texteReleves(d)?`<div class="card" style="margin-bottom:10px;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter à la fin des constatations</button></div>`:''}
-  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${blocIpalle(d)}`:''}
+  ${d.rensModele!=null&&(i.champs||[]).length?`<div class="f"><label for="rm">Renseignements</label><textarea id="rm" data-k="rensModele" rows="4">${esc(d.rensModele)}</textarea></div>${d.rensAdapte?(d.rensMain?`<div class="note n-warn">Vous avez modifié ce paragraphe à la main : les dates de ramassage ne sont plus mises à jour. <button class="hbtn" id="reapprens" style="margin-left:6px;color:var(--blue);border-color:#C8D7EA;background:#fff">Recalculer les dates (écrase mes modifications)</button></div>`:'<div class="note n-info">Ramassage à Tournai : le vendredi. Les deux dates sont calculées d\'après la date des faits ('+esc(fr(d.date))+') : vérifiez-les (jour férié, ramassage déplacé…).</div>'):''}${blocIpalle(d)}`:''}
   ${chkHtml('texteRelu',!!d.texteRelu,'J\'ai relu et adapté ces textes à ce constat','Obligatoire avant de produire le Word')}`;
  }else if(nom==='Constatations'){
   if(i.statut==='a_integrer'){
@@ -1538,6 +1562,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.mat){const nd=blank(t.dataset.mat);if(nd.mat!=='statio')return go('cible',{d:nd,step:0,geo:null});journal('constat_cree',nd,{depuis_signalement:!!nd.depuisSignalement});return go('wizard',{d:nd,step:0,geo:null})}
  if(t.dataset.cible){S.d.cible=t.dataset.cible;journal('constat_cree',S.d,{depuis_signalement:!!S.d.depuisSignalement});return go('wizard',{step:0,geo:null})}
  if(t.dataset.nb&&S.d){const [k,dl]=t.dataset.nb.split(':');const dv=+dl;if(k==='nbDoc')return changeNbDoc(docsDe(S.d).length+dv);const mn=k==='nbSacNC'?0:1;S.d[k]=String(Math.min(99,Math.max(mn,(nbPos(S.d[k])||(k==='nbSacC'?1:0))+dv)));return render()}
+ if(t.id==='reapprens'&&S.d){const nv=adapterRens(S.d.rensBase,S.d);if(nv!=null){S.d.rensModele=nv;S.d.rensAuto=nv;S.d.rensMain=false;S.d.texteRelu=false}return render()}
  if(t.id==='reappsac'&&S.d){const nv=adapterSacC(S.d.constatBase,S.d);if(nv!=null){S.d.constatModele=nv;S.d.constatAuto=nv;S.d.constatMain=false;S.d.texteRelu=false}return render()}
  if(t.dataset.cible2){if((S.d.cible||'phys')!==t.dataset.cible2){S.d.cible=t.dataset.cible2;S.d.type='';S.d.modele='';S.d.conf={}}return go('infraction')}
  if(t.dataset.type){S.cherche='';S.d.type=t.dataset.type;S.d.modele='';S.d.conf={};
@@ -1576,6 +1601,7 @@ document.addEventListener('click',e=>{
  if(t.id==='journal')return exportJournal();
  if(t.id==='savecfg'){CFG=lireCfgForm();saveCfg();render();return toast('Numérotation enregistrée')}
  if(t.id==='delsig'){if(confirm('Retirer votre signature de cet appareil ?')){AppSacWord.Stock.oter('photos',uid+'|signature').then(()=>{MA_SIG='';render()})}return}
+ if(t.dataset.delfam){const mt=t.dataset.delfam,sel=$('#delfam_'+mt),f=sel&&sel.value;const l=MODELES.filter(m=>m.mat===mt&&m.famille===f);if(l.length&&confirm(`Retirer les ${l.length} modèle(s) « ${f} » de cet appareil (personne physique et entreprise) ?`)){Promise.all(l.map(m=>AppSacWord.Stock.oter('modeles',m.cle))).then(chargerModeles).then(()=>{render();toast(`${l.length} modèle(s) « ${f} » retiré(s)`)})}return}
  if(t.dataset.delmod){if(confirm('Retirer ce modèle de cet appareil ?')){AppSacWord.Stock.oter('modeles',t.dataset.delmod).then(chargerModeles).then(render)}return}
  if(t.id==='purge'){if(confirm('Effacer tous vos brouillons de test sur cet appareil ? Les numéros attribués par l\'appli (sans Word produit) sont libérés.')){[...drafts].sort((a,b)=>(+b.numAuto||0)-(+a.numAuto||0)).forEach(libererNumero);drafts=[];saveDrafts();render()}return}
 });
