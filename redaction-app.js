@@ -35,7 +35,8 @@ const INTRO_SA='Règlement Général de Police de Tournai Art.250<br>Arrêté-Ro
 const CH='Aucun chargement ou déchargement n’a été constaté.';
 const SIG='Signalisation conforme en lieux et forme.';
 const C_CH={k:'cCharg',label:'Aucun chargement ni déchargement constaté',txt:CH};
-const C_SIG={k:'cSignal',label:'Signalisation conforme en lieux et forme',txt:SIG};
+// Martin, 21/12 : phrase reprise d'office quand le modèle la contient (pas de constat sans signalisation) ; aucune case
+const C_SIG={k:'cSignal',label:'Signalisation conforme en lieux et forme',txt:SIG,auto:true};
 const C_RISQ={k:'cRisque',label:'Risque pour les piétons (manque de visibilité)',txt:'De ce fait, les piétons encourent un risque à cause du manque de visibilité.'};
 const CIT241='« Art. 24, al. 1er, 1°: Il est interdit de mettre un véhicule à l\'arrêt ou en stationnement à tout endroit où il est manifestement susceptible de constituer un danger pour les autres usagers de la route ou de les gêner sans nécessité, notamment : sur les trottoirs et, dans les agglomérations, sur les accotements en saillie, sauf réglementation locale. »';
 const CITBANDES='« Art. 25, 1, 9° : « Il est interdit de mettre un véhicule en stationnement sur la chaussée lorsque celle-ci est divisée en bandes de circulation, sauf aux endroits pourvus du signal E9a ou E9b. »';
@@ -431,14 +432,15 @@ function ouvrirConstat(id,etape){
  * l'appareil. Seules les coordonnées partent vers le service d'adresse (OpenStreetMap), jamais la photo. ── */
 function positionAppareil(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('indisponible'));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude}),rej,{enableHighAccuracy:true,timeout:15000,maximumAge:30000})})}
 async function adresseDe(lat,lon){
- const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${(+lat).toFixed(6)}&lon=${(+lon).toFixed(6)}&format=json&accept-language=fr&zoom=18`);
- const a=(await r.json()).address||{};return {rue:a.road||a.pedestrian||a.footway||a.square||'',num:a.house_number||'',ville:a.village||a.suburb||a.town||a.city||''};
+ // zoom 18 = bâtiment : n° de maison quand OpenStreetMap le connaît (sinon la rue seule, n° à compléter)
+ const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${(+lat).toFixed(6)}&lon=${(+lon).toFixed(6)}&format=jsonv2&addressdetails=1&accept-language=fr&zoom=18&layer=address`);
+ const a=(await r.json()).address||{};return {rue:a.road||a.pedestrian||a.footway||a.square||a.place||'',num:a.house_number||'',ville:a.village||a.suburb||a.town||a.city||a.municipality||''};
 }
 const villeConnue=v=>VILLES.find(x=>x.toLowerCase()===String(v||'').toLowerCase());
 async function appliquerPhotoPrincipale(d){
  const p=d.photos&&d.photos[0];if(!p)return;const dits=[];
  if(p.date&&p.heure){d.date=p.date;d.heure=p.heure;dits.push('date et heure')}
- let pos=p.lat!=null&&p.lon!=null?{lat:p.lat,lon:p.lon,src:'photo'}:null;
+ let pos=p.lat!=null&&p.lon!=null?{lat:p.lat,lon:p.lon,src:p.posSrc||'photo'}:null;
  if(!pos&&p.recente){try{pos=Object.assign(await positionAppareil(),{src:'appareil'})}catch(e){}}
  if(pos){try{const a=await adresseDe(pos.lat,pos.lon);
    if(a.rue){d.rue=a.rue;d.num=a.num||'';const v=villeConnue(a.ville);if(v)d.ville=v;d.lieuSource=pos.src;dits.push('lieu')}}
@@ -989,12 +991,12 @@ function wizard(){
   ${estP2(d)||d.heure2||d.p2Ouvert?blocP2(d):'<button class="fill" id="p2ouvre" style="margin-top:6px">+ Ajouter un second passage</button>'}`;
  }else if(nom==='Lieu'){
   const g=S.geo;
-  body=`<button class="fill" id="geo" style="border-color:var(--blue);color:var(--blue)">📍 Proposer l'adresse d'après ma position</button>
-  ${g?`<div class="note ${g.err?'n-warn':'n-info'}">${g.err?esc(g.err):`Proposition : <b>${esc(g.rue)} ${esc(g.num)}</b>, ${esc(g.ville)}<br><button class="btn bp" id="geook" style="margin-top:8px;width:100%">Utiliser cette adresse</button>`}</div>`:''}
+  body=`<button class="fill" id="geo" style="border-color:var(--blue);color:var(--blue)">📍 Proposer l'adresse de la photo principale</button>
+  ${g?`<div class="note ${g.err?'n-warn':'n-info'}">${g.err?esc(g.err)+(g.actuelle?'<br><button class="hbtn" id="geoici" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px">Je suis encore sur place : utiliser ma position actuelle</button>':''):`${g.src?`<span style="font-size:12px;color:var(--muted)">${g.src==='photo'?'Position GPS enregistrée dans la photo principale':g.src==='appareil'?'Position du téléphone au moment de la photo principale':'Position actuelle du téléphone'}</span><br>`:''}Proposition : <b>${esc(g.rue)} ${esc(g.num)}</b>, ${esc(g.ville)}${g.sansNum?'<br><span style="font-size:12px;color:var(--orange)">N° de maison non trouvé pour cette position : complétez-le.</span>':''}<br><button class="btn bp" id="geook" style="margin-top:8px;width:100%">Utiliser cette adresse</button>`}</div>`:''}
   <div class="f"><label for="ville">Ville / village</label><select id="ville" data-k="ville">${(VILLES.includes(d.ville)?VILLES:[d.ville,...VILLES]).map(v=>`<option ${d.ville===v?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
   <div class="f"><label for="rue">Rue</label><input type="text" id="rue" data-k="rue" value="${esc(d.rue)}"></div>
   <div class="row3"><div class="f"><label for="qual">Position</label><select id="qual" data-k="qual">${QUALS.map(v=>`<option value="${esc(v)}" ${d.qual===v?'selected':''}>${v||'(aucune)'}</option>`).join('')}</select></div><div class="f"><label for="num">N°</label><input type="text" id="num" data-k="num" value="${esc(d.num)}" inputmode="numeric"></div></div>
-  ${d.lieuSource?`<div class="note n-warn">Adresse reprise ${d.lieuSource==='photo'?'de la position GPS de la photo principale':'de la position de l\'appareil au moment de la photo principale'} : vérifiez la rue et le numéro.</div>`:d.photos.length?'<div class="note n-info">La photo principale ne contient pas de position : saisissez le lieu, ou utilisez le bouton ci-dessus.</div>':''}`;
+  ${d.lieuSource?`<div class="note n-warn">Adresse reprise ${d.lieuSource==='photo'?'de la position GPS de la photo principale':'de la position de l\'appareil au moment de la photo principale'} : vérifiez la rue et le numéro.</div>`:d.photos.length&&d.photos[0].lat==null?`<div class="note n-info">La photo principale ne contient pas de position. Sur Android, le téléphone retire la position des photos choisies dans la galerie depuis un navigateur (protection de la vie privée). Pour l'avoir : prenez la photo principale <b>depuis l'appli, sur place</b> (bouton « Ajouter une photo » → appareil photo) ; l'appli note alors la position du téléphone.</div>`:''}`;
  }else if(nom==='Dépôt'&&estCam(d)){
   body=`<div class="note n-info">Relevez ce que la personne a déposé et le véhicule filmé : ces informations adaptent les constatations et les renseignements à l'étape suivante.</div>
   <div class="f"><label>Nombre de sacs déposés par la personne</label>${stepNb('nbSacCam',nbPos(d.nbSacCam),0)}<div style="font-size:12px;color:var(--muted);margin-top:3px">0 s'il n'y a que des encombrants.</div></div>
@@ -1058,7 +1060,8 @@ function wizard(){
    if(i.choix) body+=`<div class="f"><label for="choix">${esc(i.choix.label)}</label><select id="choix" data-choix="${esc(i.choix.k)}"><option value="">— choisir —</option>${i.choix.options.map(o=>`<option ${((d.choix||{})[i.choix.k])===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
   if(d.mat==='statio'&&d.heure2) body+=chkHtml('p2Phrase',p2Actif(d),`Second passage à ${esc(heureTxt(d.heure2))} : véhicule toujours au même endroit`,'« Lors d’un second passage à '+esc(heureTxt(d.heure2))+', le véhicule se trouvait toujours au même endroit. » <span style="color:var(--orange)">(phrase proposée par l\'appli, à valider par la hiérarchie)</span>');
-  if(i.conf&&i.conf.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (cochées d'office : décochez ce qui n'est pas exact, une phrase décochée n'apparaît pas dans le constat)</div>`+i.conf.map(c=>chkHtml('conf.'+c.k,confOn(d,c.k),esc(c.label),'« '+esc(c.txt)+' »')).join('');
+  const aCocher=(i.conf||[]).filter(c=>!c.auto);
+  if(aCocher.length) body+=`<div class="lbl" style="margin-top:4px">À confirmer (cochées d'office : décochez ce qui n'est pas exact, une phrase décochée n'apparaît pas dans le constat)</div>`+aCocher.map(c=>chkHtml('conf.'+c.k,confOn(d,c.k),esc(c.label),'« '+esc(c.txt)+' »')).join('');
   if(texteReleves(d))body+=`<div class="card" style="margin:8px 0;font-size:12.5px"><b>Vos relevés ${estDepot(d)?'du dépôt':'(mégot)'}</b><br>${esc(texteReleves(d))}<br><button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;margin-top:6px" id="ajdepot">Ajouter ${i.statut==='a_integrer'?'à la constatation':'au complément'}</button></div>`;
   body+=`<div class="f" style="margin-top:8px"><label for="cpl">Complément (facultatif)</label><textarea id="cpl" data-k="complement" placeholder="Précision éventuelle, ajoutée après les constatations">${esc(d.complement)}</textarea></div>`;
  }else{
@@ -1167,7 +1170,7 @@ function completude(d){
  const libre=i.statut==='a_integrer';
  if(libre) it.push([!!d.constatLibre,'Constatation rédigée','',at('Constatations')]);
  if(i.choix) it.push([!!(d.choix||{})[i.choix.k],i.choix.label,'',at('Constatations')]);
- (i.conf||[]).forEach(c=>it.push([confOn(d,c.k),'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
+ (i.conf||[]).filter(c=>!c.auto).forEach(c=>it.push([confOn(d,c.k),'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
  it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
  if(i.modele)it.push([true,'Article et textes repris de votre modèle','',null,true]);else it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
  return {items:it,manque:it.filter(x=>!x[4]&&!x[0]).length};
@@ -1182,7 +1185,7 @@ function constatTexte(d){
 }
 /* Phrases « à confirmer » (Piet, 23/12) : cochées d'office ; l'agent décoche ce qui n'est pas exact (décision enregistrée = false, respectée). */
 const confOn=(d,k)=>(d.conf||{})[k]!==false;
-function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>confOn(d,c.k)).map(c=>c.txt).join(' ')}
+function confTxt(d){const i=infD(d)||{};return (i.conf||[]).filter(c=>c.auto||confOn(d,c.k)).map(c=>c.txt).join(' ')}
 function paper(d,brut){
  const i=infD(d)||{titre:'',conf:[]},two=!!d.agent2;
  const Vv=brut?((v,m)=>v?esc(v):'['+m+']'):V;
@@ -1658,19 +1661,20 @@ function exportExcel(){
 }
 
 /* ── Géolocalisation : seulement sur demande, proposition à valider ── */
-function proposerAdresse(){
- if(!navigator.geolocation){S.geo={err:'Position indisponible sur cet appareil.'};render();return}
- toast('Recherche de la position…');
- navigator.geolocation.getCurrentPosition(async pos=>{
-  try{
-   const {latitude:lat,longitude:lon}=pos.coords;
-   const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&format=json&accept-language=fr&zoom=18`);
-   const j=await r.json(); const a=j.address||{};
-   S.geo={rue:a.road||a.pedestrian||'',num:a.house_number||'',ville:a.village||a.suburb||a.town||a.city||''};
-   if(!S.geo.rue) S.geo={err:'Aucune rue trouvée pour cette position. Saisissez l\'adresse.'};
-  }catch(e){S.geo={err:'Service d\'adresse injoignable. Saisissez l\'adresse.'}}
-  render();
- },()=>{S.geo={err:'Position refusée ou indisponible.'};render()},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+/* Martin, 28/12 : le bouton propose l'adresse de la PHOTO PRINCIPALE (GPS de la photo, ou position du téléphone
+ * notée quand elle a été prise dans l'appli), pas la position actuelle. Celle-ci reste possible en dernier recours. */
+async function proposerAdresse(actuelle){
+ const d=S.d,p=d.photos&&d.photos[0];let pos=null;
+ if(!actuelle){
+  if(!p){S.geo={err:'Ajoutez d\'abord la photo principale.'};render();return}
+  if(p.lat!=null&&p.lon!=null)pos={lat:p.lat,lon:p.lon,src:p.posSrc||'photo'};
+  else{S.geo={err:'La photo principale ne contient pas de position (voir l\'explication ci-dessous).',actuelle:true};render();return}
+ }else{toast('Recherche de la position…');try{pos=Object.assign(await positionAppareil(),{src:'actuelle'})}catch(e){S.geo={err:'Position refusée ou indisponible.'};render();return}}
+ try{const a=await adresseDe(pos.lat,pos.lon);
+  S.geo=a.rue?Object.assign(a,{src:pos.src}):{err:'Aucune rue trouvée pour cette position. Saisissez l\'adresse.'};
+  if(a.rue&&!a.num)S.geo.sansNum=true;
+ }catch(e){S.geo={err:'Service d\'adresse injoignable. Saisissez l\'adresse.'}}
+ render();
 }
 
 /* ── Événements ── */
@@ -1736,9 +1740,10 @@ document.addEventListener('click',e=>{
  if(t.id==='next')return suivant();
  if(t.id==='prev'){if(S.step===1){return go('infraction')}return go('wizard',{step:S.step-1})}
  if(t.id==='geo')return proposerAdresse();
+ if(t.id==='geoici')return proposerAdresse(true);
  if(t.id==='ocr')return ouvrirLecture();
  if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
- if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num,lieuSource:''});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
+ if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num,lieuSource:g.src==='photo'||g.src==='appareil'?g.src:''});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Dépôt'?['depNature','docType','docSac','docPosSac','docEndroit']:nom==='Mégot'?['megAttitude','megDiscussion']:nom==='Lieu'?['ville','rue','qual','num']:(infD(d)||{}).modele?['pNom','pPrenom','pRue','pNumA','pCiv','pNaiss','pVille','pRN']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
  if(t.id==='donnenum'){const m=S.d.mat;const lib=((CFG.libres||{})[m]||[]).slice().sort((a,b)=>a-b);let n;if(lib.length){n=lib.shift();CFG.libres[m]=lib}else{n=parseInt(CFG.next[m],10)||1;CFG.next[m]=n+1}
   S.d.numero=formatNumero(m,n,S.d.date);S.d.numAuto=n;S.d.numAutoStr=S.d.numero;journal('numero_attribue',S.d);saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
@@ -1824,7 +1829,10 @@ document.addEventListener('change',async e=>{
    // « récente » : prise à l'instant (date de prise de vue, sinon date du fichier) → la position de l'appareil peut servir
    const tp=dt&&dt.date?new Date(`${dt.date}T${dt.heure||'00:00'}:00`).getTime():f.lastModified||0;
    const ph={date:dt&&dt.date||'',heure:dt&&dt.heure||'',hash:h,px,thumb:await vignette(f),recente:!!tp&&Math.abs(Date.now()-tp)<15*60000};
-   if(dt&&dt.lat!=null){ph.lat=+dt.lat.toFixed(6);ph.lon=+dt.lon.toFixed(6)}
+   if(dt&&dt.lat!=null){ph.lat=+dt.lat.toFixed(6);ph.lon=+dt.lon.toFixed(6);ph.posSrc='photo'}
+   // Android retire la position des photos lues par un navigateur : pour une photo prise à l'instant, la position
+   // de l'appareil est notée sur la photo elle-même (elle la suit si elle devient la photo principale)
+   else if(ph.recente){try{const q=await positionAppareil();ph.lat=+q.lat.toFixed(6);ph.lon=+q.lon.toFixed(6);ph.posSrc='appareil'}catch(err){}}
    d.photos.push(ph);}
   if(files.length)d.sansPhoto=false;
   render();
