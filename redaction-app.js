@@ -484,14 +484,45 @@ function roleParent(c){const n=normC(c);
  if(/civil/.test(n))return'pCiv';if(/naiss/.test(n))return/\bjour\b/.test(n)?'pNaissJ':/\bmois\b/.test(n)?'pNaissM':/\bannee\b/.test(n)?'pNaissA':'pNaiss';if(/registre|\brn\b|r n/.test(n))return'pRN';
  if(/prenom/.test(n))return'pPrenom';if(/ville|localite|commune|code postal|\bcp\b/.test(n))return'pVille';if(/adresse|\brue\b/.test(n))return'pRue';if(/\bnom\b/.test(n))return'pNom';return''}
 const LIB_PAR=['pCiv','pNom','pPrenom','pNaiss','pRN','pRue','pNumA','pVille'];
-function appliquerImportParent(d,c,ks,grp,extras){
- const ex=Object.assign({},d.extra),val=k=>String(c[k]||'').trim();
- for(const f of extras.filter(x=>parDe(x)===grp)){const r=roleParent(f);if(!r)continue;
-  let v='';if(r==='pRue'){if(ks.includes('pRue')||ks.includes('pNumA'))v=[ks.includes('pRue')?val('pRue'):'',ks.includes('pNumA')?val('pNumA'):''].filter(Boolean).join(' ')}
-  else if(/^pNaiss[JMA]$/.test(r)){if(ks.includes('pNaiss')){const [y,m,j]=val('pNaiss').split('-');v=r==='pNaissJ'?j:r==='pNaissM'?m:y}}
-  else if(ks.includes(r))v=r==='pNaiss'?fr(val(r)):val(r);
-  if(v)ex[f]=v}
+/* Autorité parentale : même saisie que la personne identifiée (civilité, date de naissance en un seul champ, nom, prénom, registre national) ;
+ * l'appli répartit ensuite dans les champs du modèle (jour / mois / année séparés). Valeurs gardées dans d.par[papa|maman]. */
+const ROLES_PAR=[['pCiv','civ'],['pNom','nom'],['pPrenom','prenom'],['pNaiss','naiss'],['pRN','rn']];
+const extrasPar=d=>((infD(d)||{}).champs||[]).filter(x=>!CHAMPS_CONNUS.has(x));
+const champsPar=(d,g)=>extrasPar(d).filter(c=>parDe(c)===g);
+function parGet(d,g,r){
+ if(d.par&&d.par[g]&&r in d.par[g])return d.par[g][r];
+ const ex=d.extra||{},fs=champsPar(d,g),f=k=>fs.find(c=>roleParent(c)===k);
+ if(r==='naiss'){const J=ex[f('pNaissJ')]||'',M=ex[f('pNaissM')]||'',A=ex[f('pNaissA')]||'';return J&&M&&A?`${A}-${M}-${J}`:''}
+ const k={civ:'pCiv',nom:'pNom',prenom:'pPrenom',rn:'pRN'}[r];return k&&f(k)?(ex[f(k)]||''):'';
+}
+function parSync(d,g){
+ const ex=Object.assign({},d.extra),v=r=>(d.par&&d.par[g]&&d.par[g][r])||'';
+ for(const f of champsPar(d,g)){const r=roleParent(f);
+  if(r==='pCiv')ex[f]=v('civ');else if(r==='pNom')ex[f]=v('nom');else if(r==='pPrenom')ex[f]=v('prenom');else if(r==='pRN')ex[f]=v('rn');
+  else if(/^pNaiss[JMA]$/.test(r)){const [y,m,j]=v('naiss').split('-');ex[f]=(r==='pNaissJ'?j:r==='pNaissM'?m:y)||''}
+  else if(r==='pNaiss')ex[f]=v('naiss')?fr(v('naiss')):''}
  d.extra=ex;
+}
+function parSet(d,g,r,val){d.par=Object.assign({},d.par);d.par[g]=Object.assign({civ:parGet(d,g,'civ'),nom:parGet(d,g,'nom'),prenom:parGet(d,g,'prenom'),naiss:parGet(d,g,'naiss'),rn:parGet(d,g,'rn')},d.par[g]);d.par[g][r]=val;parSync(d,g)}
+function appliquerImportParent(d,c,ks,grp,extras){
+ const val=k=>String(c[k]||'').trim();
+ for(const [k,r] of ROLES_PAR)if(ks.includes(k)&&val(k))parSet(d,grp,r,val(k));
+ // champs « adresse » éventuels du modèle (rue + n°, localité), sans bloc structuré
+ const ex=Object.assign({},d.extra);
+ for(const f of extras.filter(x=>parDe(x)===grp)){const r=roleParent(f);
+  if(r==='pRue'&&(ks.includes('pRue')||ks.includes('pNumA')))ex[f]=[ks.includes('pRue')?val('pRue'):'',ks.includes('pNumA')?val('pNumA'):''].filter(Boolean).join(' ');
+  else if(r==='pVille'&&ks.includes('pVille')&&val('pVille'))ex[f]=val('pVille')}
+ d.extra=Object.assign({},d.extra,ex);
+}
+/* Bloc de saisie d'un parent : même présentation que la personne identifiée. */
+function blocParent(d,g){
+ const fs=champsPar(d,g),has=k=>fs.some(c=>{const r=roleParent(c);return k==='pNaiss'?/^pNaiss/.test(r):r===k});
+ const L=g==='papa'?'Papa':'Maman',id=r=>`pg_${g}_${r}`,v=r=>esc(parGet(d,g,r)),att=r=>`data-pg="${g}|${r}"`;
+ return `<button class="fill" data-impgrp="${g}" style="border-color:var(--blue);color:var(--blue);margin-top:10px">Importer depuis une capture ou une photo : ${g==='papa'?'papa':'maman'}</button>
+  <div class="lbl" style="margin-top:6px">Autorité parentale : ${L}</div>
+  ${has('pCiv')||has('pNaiss')?`<div class="row">${has('pCiv')?`<div class="f" style="flex:0 0 34%"><label for="${id('civ')}">Civilité</label><select id="${id('civ')}" ${att('civ')}><option value=""></option>${['Madame','Monsieur'].map(c=>`<option ${parGet(d,g,'civ')===c?'selected':''}>${c}</option>`).join('')}</select></div>`:''}${has('pNaiss')?`<div class="f"><label for="${id('naiss')}">Date de naissance</label><input type="date" id="${id('naiss')}" ${att('naiss')} value="${v('naiss')}"></div>`:''}</div>`:''}
+  ${has('pNom')||has('pPrenom')?`<div class="row">${has('pNom')?`<div class="f"><label for="${id('nom')}">Nom</label><input type="text" id="${id('nom')}" ${att('nom')} value="${v('nom')}"></div>`:''}${has('pPrenom')?`<div class="f"><label for="${id('prenom')}">Prénom</label><input type="text" id="${id('prenom')}" ${att('prenom')} value="${v('prenom')}"></div>`:''}</div>`:''}
+  ${has('pRN')?`<div class="f"><label for="${id('rn')}">N° de registre national</label><input type="text" id="${id('rn')}" ${att('rn')} value="${v('rn')}" inputmode="numeric"></div>`:''}`;
 }
 function ouvrirImport(grp){
  if(!window.AppSacImport){toast('Module d\'import non chargé');return}
@@ -996,7 +1027,7 @@ function wizard(){
   <div class="f"><label for="pVille">Code postal et localité</label><input type="text" id="pVille" data-k="pVille" value="${esc(d.pVille)}" placeholder="ex. 7500 Tournai"></div>
   ${estEntreprise(d)?'':`<div class="f"><label for="pRN">N° de registre national (fictif)</label><input type="text" id="pRN" data-k="pRN" value="${esc(d.pRN)}" inputmode="numeric"></div>`}
   ${estEntreprise(d)?'':champsBce(d)}
-  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${extras.map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'',gp=parDe(c),bt=gp&&!vus.has(gp)?(vus.add(gp),`<button class="fill" data-impgrp="${gp}" style="border-color:var(--blue);color:var(--blue);margin-top:10px">Importer depuis une capture ou une photo : ${gp==='papa'?'papa':'maman'}</button>`):'';return `${bt}<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
+  ${extras.length?`<div class="lbl" style="margin-top:6px">Autres champs de ce modèle</div>${['papa','maman'].filter(g=>champsPar(d,g).some(c=>roleParent(c))).map(g=>blocParent(d,g)).join('')}${extras.filter(c=>!(parDe(c)&&['pCiv','pNom','pPrenom','pNaiss','pNaissJ','pNaissM','pNaissA','pRN'].includes(roleParent(c)))).map(c=>{const g=devinerExtra(c,d),v=(d.extra||{})[c]||'';return `<div class="f"><label for="x_${esc(c)}">${esc(libChamp(c))}</label><input type="text" id="x_${esc(c)}" data-x="${esc(c)}" value="${esc(v)}" placeholder="${esc(g?'Repris de la saisie : '+g:'')}"></div>`}).join('')}`:''}`;
  }else if(nom==='Personne'){
   body=`<div class="note n-warn">Données <b>fictives</b> uniquement dans cette version de test (pas de vrai nom, pas de vrai numéro de registre national).</div>
   ${boutonImport()}
@@ -1725,6 +1756,7 @@ document.addEventListener('input',e=>{
  if(e.target.dataset.choix&&S.d){S.d.choix=S.d.choix||{};S.d.choix[e.target.dataset.choix]=e.target.value;render();return}
  if(e.target.dataset.doc!=null&&S.d){const [k,f]=e.target.dataset.doc.split('|');S.d.docs=docsDe(S.d).map(x=>Object.assign({},x));if(S.d.docs[+k])S.d.docs[+k][f]=e.target.value;return}
  if(e.target.dataset.nbin&&S.d){if(e.target.dataset.nbin!=='nbDoc')S.d[e.target.dataset.nbin]=e.target.value;return}
+ if(e.target.dataset.pg&&S.d){const [g,r]=e.target.dataset.pg.split('|');parSet(S.d,g,r,e.target.value);return}
  if(e.target.dataset.x&&S.d){S.d.extra=Object.assign({},S.d.extra);S.d.extra[e.target.dataset.x]=e.target.value;return}
  if(e.target.dataset.role!=null&&S.d){const p=S.d.photos[+e.target.dataset.role];if(p)p.role=e.target.value;return}
  const k=e.target.dataset.k;if(!k||!S.d)return;
