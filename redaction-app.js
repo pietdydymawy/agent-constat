@@ -301,7 +301,7 @@ function formatNumero(mat,n,iso,cfg){
 
 /* ── État ── */
 const params=new URLSearchParams(location.search);
-const RC=window.REDAC_CFG||{rgpEnv:true,ordinateurSeul:false}; // réglages de mise à disposition (redaction-config.js)
+const RC=(c=>Object.assign({},c,{rgpEnv:!!c.rgpEnv&&!!(window.REDAC_ACCES&&window.REDAC_ACCES.rgpEnv)}))(window.REDAC_CFG||{rgpEnv:true,ordinateurSeul:false}); // réglages de mise à disposition (redaction-config.js) ; RGP / Environnement seulement pour les agents ayant la permission « redaction_rgp_env » (SQL-38)
 const DEPUIS_SIG=RC.rgpEnv&&params.get('depuis')==='signalement';
 let prefill=null; try{prefill=JSON.parse(sessionStorage.getItem('appsac-redac-prefill')||'null');sessionStorage.removeItem('appsac-redac-prefill')}catch(e){}
 let S={view:DEPUIS_SIG?'matiere':'redac',step:0,d:null,geo:null};
