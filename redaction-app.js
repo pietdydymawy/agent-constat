@@ -831,7 +831,8 @@ const libChamp=c=>c.replace(/TIT_?De_?lAut_?Par_?_?/g,'autorité parentale ').re
 function champPlaque(d){return `<div class="f"><label for="plaque">Immatriculation</label><div style="display:flex;gap:6px"><input type="text" id="plaque" data-k="plaque" value="${esc(plaqueD(d))}" placeholder="${d.plaqueBrut?'texte libre':'ex. 1-ABC-123'}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;flex:1;min-width:0">
    <button type="button" class="btn bs2" id="plaqmode" title="Basculer entre plaque mise en forme et texte brut" aria-pressed="${d.plaqueBrut?'true':'false'}" style="flex:0 0 auto;padding:0 12px">${d.plaqueBrut?'Brut':'Formaté'}</button></div>
    <span id="plaqwarn" style="font-size:12px;color:var(--orange)">${!d.plaque||plaqueOk(d.plaque,d.plaqueBrut)?'':PLAQ_WARN}</span></div>`}
-const stepNb=(k,v,min)=>`<div style="display:flex;gap:6px;align-items:center"><button type="button" class="hbtn" data-nb="${k}:-1" style="padding:8px 14px" aria-label="Moins">−</button><input type="number" inputmode="numeric" min="${min}" id="nb_${k}" data-nbin="${k}" value="${esc(v)}" style="width:80px;text-align:center"><button type="button" class="hbtn" data-nb="${k}:1" style="padding:8px 14px" aria-label="Plus">+</button></div>`;
+/* Nombres : menu déroulant partout (Piet, 28/12), plus de flèches − / +. */
+const stepNb=(k,v,min)=>{const mx=k==='nbDoc'?20:30,cur=Math.max(min,parseInt(v,10)||min),top=Math.max(mx,cur);let o='';for(let n=min;n<=top;n++)o+=`<option value="${n}" ${n===cur?'selected':''}>${n}</option>`;return `<select id="nb_${k}" data-nbin="${k}" style="width:110px">${o}</select>`};
 /* Modèles « sac C » (personne physique et entreprise, même écran) : sacs conformes / non conformes, encombrants, documents. */
 /* Date des faits modifiée : si le binôme n'a pas été choisi à la main, on reprend celui du planning de cette date. */
 function majBinomeDate(d){
