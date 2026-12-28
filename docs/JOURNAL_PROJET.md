@@ -350,3 +350,6 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 28/12/2026 — Validation de Martin pour la mise en production (rapportée par Piet à 14:21)
 - Martin a validé la fusion de `sac-c` dans `main` (module Rédaction, stationnement pour les détenteurs de « Constatateur développeur », RGP et Environnement via la permission `redaction_rgp_env`) et l'exécution de `sql/SQL-38-permission-rgp-env.sql`. Validation rapportée oralement par Piet, non consignée par écrit par Martin : à confirmer dans ce journal si besoin. La fusion et l'exécution du SQL sont faites par Piet (Claude n'a pas la main sur GitHub ni sur la base AppSac).
+
+## 28/12/2026 — Attribution de la permission RGP / Environnement par script (SQL-39, modèle)
+- Constat : après SQL-38, Piet ne voit que le stationnement. L'onglet Autorisations interdit de s'attribuer une permission à soi-même (règle SQL-35) et la fusion de la pull request dans `main` n'était pas confirmée. `sql/SQL-39-attribution-rgp-env.modele.sql` attribue `redaction_rgp_env` à quatre adresses (marqueurs à remplacer dans l'éditeur Supabase : aucune adresse dans le dépôt), avec vérification préalable et journal d'attribution. **Non exécuté** (par Piet, après remplacement des marqueurs).
