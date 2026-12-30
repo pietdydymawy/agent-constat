@@ -6509,10 +6509,10 @@ function ipalleVerifFormHTML(){
   const st='width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #D9D2C3;border-radius:10px;font-size:15px;background:#fff;margin-bottom:10px';
   const lb='display:block;font-size:12px;font-weight:700;color:#192438;margin:0 0 4px';
   const bt=(v,t)=>'<button type="button" id="ipvT_'+v+'" onclick="ipalleVerifType(\''+v+'\')" style="flex:1;padding:11px;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;border:1.5px solid #192438;background:#fff;color:#192438">'+t+'</button>';
-  return '<label style="'+lb+'">Rue (ou commune)</label>'+
-    '<input type="search" id="ipvRue" placeholder="Ex. Grand Place" autocomplete="off" oninput="ipalleVerifRun()" style="'+st+'">'+
-    '<label style="'+lb+'">Date des faits</label>'+
+  return '<label style="'+lb+'">Date des faits</label>'+
     '<input type="date" id="ipvDate" onchange="ipalleVerifRun()" oninput="ipalleVerifRun()" style="'+st+'">'+
+    '<label style="'+lb+'">Rue (ou commune)</label>'+
+    '<input type="search" id="ipvRue" placeholder="Ex. Grand Place" autocomplete="off" oninput="ipalleVerifRun()" style="'+st+'">'+
     '<label style="'+lb+'">Type de collecte</label>'+
     '<div style="display:flex;gap:8px;margin-bottom:12px">'+bt('pmc','🟢 PMC')+bt('cart','🟤 Cartons')+'</div>'+
     '<div id="ipvResult"></div>';
