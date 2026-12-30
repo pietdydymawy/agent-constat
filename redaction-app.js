@@ -643,6 +643,14 @@ const enCoursAReprendre=()=>{if(!ENCOURS||!ENCOURS.d)return false;const x=drafts
 function confirmeHtml(t,s,oui,non,extra){return `<div class="card" style="border-color:#F5C2C2;background:var(--red-light)"><div style="font-weight:700;font-size:14px">${t}</div><div style="font-size:12.5px;color:var(--muted);margin:2px 0 10px">${s}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bs2" ${non}>Annuler</button><button class="btn" style="background:var(--red);color:#fff" ${oui}>Supprimer</button>${extra||''}</div></div>`}
 /* Numéro attribué par l'appli (Piet, 23/12) : si le constat est supprimé « par erreur » (essai, doublon), son numéro est
  * libéré pour ne pas laisser de trou. Possible tant que le numéro n'a pas été modifié à la main et qu'aucun Word n'a été produit. */
+/* Numérotation automatique (Piet, 30/12) : le numéro est donné au premier de ces gestes (Word téléchargé, photos renommées, enregistrement) s'il n'y en a pas encore. Corrigeable dans le champ ; « Erreur / test » le libère comme avant. */
+function attribuerNumero(d){
+ if(d.numero)return false;
+ const m=d.mat;CFG.libres=CFG.libres||{};CFG.next=CFG.next||{};const lib=((CFG.libres)[m]||[]).slice().sort((a,b)=>a-b);let n;
+ if(lib.length){n=lib.shift();CFG.libres[m]=lib}else{n=parseInt(CFG.next[m],10)||1;CFG.next[m]=n+1}
+ d.numero=formatNumero(m,n,d.date);d.numAuto=n;d.numAutoStr=d.numero;journal('numero_attribue',d);saveCfg();
+ return true;
+}
 const numAttribue=d=>!!(d&&d.numAuto&&d.numero&&d.numero===d.numAutoStr); // numéro donné par l'appli et non retouché à la main
 const numLibre=d=>numAttribue(d)&&!d.wordProduit;
 const numDejaSauve=d=>{const x=drafts.find(y=>y.id===d.id);return !!(x&&x.numAuto===d.numAuto&&x.numero===d.numero)}; // le brouillon enregistré porte déjà ce numéro
@@ -710,10 +718,9 @@ async function exportGroupe(){
  // une seule série de questions pour tout le lot
  const manques=lot.map(d=>[d,completude(d).manque]).filter(x=>x[1]>0);
  if(manques.length&&!confirm(`${manques.length} constat(s) sur ${lot.length} ont des points obligatoires manquants :\n`+manques.map(([d,n])=>`• ${d.numero||titreD(d)} : ${n} point(s)`).join('\n')+'\n\nProduire quand même le Word groupé ?'))return;
- const grp={signer:false,basses:[]};
+ const grp={signer:!!MA_SIG,basses:[]};
  const nonSignes=lot.filter(d=>!d.signer);
- if(MA_SIG&&nonSignes.length)grp.signer=confirm(`Apposer votre signature sur ${nonSignes.length===lot.length?'ces '+lot.length+' constats':nonSignes.length+' constat(s) non encore signé(s)'} ?`);
- else if(!MA_SIG&&nonSignes.length&&!CFG.sigInfo){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
+ if(!MA_SIG&&nonSignes.length&&!CFG.sigInfo){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
  GROUPE_EN_COURS=true;const bouton=$('#dlsel');if(bouton)bouton.disabled=true;
  try{
   const parMat={};for(const d of lot)(parMat[d.mat||'statio']=parMat[d.mat||'statio']||[]).push(d);
@@ -749,7 +756,7 @@ function modeles(){
   <h2>Mes modèles et ma signature</h2>
   <div class="card" style="margin-bottom:12px"><div class="lbl">Ma signature</div>
    <div id="sigzone" style="font-size:12.5px">${MA_SIG?`<img src="${esc(MA_SIG)}" alt="Ma signature" style="max-height:70px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px;display:block;margin-bottom:6px"><label class="hbtn" for="sigf" style="color:var(--blue);border-color:#C8D7EA;background:#fff;cursor:pointer">Remplacer</label> <button class="hbtn" style="color:var(--red);border-color:#F5C2C2;background:#fff" id="delsig">Retirer</button>`:`<label class="fill" for="sigf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter l'image de ma signature (photo ou PNG)</label>`}<input type="file" id="sigf" accept="image/*" style="display:none">
-    <div style="color:var(--muted);margin-top:6px">Gardée sur cet appareil uniquement. Jamais ajoutée d'office : vous la demandez constat par constat, à l'aperçu (« Apposer ma signature »).</div></div></div>
+    <div style="color:var(--muted);margin-top:6px">Gardée sur cet appareil uniquement. Ajoutée automatiquement à chaque Word que vous téléchargez (le second agent ne signe jamais).</div></div></div>
   <div class="lbl">Mes modèles Word</div>
   <div class="note n-info">Chargez ici vos modèles de publipostage (.docx ou .docm, avec les champs «Nom», «Plaque»…). Ils restent <b>sur cet appareil</b> : rien n'est envoyé ni publié. Le Word du constat est produit à partir du modèle, sans modifier sa mise en page. Les macros des .docm ne sont jamais exécutées.</div>
   ${RC.rgpEnv?'<div style="font-size:12px;color:var(--muted);margin:8px 0">Pour le RGP et l\'Environnement, ajoutez les modèles dans leur section plus bas (personne physique ou entreprise).</div>':''}<label class="fill" for="modf" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue)">Ajouter des modèles</label><input type="file" id="modf" accept=".docx,.docm,.doc" multiple style="display:none">
@@ -1077,7 +1084,7 @@ function wizard(){
  return `<button class="back" data-go="redac">${ic('back')}Mes constats · ${esc(MAT[d.mat].nom)}${d.type?' · '+esc(i.titre):''}</button>
   <div class="steps">${bars}</div><div class="stl"><span>Étape ${st+1} / ${ST.length}</span><b>${nom}</b></div>
   <div class="scr">${['Faits','Lieu','Dépôt','Mégot','Personne'].includes(nom)?'<button class="fill" id="fill">Remplir les champs vides avec des données fictives</button>':''}${body}</div>
-  <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Word (essai)</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
+  <div class="bar">${st>0?'<button class="btn bs2" id="prev">Précédent</button>':''}${last?'<button class="btn bs2" id="word">Télécharger le Word</button><button class="btn bp" id="save">Enregistrer</button>':`<button class="btn bp" id="next">${nextLbl}</button>`}</div>`;
 }
 const boutonImport=()=>`<button class="fill" id="import" style="border-color:var(--blue);color:var(--blue)">Importer depuis une capture ou une photo (RN, DIV, BCE, carte d'identité, permis)</button>`;
 const champsBce=(d,toujours)=>toujours||d.bceNum||d.bceNom?`<div class="lbl" style="margin-top:6px">Entreprise (BCE)</div><div class="row"><div class="f"><label for="bceNum">N° d'entreprise</label><input type="text" id="bceNum" data-k="bceNum" value="${esc(d.bceNum||'')}"></div></div><div class="f"><label for="bceNom">Dénomination</label><input type="text" id="bceNom" data-k="bceNom" value="${esc(d.bceNom||'')}"></div>`:'';
@@ -1176,7 +1183,7 @@ function completude(d){
  if(libre) it.push([!!d.constatLibre,'Constatation rédigée','',at('Constatations')]);
  if(i.choix) it.push([!!(d.choix||{})[i.choix.k],i.choix.label,'',at('Constatations')]);
  (i.conf||[]).forEach(c=>it.push([confOn(d,c.k),'Confirmé : '+c.label,'Non coché : la phrase n\'apparaît pas',at('Constatations'),true]));
- it.push([!!d.numero,'Numéro de constat','Attribuer ou saisir ci-dessous',null]);
+ it.push([true,'Numéro de constat',d.numero?'':'Attribué automatiquement au téléchargement du Word',null]);
  if(i.modele)it.push([true,'Article et textes repris de votre modèle','',null,true]);else it.push([i.statut==='valide','Texte juridique validé par la hiérarchie',i.statut==='issu_modele'?'Repris du modèle, pas encore vérifié':i.statut==='a_integrer'?'Texte du modèle à intégrer':'Base légale à fournir',null,true]);
  return {items:it,manque:it.filter(x=>!x[4]&&!x[0]).length};
 }
@@ -1242,12 +1249,12 @@ function apercu(){
  ${d.photos&&d.photos.length?`<button class="fill" id="photosnum" style="display:flex;align-items:center;justify-content:center;gap:8px;border-color:var(--blue);color:var(--blue);margin-top:12px">${ic('cam')} Photos renommées au n° du PV${d.numero?' ('+esc(nomFichierPV(d.numero))+'_1…)':''}</button>`:''}
  ${d.mat!=='statio'?`<div class="card" style="margin-top:12px"><div class="lbl">Fiche du constat</div><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Écrite dans les photos exportées (Propriétés › Détails sur le PC) et dans un fichier « _fiche.txt » joint, pour copier-coller lors de la rédaction.</p><button class="fill" id="copiefiche" style="border-color:var(--blue);color:var(--blue)">Copier la fiche</button><label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:12.5px"><input type="checkbox" id="metaident" ${CFG.metaIdentite?'checked':''}><span>Inclure l'identité de la personne (nom, naissance, adresse, RN)<br><span style="color:var(--orange);font-size:11.5px">Attention : la photo emporte alors ces données partout où elle est copiée ou envoyée.</span></span></label></div>`:''}
  ${(infD(d)||{}).modele&&d.photos&&d.photos.length?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="photosCompactes" ${d.photosCompactes?'checked':''}><span><b>Photos compactes</b><br><span style="font-size:12px;color:var(--muted)">Si le Word dépasse 2 pages (texte long), cochez pour réduire les photos sous la signature (7 cm au lieu de 11 cm). Les photos restent en qualité d'origine.</span></span></label>`:''}
- ${d.mat==='statio'||(infD(d)||{}).modele?(MA_SIG?`<label class="chk card" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-k="signer" ${d.signer?'checked':''}><span><b>Apposer ma signature sur ce constat</b><br><span style="font-size:12px;color:var(--muted)">À cocher pour chaque constat, après relecture. Sans cette case, le Word est produit sans signature.</span></span></label>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
+ ${d.mat==='statio'||(infD(d)||{}).modele?(MA_SIG?`<div class="note n-info" style="margin-top:12px">Votre signature est ajoutée automatiquement au Word (le second agent ne signe jamais).</div>`:'<div class="note n-info" style="margin-top:12px">Pour signer le Word, enregistrez d\'abord l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil).</div>'):''}
  <div class="row" style="margin-top:12px"><div class="f"><label for="clo">Date de clôture</label><input type="date" id="clo" data-k="cloture" value="${esc(d.cloture)}"></div>
-  <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="à attribuer"></div></div>
- ${d.numero?'':`<button class="fill" id="donnenum">Attribuer le prochain numéro : ${esc(formatNumero(d.mat,prochainNum(d.mat),d.date))}</button>`}
+  <div class="f"><label for="numero">N° de constat (corrigeable)</label><input type="text" id="numero" data-k="numero" value="${esc(d.numero)}" placeholder="automatique"></div></div>
+ ${d.numero?'':`<div class="note n-info">Le prochain numéro (${esc(formatNumero(d.mat,prochainNum(d.mat),d.date))}) est attribué automatiquement au téléchargement du Word, au renommage des photos ou à l'enregistrement. Vous pouvez aussi le saisir.</div>`}
  ${d.mat==='statio'&&!CFG.codeStatio?'<div class="note n-warn">Code agent stationnement non réglé : voir « Mes numéros de constat » sur l\'écran d\'accueil.</div>':''}
- ${d.mat==='statio'||(infD(d)||{}).modele?(modeleDu(d)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDu(d).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature présente dans le modèle est retirée ; la vôtre n'est ajoutée que si vous cochez « Apposer ma signature ».</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
+ ${d.mat==='statio'||(infD(d)||{}).modele?(modeleDu(d)?`<div class="note n-info">Le Word reprend votre modèle « ${esc(modeleDu(d).nom)} » tel quel (mise en page, logo, textes) ; seuls les champs, la constatation, la date de clôture et les photos sont remplis. La signature présente dans le modèle est retirée ; la vôtre est ajoutée automatiquement (si votre signature est enregistrée sur cet appareil).</div>`:`<div class="note n-warn">Modèle Word de cette infraction non chargé sur cet appareil : voir « Mes modèles Word » sur l'écran d'accueil.</div>`):''}
  <div class="card"><div class="lbl">${c.manque===0?'Tous les points obligatoires sont remplis':c.manque+' point(s) obligatoire(s) à compléter'}</div><ul class="chkl">${c.items.map(([ok,t,s,etape,info])=>`<li><span class="dot" style="color:${ok?'var(--green)':info?'var(--orange)':'var(--red)'}">${ok?'✓':info?'!':'✕'}</span><div style="flex:1">${esc(t)}${s?`<div style="font-size:11.5px;color:var(--muted)">${esc(s)}</div>`:''}</div>${etape!==null&&etape!==undefined?`<button class="hbtn" style="color:var(--blue);border-color:#C8D7EA;background:#fff;align-self:center" ${etape==='infraction'?'data-goinf="1"':`data-step="${etape}"`}>${ok?'Modifier':info?'Compléter':'Corriger'}</button>`:''}</li>`).join('')}</ul>
  <p style="font-size:12px;color:var(--muted);margin-top:6px">${d.mat==='statio'?'Version de test : relisez le Word avant toute utilisation.':((infD(d)||{}).modele?'Version de test : relisez le Word avant toute utilisation. Un point non rempli reste vide dans le Word.':'RGP / Environnement : Word provisoire simplifié en attendant les modèles.')}</p></div>`;
 }
@@ -1513,7 +1520,7 @@ async function avecXmp(blob,xmp){
  return new Blob(parts,{type:'image/jpeg'});
 }
 async function exportPhotos(d){
- const base=nomFichierPV(d.numero);if(!base){toast('Attribuez d\'abord le numéro du PV');return}
+ attribuerNumero(d);const base=nomFichierPV(d.numero);if(!base){toast('Numéro du PV introuvable : saisissez-le dans le champ');return}
  const fichiers=[],basses=[],sansMeta=[],fiche=ficheConstat(d);
  for(const [k,p] of (d.photos||[]).entries()){
   const b=p.hash&&window.AppSacWord&&await AppSacWord.Stock.lire('photos',uid+'|'+p.hash);
@@ -1554,6 +1561,7 @@ async function exportWord(d,grp){
   if(!grp)toast('Préparation du Word…');
   const rec=await AppSacWord.Stock.lire('modeles',m.cle);
   const two=!!d.agent2,[y,mo,j]=(d.date||'').split('-'),[hh,mm]=(d.heure||'').split(':');
+  if(attribuerNumero(d)){const kd0=drafts.findIndex(x=>x.id===d.id);if(kd0>=0&&drafts[kd0]!==d)Object.assign(drafts[kd0],{numero:d.numero,numAuto:d.numAuto,numAutoStr:d.numAutoStr});saveDrafts();if(S.d&&S.d.id===d.id&&S.d!==d)Object.assign(S.d,{numero:d.numero,numAuto:d.numAuto,numAutoStr:d.numAutoStr});if(S.d===d){memoEnCours();if(!grp)render()}} // numéro automatique (affiché aussitôt dans le champ)
   const num=String(d.numero||''),code=CFG.codeStatio||'';
   const numSeul=code&&num.startsWith(code)?num.slice(code.length):num;
   const nom=nomPV(),a2=agent2PV(d),abs=two?'absent à la clôture':''; // règle du service (Martin, 11/12) : le second agent ne signe jamais
@@ -1572,7 +1580,7 @@ async function exportWord(d,grp){
   // photos d'origine entières ; le zoom de plaque (facultatif, Martin 12/12) s'ajoute à côté de la photo principale
   const zoom=await zoomPourWord(d);
   // signature : toujours un choix explicite pour CE constat (case à l'aperçu, ou question ici)
-  if(!d.signer&&MA_SIG&&(grp?grp.signer:confirm('Apposer votre signature sur ce constat ?'))){d.signer=true;const k=drafts.findIndex(x=>x.id===d.id);if(k>=0){drafts[k].signer=true;saveDrafts()}}
+  if(!d.signer&&MA_SIG){d.signer=true;const k=drafts.findIndex(x=>x.id===d.id);if(k>=0){drafts[k].signer=true;saveDrafts()}}
   if(!d.signer&&!MA_SIG&&!CFG.sigInfo&&!grp){CFG.sigInfo=true;saveCfg();alert('Pour signer vos PV : enregistrez l\'image de votre signature dans « Mes modèles Word et ma signature » (écran d\'accueil). Ce Word sera produit sans signature.')}
   let sig=null;if(d.signer){const sr=await AppSacWord.Stock.lire('photos',uid+'|signature');if(sr)sig={data:new Uint8Array(sr.data),w:sr.w,h:sr.h,type:sr.type};else return stop('Signature non enregistrée sur cet appareil')}
   const r=await AppSacWord.remplir(rec.data,val,constatTexte(d),photos,sig,{photos:im.modele?{aLaSuite:true,hauteur:d.photosCompactes?2520000:3960000,zoom}:{zoom}}); // RGP / Env. : photos sous la signature (2 pages si possible)
@@ -1758,9 +1766,8 @@ document.addEventListener('click',e=>{
  if(t.id==='plaqmode'&&S.d){S.d.plaqueBrut=!S.d.plaqueBrut;S.d.plaque=S.d.plaqueBrut?plaquePV(S.d.plaque):plaqueNue(S.d.plaque);render();const el=$('#plaque');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}return}
  if(t.id==='geook'){const g=S.geo;Object.assign(S.d,{rue:g.rue,num:g.num||S.d.num,lieuSource:''});if(g.ville){const v=VILLES.find(x=>x.toLowerCase()===g.ville.toLowerCase());if(v)S.d.ville=v;}S.geo=null;render();return toast('Adresse reprise : vérifiez-la')}
  if(t.id==='fill'){const d=S.d;const nom=steps(d)[S.step];const champs=nom==='Faits'?['plaque','marque']:nom==='Dépôt'?['depNature','docType','docSac','docPosSac','docEndroit']:nom==='Mégot'?['megAttitude','megDiscussion']:nom==='Lieu'?['ville','rue','qual','num']:(infD(d)||{}).modele?['pNom','pPrenom','pRue','pNumA','pCiv','pNaiss','pVille','pRN']:['pNom','pPrenom','pAdresse','docDesc'];champs.forEach(k=>{if(!d[k]&&DEMO[k]!=null)d[k]=DEMO[k]});render();return toast('Champs vides remplis avec des valeurs fictives')}
- if(t.id==='donnenum'){const m=S.d.mat;const lib=((CFG.libres||{})[m]||[]).slice().sort((a,b)=>a-b);let n;if(lib.length){n=lib.shift();CFG.libres[m]=lib}else{n=parseInt(CFG.next[m],10)||1;CFG.next[m]=n+1}
-  S.d.numero=formatNumero(m,n,S.d.date);S.d.numAuto=n;S.d.numAutoStr=S.d.numero;journal('numero_attribue',S.d);saveCfg();render();return toast('Numéro attribué : corrigeable dans le champ')}
- if(t.id==='save'){journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){oublierEnCours();toast('Brouillon enregistré sur cet appareil');go('redac')}return}
+ if(t.id==='donnenum'){attribuerNumero(S.d);render();return toast('Numéro attribué : corrigeable dans le champ')}
+ if(t.id==='save'){attribuerNumero(S.d);journal('brouillon_enregistre',S.d);const k=drafts.findIndex(x=>x.id===S.d.id);k>=0?drafts[k]=clone(S.d):drafts.unshift(clone(S.d));if(S.d.agent2){try{localStorage.setItem(K_BIN,S.d.agent2)}catch(e){}}if(saveDrafts()){oublierEnCours();toast('Brouillon enregistré sur cet appareil');go('redac')}return}
  if(t.id==='word')return exportWord(S.d);
  if(t.id==='photosnum')return exportPhotos(S.d);
  if(t.id==='ipadj'){ajusterIpalle();return}
