@@ -362,3 +362,6 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 
 ## 30/12/2026 — Calendrier Ipalle, « Vérification constat » : la date des faits avant la rue (demande de Piet)
 - `ipalle-data.js` (`ipalleVerifFormHTML`) : ordre des champs Date des faits, puis Rue (ou commune), puis Type de collecte ; phrase d'aide adaptée dans `agent.html` et `pool.html`. Même écran pour tous les agents (page de l'agent et du pool). Non testé dans un navigateur : simple inversion de l'ordre, `node --check` seulement.
+
+## 30/12/2026 — Planning agent : heure de fin affichée pour les autres équipes (demande de Piet)
+- `planning-view.js` : dans « Toute l'équipe », seule l'heure de début de chaque bloc était affichée, donc la journée semblait s'arrêter au dernier bloc (ex. 15h06). Ajout d'une ligne « Fin de journée » avec l'heure de fin du dernier bloc. « Ma journée » affichait déjà « jusqu'à ». Vérifié par `node --check` uniquement ; l'heure de fin dépend des données publiées par le chef.
