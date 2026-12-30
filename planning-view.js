@@ -93,13 +93,16 @@
   }
   function blocsHtml(e, isToday, compact){
     const now=new Date(), n=now.getHours()*60+now.getMinutes();
-    return (e.blocs||[]).map(b=>{
+    const bl=e.blocs||[];
+    const fin = (compact && bl.length) ? `<div class="pv-row"><div class="pv-tm">${hm(bl[bl.length-1].a)}</div>
+        <div class="pv-b pv-pause" style="padding:6px 11px"><div class="pv-b-t" style="font-weight:500">Fin de journée</div></div></div>` : '';
+    return bl.map(b=>{
       const cur = isToday && n>=mins(b.de) && n<mins(b.a);
       const sub = compact ? '' : `<div class="pv-b-s">jusqu'à ${hm(b.a)}</div>`;
       return `<div class="pv-row"><div class="pv-tm">${hm(b.de)}</div>
         <div class="pv-b pv-${esc(b.type)}${cur?' pv-now':''}">${ic(b.type)}
         <div><div class="pv-b-t">${esc(b.txt)}${cur?'<span class="pv-now-tag">En cours</span>':''}</div>${sub}</div></div></div>`;
-    }).join('');
+    }).join('') + fin;
   }
   const teamLbl = e => e.equipe.replace(/^0/,'')
 
