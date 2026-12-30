@@ -359,3 +359,6 @@ Demandes de Martin après utilisation de la version de test. Branche `claude/pro
 - Plus de bouton « Attribuer le prochain numéro » : le numéro est donné automatiquement au premier de ces gestes s'il n'y en a pas : Word téléchargé, photos renommées, enregistrement du brouillon. Il reste corrigeable dans le champ ; « Erreur / test : supprimer et libérer » fonctionne comme avant. Le point « Numéro de constat » de la liste de contrôle n'est plus bloquant. Un constat abandonné après téléchargement ou enregistrement garde donc son numéro (trou dans la numérotation si rien n'est libéré).
 - « Word (essai) » devient « Télécharger le Word ».
 - Test local (RGP, faux modèle fictif) : plus de case ni de bouton ; numéro attribué au téléchargement et affiché dans le champ ; Word créé. **Non testé** : avec une vraie signature enregistrée, Word groupé, stationnement sur vrai modèle.
+
+## 30/12/2026 — Calendrier Ipalle, « Vérification constat » : la date des faits avant la rue (demande de Piet)
+- `ipalle-data.js` (`ipalleVerifFormHTML`) : ordre des champs Date des faits, puis Rue (ou commune), puis Type de collecte ; phrase d'aide adaptée dans `agent.html` et `pool.html`. Même écran pour tous les agents (page de l'agent et du pool). Non testé dans un navigateur : simple inversion de l'ordre, `node --check` seulement.
